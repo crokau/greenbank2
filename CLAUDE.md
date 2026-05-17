@@ -109,6 +109,25 @@ Sanitizers:
     cmake -B build/asan -DGB_ASAN=ON
     cmake --build build/asan --parallel && ./build/asan/gb2_tests
 
+## Run (config-driven)
+
+All runs go through `scripts/greenbank`. A named config in `configs/`
+declares venue, strategy params, risk caps, market list, and (for sim)
+the Tardis date range. The launcher does the rest:
+
+    scripts/greenbank list                      # available configs
+    scripts/greenbank run sim_basket_30day      # backtest
+    scripts/greenbank run live_basket_hl_dryrun # real HL feed, fake fills
+    scripts/greenbank run live_basket_hl_strict # prod, real money
+
+The launcher invokes `build/default/gb` under the hood — direct CLI use
+is still supported but configs are the canonical entry point. When the
+user references a "strategy run by name" (e.g. `strat_1.1`), they mean
+a config file. Cloning + tweaking a config is the standard way to define
+a new run; the per-run audit log embeds the config name.
+
+Config schema: see `configs/README.md`.
+
 ---
 
 ## Data flow — live ↔ Tardis equivalence

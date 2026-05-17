@@ -1,0 +1,51 @@
+{
+  "description": "Production: 6-market kyle_basket on HL mainnet, strict caps.",
+
+  "venue":    "hyperliquid",
+  "strategy": "kyle_basket",
+  "seed":     42,
+
+  "strategy_params": {
+    "long_thresh":      0.05625,
+    "short_thresh":    -0.09886,
+    "qty_lots":         80,
+    "k_sl":             2.0,
+    "k_tp":             4.0,
+    "max_hold_ns":      86400000000000,
+    "startup_grace_ns": 1800000000000
+  },
+
+  "risk": {
+    "max_position":        80,
+    "max_daily_loss":      25,
+    "max_notional_today":  1500,
+    "max_orders_session":  100,
+    "max_order_rate":      5,
+    "max_spread_ticks":    10,
+    "price_dev_bps":       100,
+    "signal_staleness_ns": 300000000000
+  },
+
+  "kill_file": "/tmp/greenbank.kill",
+  "audit_log": "auto",
+  "manifest":  "auto",
+
+  "live": {
+    "gateway_path":       "../GreenBank/gateway/gateway.py",
+    "python":             "../GreenBank/.venv/bin/python",
+    "gateway_mode":       "live",
+    "mainnet_confirmed":  true,
+    "backfill_trades":    3000,
+    "heartbeat_ms":       1000,
+    "record_to":          "auto",
+    "ready_timeout_s":    60,
+    "markets": [
+      {"symbol": "BTCUSDT",  "tick": 1.0,     "lot": 0.00001},
+      {"symbol": "ETHUSDT",  "tick": 0.1,     "lot": 0.0001 },
+      {"symbol": "SOLUSDT",  "tick": 0.001,   "lot": 0.01   },
+      {"symbol": "XRPUSDT",  "tick": 0.0001,  "lot": 1.0    },
+      {"symbol": "DOGEUSDT", "tick": 0.00001, "lot": 1.0    },
+      {"symbol": "BNBUSDT",  "tick": 0.01,    "lot": 0.001  }
+    ]
+  }
+}

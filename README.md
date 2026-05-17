@@ -1,58 +1,59 @@
-# GreenBank v2
+# greenbank2
 
-> Quantitative trading core. One binary, one strategy interface, one
-> POMS. Backtest and live trading run the **same** C++ code; only the
-> Venue is swapped. Strategy authors don't know if they're sim or live.
+> Quantitative trading core. One binary, one strategy interface, one POMS.
+> Backtest and live trading run the **same** C++ code; only the Venue is
+> swapped. Strategy authors don't know if they're sim or live.
 
-## Status
-
-Scaffold + design lives at `greenbank2/DESIGN.md`. Active branch:
-`v2/scaffold-2026-05-17`. The legacy tree (`core/`, `apps/`,
-`strategies/`, `gateway/`) keeps the prod stack running while v2 is
-filled in around it.
-
-## Quickstart
+## Build
 
 ```bash
-# Build
-cmake -B greenbank2/build -S greenbank2 && cmake --build greenbank2/build --parallel
-
-# Replay yesterday's recording through the new sim
-greenbank2/build/gb run --venue sim \
-    --strategy kyle_basket \
-    --source data/recordings/2026-05-16_*.gbn \
-    --audit-log /tmp/sim.audit
-
-# Compare them tomorrow
-greenbank2/build/gb compare --live data/live/today.audit \
-    --sim /tmp/sim.audit
+cmake -S . -B build/default
+cmake --build build/default --parallel
+./build/default/gb2_tests             # 1093 passed, 0 failed
 ```
 
-## Running live on HL
+## Run
 
-The orchestrator script spawns six `gateway.py` processes (unchanged from
-v1) and then launches `gb run --venue hyperliquid` against them:
+All runs are config-driven. A config is a JSON file under `configs/`;
+the `greenbank` launcher loads it and handles everything (data prep for
+sim, gateway spawning for live, flag assembly for `gb`):
 
 ```bash
-scripts/v2_prod_basket_hl.sh
+scripts/greenbank list                          # available configs
+scripts/greenbank validate live_basket_hl_strict
+scripts/greenbank run      sim_basket_30day     # backtest 30 days of Tardis
+scripts/greenbank run      live_basket_hl_dryrun  # real HL feed, fake fills
+scripts/greenbank run      live_basket_hl_strict  # PROD: real money
+scripts/greenbank prep     sim_basket_30day --dry-run   # show data prep plan
 ```
 
-Override caps via env (`GB_PROD_DAILY_LOSS_USD=10`, etc. — see the script
-header). The kill switch (`touch /tmp/greenbank.kill`) halts every new
-submit. The v2 venue never synthesises a Fill; the strategy only sees one
-when the gateway forwards a real TAG_FILL — this is the deliberate fix for
-v1's phantom-fill regression.
+Three example configs ship in `configs/`:
 
-Flags for `gb run --venue hyperliquid`:
+| Config | Venue | Purpose |
+|---|---|---|
+| `sim_basket_30day` | sim | 30-day Tardis backtest of the basket strategy |
+| `live_basket_hl_dryrun` | hyperliquid | real HL feed, gateway synthesises fills (no orders sent) |
+| `live_basket_hl_strict` | hyperliquid | production, strict caps ($25 daily loss, $1500 notional) |
 
+Clone a config to define a new run — `cp sim_basket_30day.json sim_basket_q1.json`,
+edit `date_end`, run. Config schema documented in [configs/README.md](configs/README.md).
+
+### Direct `gb` use (no config)
+
+The launcher invokes `gb` under the hood; you can also call it directly
+if you want full flag control:
+
+```bash
+./build/default/gb run --venue sim --strategy kyle_basket \
+    --source data/canonical/some_run_dir \
+    --audit-log /tmp/sim.audit --max-position 80
 ```
---markets         BTCUSDT,ETHUSDT,SOLUSDT,XRPUSDT,DOGEUSDT,BNBUSDT
---gateway-bases   /tmp/gb_hl_<TS>_BTCUSDT_<PID>,...   (one per market)
---ticks           1.0,0.1,0.001,0.0001,0.00001,0.01
---lots            0.00001,0.0001,0.01,1.0,1.0,0.001
---record-to       data/results/live/<PREFIX>
---audit-log       data/results/live/<PREFIX>.audit
---heartbeat-ms    1000
+
+### Kill switch
+
+```bash
+touch /tmp/greenbank.kill         # blocks every new submit (any mode)
+rm    /tmp/greenbank.kill
 ```
 
 ## Architectural pitch
