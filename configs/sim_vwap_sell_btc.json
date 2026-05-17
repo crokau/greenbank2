@@ -1,0 +1,43 @@
+{
+  "description": "Backtest VWAP-sell against one day of BTC Tardis tape (sanity check).",
+
+  "venue":    "sim",
+  "strategy": "vwap_sale",
+  "seed":     42,
+
+  "strategy_params": {
+    "vwap_target_lots": 100,
+    "vwap_direction":   "sell",
+    "vwap_duration_ns": 14400000000000,
+    "vwap_slice_ns":    60000000000,
+    "vwap_mkt_idx":     0,
+    "startup_grace_ns": 30000000000
+  },
+
+  "risk": {
+    "max_position":       100,
+    "max_daily_loss":     1e9,
+    "max_notional_today": 1e10,
+    "max_orders_session": 1000,
+    "max_order_rate":     100,
+    "max_spread_ticks":   1000000,
+    "inv_floor":          0,
+    "inv_ceil":           100
+  },
+
+  "kill_file": "/tmp/greenbank.kill",
+  "audit_log": "auto",
+  "manifest":  "auto",
+
+  "sim": {
+    "tardis_exchange": "binance-futures",
+    "date_start":      "2026-05-15",
+    "date_end":        "2026-05-15",
+    "raw_dir":         "data/raw",
+    "data_dir":        "data/canonical",
+    "download_script": "../GreenBank/scripts/download_tardis.sh",
+    "markets": [
+      {"symbol": "BTCUSDT", "tick": 0.1, "lot": 0.001}
+    ]
+  }
+}

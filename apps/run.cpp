@@ -8,6 +8,7 @@
 // Only `sim` is wired end-to-end in v2 today; HL / binance print a guidance
 // message and exit 2 until the live venues land.
 
+#include <climits>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -22,7 +23,9 @@
 #include "../poms/poms.hpp"
 #include "../poms/risk.hpp"
 #include "../strategies/kyle_basket.hpp"
+#include "../strategies/vwap_sale.hpp"
 #include "../venue/binance_venue.hpp"
+#include "../venue/hl_native_venue.hpp"
 #include "../venue/hl_venue.hpp"
 #include "../venue/matcher.hpp"
 #include "../venue/sim_venue.hpp"
@@ -59,12 +62,30 @@ struct Flags {
 
     std::uint64_t seed              = 42;
 
-    // Live-venue flags.
+    // VWAP-specific (when --strategy vwap_sale).
+    long long   vwap_target_lots   = 0;          // total lots to liquidate
+    std::string vwap_direction     = "sell";     // "sell" | "buy"
+    long long   vwap_duration_ns   = 4LL * 3600 * 1'000'000'000;
+    long long   vwap_slice_ns      = 60LL * 1'000'000'000;
+    long long   vwap_mkt_idx       = 0;
+    long long   vwap_inv_floor     = LLONG_MIN / 2;
+    long long   vwap_inv_ceil      = LLONG_MAX / 2;
+    bool        vwap_inv_band_set  = false;
+
+    // Live-venue flags (Python-gateway path).
     std::string markets        = "";       // comma-separated symbols
     std::string gateway_bases  = "";       // comma-separated prefixes (per market)
     std::string ticks          = "";       // comma-separated tick sizes
     std::string lots           = "";       // comma-separated lot sizes
     long long   heartbeat_ms   = 5'000;
+
+    // Native-HL venue flags (no gateway sidecar).
+    std::string native_asset_idxs   = "";   // csv of HL universe indices
+    std::string native_sz_decimals  = "";   // csv (parallel to markets)
+    std::string native_px_decimals  = "";   // csv (parallel to markets)
+    std::string native_priv_env     = "GB_HL_PRIVATE_KEY";
+    std::string native_addr_env     = "GB_HL_WALLET_ADDRESS";
+    bool        native_testnet      = false;
 };
 
 inline std::vector<std::string> split_csv(std::string_view s) {
@@ -153,10 +174,90 @@ bool parse_flags(int argc, char** argv, int start, Flags& f) {
         else if (match(a, "--ticks"))             { auto v = need(a); if (!v) return false; f.ticks = v; }
         else if (match(a, "--lots"))              { auto v = need(a); if (!v) return false; f.lots = v; }
         else if (match(a, "--heartbeat-ms"))      { auto v = need(a); if (!v) return false; f.heartbeat_ms = std::atoll(v); }
+        // VWAP
+        else if (match(a, "--vwap-target-lots"))  { auto v = need(a); if (!v) return false; f.vwap_target_lots = std::atoll(v); }
+        else if (match(a, "--vwap-direction"))    { auto v = need(a); if (!v) return false; f.vwap_direction   = v; }
+        else if (match(a, "--vwap-duration-ns"))  { auto v = need(a); if (!v) return false; f.vwap_duration_ns = std::atoll(v); }
+        else if (match(a, "--vwap-slice-ns"))     { auto v = need(a); if (!v) return false; f.vwap_slice_ns    = std::atoll(v); }
+        else if (match(a, "--vwap-mkt-idx"))      { auto v = need(a); if (!v) return false; f.vwap_mkt_idx     = std::atoll(v); }
+        else if (match(a, "--inv-floor"))         { auto v = need(a); if (!v) return false; f.vwap_inv_floor   = std::atoll(v); f.vwap_inv_band_set = true; }
+        else if (match(a, "--inv-ceil"))          { auto v = need(a); if (!v) return false; f.vwap_inv_ceil    = std::atoll(v); f.vwap_inv_band_set = true; }
+        // Native HL
+        else if (match(a, "--native-asset-idxs")) { auto v = need(a); if (!v) return false; f.native_asset_idxs  = v; }
+        else if (match(a, "--native-sz-decimals")){ auto v = need(a); if (!v) return false; f.native_sz_decimals = v; }
+        else if (match(a, "--native-px-decimals")){ auto v = need(a); if (!v) return false; f.native_px_decimals = v; }
+        else if (match(a, "--native-priv-env"))   { auto v = need(a); if (!v) return false; f.native_priv_env    = v; }
+        else if (match(a, "--native-addr-env"))   { auto v = need(a); if (!v) return false; f.native_addr_env    = v; }
+        else if (match(a, "--native-testnet"))    { f.native_testnet = true; }
         else if (match(a, "--help") || match(a, "-h")) { usage(); std::exit(0); }
         else { std::fprintf(stderr, "unknown flag: %s\n", argv[i]); return false; }
     }
     return true;
+}
+
+// Build an InventoryBand from CLI flags. If --inv-floor/--inv-ceil weren't
+// passed, the band stays unconfigured (== passes every check).
+gb::risk::InventoryBand build_inv_band(const Flags& f) {
+    gb::risk::InventoryBand ib;
+    if (f.vwap_inv_band_set) {
+        ib.set(gb::MarketId{static_cast<std::uint32_t>(f.vwap_mkt_idx)},
+                f.vwap_inv_floor, f.vwap_inv_ceil);
+    }
+    return ib;
+}
+
+template <class Venue>
+int run_live_kyle(Venue& vn, const Flags& f, gb::AuditLog& audit) {
+    using namespace gb;
+    strategies::KyleBasket::Params sp;
+    sp.long_thresh      = f.long_thresh;
+    sp.short_thresh     = f.short_thresh;
+    sp.qty              = Lots{f.qty_lots};
+    sp.k_sl             = f.basket_k_sl;
+    sp.k_tp             = f.basket_k_tp;
+    sp.max_hold_ns      = f.basket_max_hold_ns;
+    sp.startup_grace_ns = f.startup_grace_ns;
+    strategies::KyleBasket strat(sp);
+
+    auto poms = make_poms(vn, std::move(strat), audit,
+        risk::KillSwitch{f.kill_file},
+        risk::MaxPosition{Lots{f.max_position}},
+        risk::MaxOrdersPerSession{static_cast<std::size_t>(f.max_orders_session)},
+        risk::MaxOrderRate{static_cast<std::size_t>(f.max_order_rate)},
+        risk::MaxSpreadTicks{f.max_spread_ticks},
+        build_inv_band(f)
+    );
+    poms.run();
+    return 0;
+}
+
+template <class Venue>
+int run_live_vwap(Venue& vn, const Flags& f, gb::AuditLog& audit) {
+    using namespace gb;
+    strategies::VwapSale::Params sp;
+    sp.mkt              = MarketId{static_cast<std::uint32_t>(f.vwap_mkt_idx)};
+    sp.target_qty       = Lots{f.vwap_target_lots};
+    sp.direction        = (f.vwap_direction == "buy") ? Side::Bid : Side::Ask;
+    sp.duration_ns      = f.vwap_duration_ns;
+    sp.slice_period_ns  = f.vwap_slice_ns;
+    sp.startup_grace_ns = f.startup_grace_ns;
+    strategies::VwapSale strat(sp);
+
+    auto poms = make_poms(vn, std::move(strat), audit,
+        risk::KillSwitch{f.kill_file},
+        risk::MaxPosition{Lots{f.max_position}},
+        risk::MaxOrdersPerSession{static_cast<std::size_t>(f.max_orders_session)},
+        risk::MaxOrderRate{static_cast<std::size_t>(f.max_order_rate)},
+        build_inv_band(f)
+    );
+    poms.run();
+    return 0;
+}
+
+template <class Venue>
+int run_live(Venue& vn, const Flags& f, gb::AuditLog& audit) {
+    if (f.strategy == "vwap_sale")   return run_live_vwap(vn, f, audit);
+    return run_live_kyle(vn, f, audit);
 }
 
 int run_sim(const Flags& f) {
@@ -196,49 +297,7 @@ int run_sim(const Flags& f) {
     cfg.seed = f.seed;
     venue::SimVenue sv(std::move(cfg));
 
-    strategies::KyleBasket::Params sp;
-    sp.long_thresh      = f.long_thresh;
-    sp.short_thresh     = f.short_thresh;
-    sp.qty              = Lots{f.qty_lots};
-    sp.k_sl             = f.basket_k_sl;
-    sp.k_tp             = f.basket_k_tp;
-    sp.max_hold_ns      = f.basket_max_hold_ns;
-    sp.startup_grace_ns = f.startup_grace_ns;
-    strategies::KyleBasket strat(sp);
-
-    auto poms = make_poms(sv, std::move(strat), audit,
-        risk::KillSwitch{f.kill_file},
-        risk::MaxPosition{Lots{f.max_position}},
-        risk::MaxOrdersPerSession{static_cast<std::size_t>(f.max_orders_session)},
-        risk::MaxOrderRate{static_cast<std::size_t>(f.max_order_rate)},
-        risk::MaxSpreadTicks{f.max_spread_ticks}
-    );
-    poms.run();
-    return 0;
-}
-
-template <class Venue>
-int run_live(Venue& vn, const Flags& f, gb::AuditLog& audit) {
-    using namespace gb;
-    strategies::KyleBasket::Params sp;
-    sp.long_thresh      = f.long_thresh;
-    sp.short_thresh     = f.short_thresh;
-    sp.qty              = Lots{f.qty_lots};
-    sp.k_sl             = f.basket_k_sl;
-    sp.k_tp             = f.basket_k_tp;
-    sp.max_hold_ns      = f.basket_max_hold_ns;
-    sp.startup_grace_ns = f.startup_grace_ns;
-    strategies::KyleBasket strat(sp);
-
-    auto poms = make_poms(vn, std::move(strat), audit,
-        risk::KillSwitch{f.kill_file},
-        risk::MaxPosition{Lots{f.max_position}},
-        risk::MaxOrdersPerSession{static_cast<std::size_t>(f.max_orders_session)},
-        risk::MaxOrderRate{static_cast<std::size_t>(f.max_order_rate)},
-        risk::MaxSpreadTicks{f.max_spread_ticks}
-    );
-    poms.run();
-    return 0;
+    return run_live(sv, f, audit);
 }
 
 int run_hyperliquid(const Flags& f) {
@@ -278,6 +337,65 @@ int run_hyperliquid(const Flags& f) {
         return run_live(vn, f, audit);
     } catch (const std::exception& e) {
         std::fprintf(stderr, "hyperliquid venue failed to start: %s\n", e.what());
+        return 1;
+    }
+}
+
+int run_hyperliquid_native(const Flags& f) {
+    using namespace gb;
+
+    auto syms       = split_csv(f.markets);
+    auto ticks      = split_csv(f.ticks);
+    auto lots       = split_csv(f.lots);
+    auto assets     = split_csv(f.native_asset_idxs);
+    auto sz_decs    = split_csv(f.native_sz_decimals);
+    auto px_decs    = split_csv(f.native_px_decimals);
+    if (syms.empty()
+        || syms.size() != ticks.size() || syms.size() != lots.size()
+        || syms.size() != assets.size()
+        || syms.size() != sz_decs.size() || syms.size() != px_decs.size()) {
+        std::fprintf(stderr,
+            "--venue hyperliquid_native requires --markets, --ticks, --lots, "
+            "--native-asset-idxs, --native-sz-decimals, --native-px-decimals "
+            "to be non-empty and equal-length comma-separated lists\n");
+        return 1;
+    }
+
+    const char* priv = std::getenv(f.native_priv_env.c_str());
+    const char* addr = std::getenv(f.native_addr_env.c_str());
+    if (!priv || !*priv || !addr || !*addr) {
+        std::fprintf(stderr,
+            "%s and %s must be set in env for --venue hyperliquid_native\n",
+            f.native_priv_env.c_str(), f.native_addr_env.c_str());
+        return 1;
+    }
+
+    AuditLog audit;
+    audit.open(f.audit_log);
+
+    venue::hlnative::HyperliquidNativeVenue::Config cfg;
+    cfg.priv_hex     = priv;
+    cfg.addr_hex     = addr;
+    cfg.is_mainnet   = !f.native_testnet;
+    cfg.heartbeat_ns = f.heartbeat_ms * 1'000'000LL;
+    if (!f.record_to.empty()) cfg.record_to = f.record_to;
+    for (std::size_t i = 0; i < syms.size(); ++i) {
+        venue::hlnative::HyperliquidNativeVenue::MarketSpec m;
+        m.id          = MarketId{static_cast<std::uint32_t>(i)};
+        m.symbol      = syms[i];
+        m.asset_idx   = std::atoi(assets[i].c_str());
+        m.sz_decimals = std::atoi(sz_decs[i].c_str());
+        m.px_decimals = std::atoi(px_decs[i].c_str());
+        m.tick_size   = std::atof(ticks[i].c_str());
+        m.lot_size    = std::atof(lots[i].c_str());
+        cfg.markets.push_back(std::move(m));
+    }
+
+    try {
+        venue::hlnative::HyperliquidNativeVenue vn(std::move(cfg));
+        return run_live(vn, f, audit);
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "hyperliquid_native failed to start: %s\n", e.what());
         return 1;
     }
 }
@@ -337,12 +455,13 @@ int main(int argc, char** argv) {
     Flags f;
     if (!parse_flags(argc, argv, 2, f)) return 1;
 
-    if (f.strategy != "kyle_basket") {
+    if (f.strategy != "kyle_basket" && f.strategy != "vwap_sale") {
         std::fprintf(stderr, "unknown strategy: %s\n", f.strategy.c_str());
         return 2;
     }
-    if (f.venue == "hyperliquid") return run_hyperliquid(f);
-    if (f.venue == "binance")     return run_binance(f);
+    if (f.venue == "hyperliquid")        return run_hyperliquid(f);
+    if (f.venue == "hyperliquid_native") return run_hyperliquid_native(f);
+    if (f.venue == "binance")            return run_binance(f);
     if (f.venue != "sim" && f.venue != "mock") {
         std::fprintf(stderr, "unknown venue: %s\n", f.venue.c_str());
         return 2;

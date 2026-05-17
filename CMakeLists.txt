@@ -25,6 +25,13 @@ endif()
 add_library(gb2_core INTERFACE)
 target_include_directories(gb2_core INTERFACE ${CMAKE_SOURCE_DIR})
 
+# Crypto + network deps for the native HL venue.
+find_package(OpenSSL REQUIRED)
+find_library(SECP256K1_LIB secp256k1 REQUIRED HINTS /opt/homebrew/lib /usr/local/lib)
+find_path   (SECP256K1_INC secp256k1.h REQUIRED HINTS /opt/homebrew/include /usr/local/include)
+find_library(CURL_LIB    curl)
+find_path   (CURL_INC    curl/curl.h)
+
 # The venues need a TU for any non-trivial impl (network I/O, etc.).
 # wire.hpp / recorder.hpp / socket_io.hpp are header-only — listed here for
 # IDE / install discoverability; they contribute no objects.
@@ -32,6 +39,11 @@ add_library(gb2_venue STATIC
     venue/sim_venue.cpp
     venue/hl_venue.cpp
     venue/binance_venue.cpp
+    venue/hl_signer.cpp
+    venue/hl_native_ws.cpp
+    venue/hl_native_md.cpp
+    venue/hl_native_oe.cpp
+    venue/hl_native_venue.cpp
 )
 target_sources(gb2_venue PUBLIC
     FILE_SET headers TYPE HEADERS
@@ -46,8 +58,23 @@ target_sources(gb2_venue PUBLIC
         venue/mock_venue.hpp
         venue/matcher.hpp
         venue/canonical.hpp
+        venue/hl_signer.hpp
+        venue/hl_native_ws.hpp
+        venue/hl_native_md.hpp
+        venue/hl_native_oe.hpp
+        venue/hl_native_venue.hpp
+        venue/third_party/keccak256.hpp
+        venue/third_party/mini_json.hpp
 )
-target_link_libraries(gb2_venue PUBLIC gb2_core)
+target_include_directories(gb2_venue PUBLIC ${SECP256K1_INC})
+if(CURL_INC)
+    target_include_directories(gb2_venue PUBLIC ${CURL_INC})
+endif()
+target_link_libraries(gb2_venue PUBLIC
+    gb2_core OpenSSL::SSL OpenSSL::Crypto ${SECP256K1_LIB})
+if(CURL_LIB)
+    target_link_libraries(gb2_venue PUBLIC ${CURL_LIB})
+endif()
 
 # The one binary.
 add_executable(gb apps/run.cpp)
@@ -81,6 +108,7 @@ add_executable(gb2_tests
     tests/test_replay_lifecycle.cpp
     tests/test_two_clock_parity.cpp
     tests/test_strategy_vwap_sale.cpp
+    tests/test_hl_signer.cpp
 )
-target_link_libraries(gb2_tests PRIVATE gb2_core gb2_venue)
+target_link_libraries(gb2_tests PRIVATE gb2_core gb2_venue ${SECP256K1_LIB})
 add_test(NAME gb2_unit COMMAND gb2_tests)

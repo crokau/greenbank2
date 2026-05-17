@@ -89,7 +89,7 @@ def require(cfg: dict, key: str, ctx: str = "") -> "object":
 
 def validate(cfg: dict) -> None:
     venue = require(cfg, "venue")
-    if venue not in ("sim", "hyperliquid", "binance"):
+    if venue not in ("sim", "hyperliquid", "binance", "hyperliquid_native"):
         raise ConfigError(f"unknown venue '{venue}'")
     require(cfg, "strategy")
     require(cfg, "strategy_params")
@@ -100,6 +100,14 @@ def validate(cfg: dict) -> None:
         require(sim, "date_end",         "[sim]")
         require(sim, "tardis_exchange",  "[sim]")
         require(sim, "markets",          "[sim]")
+    elif venue == "hyperliquid_native":
+        ln = require(cfg, "live_native", "for venue=hyperliquid_native")
+        require(ln, "markets", "[live_native]")
+        for i, m in enumerate(ln["markets"]):
+            for k in ("symbol", "asset_idx", "tick", "lot",
+                       "sz_decimals", "px_decimals"):
+                if k not in m:
+                    raise ConfigError(f"[live_native].markets[{i}] missing '{k}'")
     else:
         live = require(cfg, "live", f"for venue={venue}")
         require(live, "gateway_path",  "[live]")
@@ -157,7 +165,7 @@ def gb_common_flags(cfg: dict, audit: str, manifest: str) -> list[str]:
         "--kill-file", cfg.get("kill_file", "/tmp/greenbank.kill"),
         "--seed",      str(cfg.get("seed", 42)),
     ]
-    # Strategy
+    # Strategy (kyle_basket)
     for flag, key in [
         ("--long-thresh",        "long_thresh"),
         ("--short-thresh",       "short_thresh"),
@@ -169,6 +177,16 @@ def gb_common_flags(cfg: dict, audit: str, manifest: str) -> list[str]:
     ]:
         if key in sp:
             out += [flag, str(sp[key])]
+    # Strategy (vwap_sale)
+    for flag, key in [
+        ("--vwap-target-lots", "vwap_target_lots"),
+        ("--vwap-direction",   "vwap_direction"),
+        ("--vwap-duration-ns", "vwap_duration_ns"),
+        ("--vwap-slice-ns",    "vwap_slice_ns"),
+        ("--vwap-mkt-idx",     "vwap_mkt_idx"),
+    ]:
+        if key in sp:
+            out += [flag, str(sp[key])]
     # Risk
     for flag, key in [
         ("--max-position",        "max_position"),
@@ -177,6 +195,8 @@ def gb_common_flags(cfg: dict, audit: str, manifest: str) -> list[str]:
         ("--max-orders-session",  "max_orders_session"),
         ("--max-order-rate",      "max_order_rate"),
         ("--max-spread-ticks",    "max_spread_ticks"),
+        ("--inv-floor",           "inv_floor"),
+        ("--inv-ceil",            "inv_ceil"),
         ("--price-dev-bps",       "price_dev_bps"),
         ("--signal-staleness-ns", "signal_staleness_ns"),
     ]:
@@ -512,6 +532,56 @@ def run_live(cfg: dict) -> int:
 
 
 # ---------------------------------------------------------------------------
+# LIVE_NATIVE mode: no gateway sidecar; gb speaks HL directly.
+# ---------------------------------------------------------------------------
+
+def run_live_native(cfg: dict) -> int:
+    check_built()
+    ln = cfg.get("live_native")
+    if not ln:
+        die("venue=hyperliquid_native requires a 'live_native' block")
+    priv_env = ln.get("priv_env", "GB_HL_PRIVATE_KEY")
+    addr_env = ln.get("addr_env", "GB_HL_WALLET_ADDRESS")
+    if not os.environ.get(priv_env) or not os.environ.get(addr_env):
+        die(f"{priv_env} and {addr_env} must be set in env")
+    kill = cfg.get("kill_file", "/tmp/greenbank.kill")
+    if Path(kill).exists():
+        die(f"kill switch already engaged: {kill}  (rm it first)")
+
+    audit    = render_path(cfg, "audit_log", "audit")
+    manifest = render_path(cfg, "manifest",  "manifest")
+    record   = render_path(cfg, "record_to", "record") if ln.get("record_to") else None
+    markets  = ln["markets"]
+
+    cmd = gb_common_flags(cfg, audit, manifest)
+    cmd += [
+        "--venue",               "hyperliquid_native",
+        "--markets",             ",".join(m["symbol"]              for m in markets),
+        "--ticks",               ",".join(str(m["tick"])           for m in markets),
+        "--lots",                ",".join(str(m["lot"])            for m in markets),
+        "--native-asset-idxs",   ",".join(str(m["asset_idx"])      for m in markets),
+        "--native-sz-decimals",  ",".join(str(m["sz_decimals"])    for m in markets),
+        "--native-px-decimals",  ",".join(str(m["px_decimals"])    for m in markets),
+        "--native-priv-env",     priv_env,
+        "--native-addr-env",     addr_env,
+        "--heartbeat-ms",        str(ln.get("heartbeat_ms", 1000)),
+    ]
+    if ln.get("testnet"):  cmd.append("--native-testnet")
+    if record:             cmd += ["--record-to", record]
+
+    info("starting gb (native HL — no gateway sidecar)")
+    info(f"  audit:  {audit}")
+    info(f"  record: {record or '(none)'}")
+    info(f"  testnet: {bool(ln.get('testnet'))}")
+    info(f"  kill:   touch {kill}")
+    try:
+        return subprocess.call(cmd)
+    except KeyboardInterrupt:
+        info("interrupted")
+        return 130
+
+
+# ---------------------------------------------------------------------------
 # Subcommands
 # ---------------------------------------------------------------------------
 
@@ -522,9 +592,10 @@ def cmd_run(args: argparse.Namespace) -> int:
     except ConfigError as e:
         die(f"{cfg['_path']}: {e}", code=2)
     venue = cfg["venue"]
-    if venue == "sim":           return run_sim(cfg)
-    if venue == "hyperliquid":   return run_live(cfg)
-    if venue == "binance":       return run_live(cfg)   # same shape
+    if venue == "sim":                  return run_sim(cfg)
+    if venue == "hyperliquid":          return run_live(cfg)
+    if venue == "binance":              return run_live(cfg)   # same shape
+    if venue == "hyperliquid_native":   return run_live_native(cfg)
     die(f"unsupported venue: {venue}")
 
 

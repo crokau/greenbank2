@@ -1,0 +1,43 @@
+{
+  "description": "VWAP-sell a small BTC position over 4 hours, native HL venue (no Python gateway).",
+
+  "venue":    "hyperliquid_native",
+  "strategy": "vwap_sale",
+  "seed":     42,
+
+  "strategy_params": {
+    "vwap_target_lots": 33,
+    "vwap_direction":   "sell",
+    "vwap_duration_ns": 14400000000000,
+    "vwap_slice_ns":    60000000000,
+    "vwap_mkt_idx":     0,
+    "startup_grace_ns": 30000000000
+  },
+
+  "risk": {
+    "max_position":       40,
+    "max_daily_loss":     5,
+    "max_notional_today": 25,
+    "max_orders_session": 300,
+    "max_order_rate":     2,
+    "max_spread_ticks":   200,
+    "inv_floor":          0,
+    "inv_ceil":           33
+  },
+
+  "kill_file": "/tmp/greenbank.kill",
+  "audit_log": "auto",
+  "manifest":  "auto",
+
+  "live_native": {
+    "priv_env":      "GB_HL_PRIVATE_KEY",
+    "addr_env":      "GB_HL_WALLET_ADDRESS",
+    "testnet":       false,
+    "heartbeat_ms":  1000,
+    "record_to":     "auto",
+    "markets": [
+      {"symbol": "BTC", "asset_idx": 0, "tick": 1.0, "lot": 0.00001,
+       "sz_decimals": 5, "px_decimals": 0}
+    ]
+  }
+}
