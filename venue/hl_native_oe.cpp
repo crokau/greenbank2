@@ -27,6 +27,7 @@
 
 #include <curl/curl.h>
 
+#include "../core/log.hpp"
 #include "hl_signer.hpp"
 #include "third_party/keccak256.hpp"
 #include "third_party/mini_json.hpp"
@@ -204,7 +205,7 @@ void OeClient::thread_main() {
     int backoff_ms = 500;
     while (!stop_) {
         if (!user_ws_.connect(cfg_.ws_host, cfg_.ws_port, cfg_.ws_path)) {
-            std::fprintf(stderr, "[hl_native_oe] WS connect failed: %s\n",
+            GB_LOG_WARN("venue", "hl_native_oe: WS connect failed: %s\n",
                           user_ws_.last_error().c_str());
             std::this_thread::sleep_for(std::chrono::milliseconds(backoff_ms));
             backoff_ms = std::min(backoff_ms * 2, 30'000);
@@ -216,7 +217,7 @@ void OeClient::thread_main() {
         while (!stop_ && user_ws_.recv_text(frame)) {
             try { dispatch_ws_frame(frame); }
             catch (const std::exception& e) {
-                std::fprintf(stderr, "[hl_native_oe] WS parse: %s\n", e.what());
+                GB_LOG_WARN("venue", "hl_native_oe: WS parse: %s\n", e.what());
             }
         }
     }
@@ -333,7 +334,7 @@ std::uint64_t OeClient::submit(const OrderIntent& oi) {
     CURLcode rc = curl_easy_perform(h);
     curl_slist_free_all(hdrs);
     if (rc != CURLE_OK) {
-        std::fprintf(stderr, "[hl_native_oe] curl error: %s\n", curl_easy_strerror(rc));
+        GB_LOG_WARN("venue", "hl_native_oe: curl error: %s\n", curl_easy_strerror(rc));
         return 0;
     }
 
@@ -366,11 +367,11 @@ std::uint64_t OeClient::submit(const OrderIntent& oi) {
             }
             if (cfg_.sink) cfg_.sink(Event{a});
         } else {
-            std::fprintf(stderr, "[hl_native_oe] unexpected response: %.*s\n",
+            GB_LOG_WARN("venue", "hl_native_oe: unexpected response: %.*s\n",
                           std::min<int>(200, (int)resp.size()), resp.data());
         }
     } catch (const std::exception& e) {
-        std::fprintf(stderr, "[hl_native_oe] parse failed: %s on %.*s\n",
+        GB_LOG_WARN("venue", "hl_native_oe: parse failed: %s on %.*s\n",
                       e.what(), std::min<int>(200, (int)resp.size()), resp.data());
     }
     return oid;

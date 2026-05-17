@@ -27,6 +27,7 @@
 #include "../core/action.hpp"
 #include "../core/concepts.hpp"
 #include "../core/event.hpp"
+#include "../core/log.hpp"
 #include "../core/types.hpp"
 
 namespace gb::strategies {
@@ -129,10 +130,40 @@ private:
         sent_.v          += q.v;
         ++slices_done_;
         next_slice_ts_.v += p_.slice_period_ns;
+
+        GB_LOG_INFO("strategy",
+            "vwap slice %lld/%lld: mkt=%u %s %lld lots (cid=%u) | "
+            "sent=%lld/%lld",
+            static_cast<long long>(slices_done_),
+            static_cast<long long>(n_slices_),
+            p_.mkt.v,
+            (p_.direction == Side::Bid ? "BUY" : "SELL"),
+            static_cast<long long>(q.v),
+            oi.client_id,
+            static_cast<long long>(sent_.v),
+            static_cast<long long>(p_.target_qty.v));
     }
 
     void on_fill(const Fill& f) noexcept {
-        if (f.mkt.v == p_.mkt.v) filled_.v += f.qty.v;
+        if (f.mkt.v != p_.mkt.v) return;
+        // Only count fills attributable to OUR intents — POMS may also forward
+        // fills for orders we didn't place (e.g. a leftover position from a
+        // prior strategy or a manual prefill). Our cids start at 70001 and
+        // never go below 70000.
+        if (f.client_id <= 70'000) return;
+        filled_.v += f.qty.v;
+        GB_LOG_INFO("strategy",
+            "vwap fill: mkt=%u %s %lld@%lld (cid=%u maker=%d fee=$%.4f) | "
+            "filled=%lld/%lld",
+            f.mkt.v,
+            (f.side == Side::Bid ? "BUY" : "SELL"),
+            static_cast<long long>(f.qty.v),
+            static_cast<long long>(f.price.v),
+            f.client_id,
+            static_cast<int>(f.maker),
+            f.fee_usd,
+            static_cast<long long>(filled_.v),
+            static_cast<long long>(p_.target_qty.v));
     }
 
     Params         p_{};

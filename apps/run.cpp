@@ -17,6 +17,7 @@
 #include <string_view>
 #include <vector>
 
+#include "../core/log.hpp"
 #include "../core/types.hpp"
 #include "../poms/audit.hpp"
 #include "../poms/manifest.hpp"
@@ -40,6 +41,7 @@ struct Flags {
     std::string manifest     = "";
     std::string record_to    = "";
     std::string kill_file    = "/tmp/greenbank.kill";
+    std::string log_spec     = "";        // overrides GB_LOG env if non-empty
 
     // Risk caps.
     long long   max_position        = 1000;
@@ -115,6 +117,8 @@ void usage() {
         "  --record-to DIR           dump every event to .gbn (live; not in sim)\n"
         "  --kill-file PATH          POMS kill switch\n"
         "  --seed N                  RNG seed for sim latency (default 42)\n"
+        "  --log SPEC                logging: 'info' | 'strategy=debug,risk=warn' | etc.\n"
+        "                             (also reads GB_LOG env if set)\n"
         "\n"
         "Risk caps:\n"
         "  --max-position N          per-market position cap, lots\n"
@@ -153,6 +157,7 @@ bool parse_flags(int argc, char** argv, int start, Flags& f) {
         else if (match(a, "--manifest"))          { auto v = need(a); if (!v) return false; f.manifest = v; }
         else if (match(a, "--record-to"))         { auto v = need(a); if (!v) return false; f.record_to = v; }
         else if (match(a, "--kill-file"))         { auto v = need(a); if (!v) return false; f.kill_file = v; }
+        else if (match(a, "--log"))               { auto v = need(a); if (!v) return false; f.log_spec  = v; }
         else if (match(a, "--max-position"))      { auto v = need(a); if (!v) return false; f.max_position = std::atoll(v); }
         else if (match(a, "--max-daily-loss"))    { auto v = need(a); if (!v) return false; f.max_daily_loss = std::atof(v); }
         else if (match(a, "--max-notional-today")){ auto v = need(a); if (!v) return false; f.max_notional_today = std::atof(v); }
@@ -454,6 +459,9 @@ int main(int argc, char** argv) {
 
     Flags f;
     if (!parse_flags(argc, argv, 2, f)) return 1;
+
+    // Logging: --log overrides GB_LOG env. Empty → whatever env was.
+    if (!f.log_spec.empty()) gb::log::Logger::instance().configure(f.log_spec);
 
     if (f.strategy != "kyle_basket" && f.strategy != "vwap_sale") {
         std::fprintf(stderr, "unknown strategy: %s\n", f.strategy.c_str());

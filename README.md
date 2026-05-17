@@ -49,6 +49,45 @@ if you want full flag control:
     --audit-log /tmp/sim.audit --max-position 80
 ```
 
+### Push-button VWAP demo (no network, no data)
+
+The fastest way to watch the pipeline run end-to-end:
+
+```bash
+./build/default/gb_demo_vwap                 # default: info+
+./build/default/gb_demo_vwap --log debug     # see every submit + ack
+./build/default/gb_demo_vwap --log trace     # also dump MD trades
+./build/default/gb_demo_vwap --log strategy=debug,risk=warn
+```
+
+Drives the `vwap_sale` strategy through a synthetic in-process feed: SELL 50
+lots over 10 slices (60s apart). Watch warm-up gate, slice firing, fills,
+inventory drain from 50 → 0, and the InventoryBand safety net all in stderr.
+
+### Logging
+
+All binaries (`gb`, `gb_demo_vwap`) respect the same logger:
+
+| Level   | What you see                                          |
+|---------|-------------------------------------------------------|
+| `off`   | nothing                                               |
+| `error` | fatal-only                                            |
+| `warn`  | + risk-check rejects, venue disconnects               |
+| `info`  | + fills, strategy decisions, warm-up transitions      |
+| `debug` | + every order submit, every ack                       |
+| `trace` | + every market-data Trade event (very noisy)          |
+
+Spec syntax (CLI `--log` or `GB_LOG` env):
+
+```bash
+gb run --venue sim ... --log info
+gb run --venue sim ... --log "strategy=debug,risk=info,md=off"
+GB_LOG=debug gb run ...
+```
+
+Per-category override beats the global level. Categories: `strategy`,
+`order`, `poms`, `risk`, `venue`, `md`, `signal`.
+
 ### Kill switch
 
 ```bash

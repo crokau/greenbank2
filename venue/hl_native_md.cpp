@@ -37,6 +37,7 @@
 #include <string>
 #include <unordered_map>
 
+#include "../core/log.hpp"
 #include "third_party/mini_json.hpp"
 
 namespace gb::venue::hlnative {
@@ -103,12 +104,16 @@ void MdClient::thread_main() {
     int backoff_ms = 500;
     while (!stop_) {
         if (!ws_.connect(cfg_.host, cfg_.port, cfg_.path)) {
-            std::fprintf(stderr, "[hl_native_md] connect failed: %s; retrying in %dms\n",
-                          ws_.last_error().c_str(), backoff_ms);
+            GB_LOG_WARN("venue",
+                "hl_native_md connect to %s:%s%s failed: %s; retry in %dms",
+                cfg_.host.c_str(), cfg_.port.c_str(), cfg_.path.c_str(),
+                ws_.last_error().c_str(), backoff_ms);
             std::this_thread::sleep_for(std::chrono::milliseconds(backoff_ms));
             backoff_ms = std::min(backoff_ms * 2, 30'000);
             continue;
         }
+        GB_LOG_INFO("venue", "hl_native_md connected to %s%s",
+                     cfg_.host.c_str(), cfg_.path.c_str());
         backoff_ms = 500;
         subscribe_all();
         std::string buf;
@@ -119,8 +124,8 @@ void MdClient::thread_main() {
                               e.what(), std::min<int>(120, (int)buf.size()), buf.data());
             }
         }
-        std::fprintf(stderr, "[hl_native_md] disconnected: %s\n",
-                      ws_.last_error().c_str());
+        GB_LOG_WARN("venue", "hl_native_md disconnected: %s",
+                     ws_.last_error().c_str());
     }
 }
 

@@ -87,6 +87,11 @@ find_package(ZLIB REQUIRED)
 add_executable(gb_ingest tools/ingest/main.cpp)
 target_link_libraries(gb_ingest PRIVATE gb2_core gb2_venue ZLIB::ZLIB)
 
+# Push-button VWAP demo — no network, no Tardis. Drives the strategy through
+# a synthetic in-process feed with logging on so you can see the pipeline.
+add_executable(gb_demo_vwap tools/demo_vwap/main.cpp)
+target_link_libraries(gb_demo_vwap PRIVATE gb2_core gb2_venue)
+
 # Tests
 enable_testing()
 add_executable(gb2_tests
@@ -109,6 +114,7 @@ add_executable(gb2_tests
     tests/test_two_clock_parity.cpp
     tests/test_strategy_vwap_sale.cpp
     tests/test_hl_signer.cpp
+    tests/test_log.cpp
 )
 target_link_libraries(gb2_tests PRIVATE gb2_core gb2_venue ${SECP256K1_LIB})
 add_test(NAME gb2_unit COMMAND gb2_tests)

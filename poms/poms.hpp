@@ -36,6 +36,7 @@
 #include "../core/book.hpp"
 #include "../core/concepts.hpp"
 #include "../core/event.hpp"
+#include "../core/log.hpp"
 #include "../core/types.hpp"
 #include "audit.hpp"
 
@@ -161,6 +162,12 @@ public:
                 ++trade_events_;
                 if (ev.mkt.v < per_mkt_trades_.size())
                     ++per_mkt_trades_[ev.mkt.v];
+                GB_LOG_TRACE("md",
+                    "trade: mkt=%u %lld@%lld %s",
+                    ev.mkt.v,
+                    static_cast<long long>(ev.qty.v),
+                    static_cast<long long>(ev.price.v),
+                    (ev.aggressor == Side::Bid ? "SELL-TKR" : "BUY-TKR"));
             } else if constexpr (std::is_same_v<T, OpenInterest>) {
                 ++oi_events_;
             } else if constexpr (std::is_same_v<T, Funding>) {
@@ -238,7 +245,15 @@ private:
 
     // ---------- action plumbing ---------------------------------------------
     void handle_action(const Action& a, const Event&) {
-        if (!is_warm()) return;   // suppressed during warm-up
+        const bool now_warm = is_warm();
+        if (now_warm && !warm_logged_) {
+            warm_logged_ = true;
+            GB_LOG_INFO("poms",
+                "WARM: %zu trades, %zu books, %zu OI, %zu funding — "
+                "actions enabled",
+                trade_events_, book_events_, oi_events_, funding_events_);
+        }
+        if (!now_warm) return;   // suppressed during warm-up
         std::visit([this](const auto& act) {
             using T = std::decay_t<decltype(act)>;
             if constexpr (std::is_same_v<T, OrderIntent>) handle_intent(act);
@@ -267,10 +282,27 @@ private:
         if (!ok) {
             audit_->check_reject(rejecter, i, reason);
             ++rejects_today_;
+            GB_LOG_WARN("risk",
+                "REJECT [%.*s]: mkt=%u %s %lld@%lld (cid=%u) — %s",
+                static_cast<int>(rejecter.size()), rejecter.data(),
+                i.mkt.v,
+                (i.side == Side::Bid ? "BUY" : "SELL"),
+                static_cast<long long>(i.qty.v),
+                static_cast<long long>(i.price.v),
+                i.client_id,
+                reason.c_str());
             return;
         }
         ++submits_today_;
         audit_->submit(i);
+        GB_LOG_DEBUG("order",
+            "submit: mkt=%u %s %lld@%lld %s cid=%u",
+            i.mkt.v,
+            (i.side == Side::Bid ? "BUY" : "SELL"),
+            static_cast<long long>(i.qty.v),
+            static_cast<long long>(i.price.v),
+            (i.type == OrderType::Market ? "MKT" : "LMT"),
+            i.client_id);
         venue_->submit(Action{i});
     }
 
@@ -294,6 +326,15 @@ private:
         notional_today_ += notional;
         recompute_mtm();
         audit_->fill(f);
+        GB_LOG_INFO("order",
+            "fill: mkt=%u %s %lld@%lld cid=%u fee=$%.4f | inv=%lld cash=$%.2f mtm=$%.2f",
+            f.mkt.v,
+            (f.side == Side::Bid ? "BUY" : "SELL"),
+            static_cast<long long>(f.qty.v),
+            static_cast<long long>(f.price.v),
+            f.client_id, f.fee_usd,
+            static_cast<long long>(f.mkt.v < kMaxMarkets ? inv_[f.mkt.v] : 0),
+            cash_, mtm_);
 
         auto view = make_view();
         std::apply([&](auto&... cs) {
@@ -303,6 +344,20 @@ private:
 
     void handle_ack(const Ack& a) {
         audit_->ack(a);
+        const char* st = "?";
+        switch (a.state) {
+            case AckState::Pending: st = "PENDING"; break;
+            case AckState::Resting: st = "RESTING"; break;
+            case AckState::Filled:  st = "FILLED";  break;
+            case AckState::Done:    st = "DONE";    break;
+            case AckState::Cancel:  st = "CANCEL";  break;
+            case AckState::Reject:  st = "REJECT";  break;
+        }
+        GB_LOG_DEBUG("order",
+            "ack: mkt=%u oid=%llu cid=%u state=%s reason=%u",
+            a.mkt.v,
+            static_cast<unsigned long long>(a.oid.v),
+            a.client_id, st, static_cast<unsigned>(a.reason));
         auto view = make_view();
         std::apply([&](auto&... cs) {
             (cs.on_ack(a, view), ...);
@@ -360,6 +415,7 @@ private:
     std::size_t submits_today_  = 0;
     std::size_t rejects_today_  = 0;
     double      notional_today_ = 0.0;
+    bool        warm_logged_    = false;
 
     // Default tick/lot used when computing mtm + notional. The runner is
     // expected to set these per the market table; default 1.0/1.0 matches
