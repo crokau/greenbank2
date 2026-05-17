@@ -56,8 +56,8 @@ OrderIntent mk_intent(Side side, Lots qty, Ticks px, TsNs ts = TsNs{1000},
 
 void prime_book(StubView& v, std::int64_t bid, std::int64_t ask) {
     v.books[0].clear();
-    v.books[0].apply(BookDiff{TsNs{0}, MarketId{0}, Side::Bid, Ticks{bid}, Lots{10}});
-    v.books[0].apply(BookDiff{TsNs{0}, MarketId{0}, Side::Ask, Ticks{ask}, Lots{10}});
+    v.books[0].apply(BookDiff{TsNs{0}, TsNs{0}, MarketId{0}, Side::Bid, Ticks{bid}, Lots{10}});
+    v.books[0].apply(BookDiff{TsNs{0}, TsNs{0}, MarketId{0}, Side::Ask, Ticks{ask}, Lots{10}});
 }
 
 } // namespace

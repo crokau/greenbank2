@@ -99,13 +99,15 @@ void SimVenue::load_recordings() {
             base + "_trades.gbn", canon::SCHEMA_TRADE, sizeof(canon::TradeRec));
         for (const auto& r : trades) {
             Trade t;
-            t.ts        = TsNs{r.recv_ts_ns};
-            t.mkt       = mkt;
-            t.price     = Ticks{r.price_ticks};
-            t.qty       = Lots{r.qty_lots};
-            t.aggressor = (r.aggressor == 0) ? Side::Bid : Side::Ask;
-            t.id        = r.id;
-            all.push_back({t.ts, mkt.v, static_cast<std::uint8_t>(EventKind::Trade), Event{t}});
+            t.recv_ts     = TsNs{r.recv_ts_ns};
+            t.exchange_ts = TsNs{r.exchange_ts_ns};
+            t.mkt         = mkt;
+            t.price       = Ticks{r.price_ticks};
+            t.qty         = Lots{r.qty_lots};
+            t.aggressor   = (r.aggressor == 0) ? Side::Bid : Side::Ask;
+            t.id          = r.id;
+            all.push_back({t.recv_ts, mkt.v,
+                            static_cast<std::uint8_t>(EventKind::Trade), Event{t}});
         }
 
         auto books = read_records<canon::BookRec>(
@@ -117,20 +119,24 @@ void SimVenue::load_recordings() {
                 // below. For the v2 PoC we just push each level as a diff
                 // (apply() handles ordering). A future writer should batch.
                 BookDiff d;
-                d.ts    = TsNs{r.recv_ts_ns};
-                d.mkt   = mkt;
-                d.side  = (r.side == 0) ? Side::Bid : Side::Ask;
-                d.price = Ticks{r.price_ticks};
-                d.qty   = Lots{r.qty_lots};
-                all.push_back({d.ts, mkt.v, static_cast<std::uint8_t>(EventKind::BookSnapshot), Event{d}});
+                d.recv_ts     = TsNs{r.recv_ts_ns};
+                d.exchange_ts = TsNs{r.exchange_ts_ns};
+                d.mkt         = mkt;
+                d.side        = (r.side == 0) ? Side::Bid : Side::Ask;
+                d.price       = Ticks{r.price_ticks};
+                d.qty         = Lots{r.qty_lots};
+                all.push_back({d.recv_ts, mkt.v,
+                                static_cast<std::uint8_t>(EventKind::BookSnapshot), Event{d}});
             } else {
                 BookDiff d;
-                d.ts    = TsNs{r.recv_ts_ns};
-                d.mkt   = mkt;
-                d.side  = (r.side == 0) ? Side::Bid : Side::Ask;
-                d.price = Ticks{r.price_ticks};
-                d.qty   = Lots{r.qty_lots};
-                all.push_back({d.ts, mkt.v, static_cast<std::uint8_t>(EventKind::BookDiff), Event{d}});
+                d.recv_ts     = TsNs{r.recv_ts_ns};
+                d.exchange_ts = TsNs{r.exchange_ts_ns};
+                d.mkt         = mkt;
+                d.side        = (r.side == 0) ? Side::Bid : Side::Ask;
+                d.price       = Ticks{r.price_ticks};
+                d.qty         = Lots{r.qty_lots};
+                all.push_back({d.recv_ts, mkt.v,
+                                static_cast<std::uint8_t>(EventKind::BookDiff), Event{d}});
             }
         }
 
@@ -325,7 +331,7 @@ void SimVenue::run_dispatch() {
                             auto fills = matcher_for(ev.mkt).on_trade(ev);
                             for (auto& f : fills) {
                                 const std::int64_t d = cfg_.latency.fill.sample(rng_);
-                                fill_heap_.push({TsNs{ev.ts.v + d}, ++seq_, Event{f}});
+                                fill_heap_.push({TsNs{ev.recv_ts.v + d}, ++seq_, Event{f}});
                             }
                         }
                     }

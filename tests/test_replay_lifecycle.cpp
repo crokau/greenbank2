@@ -62,9 +62,9 @@ void run_replay_lifecycle() {
     // the supporting MD streams (otherwise the matcher trips trying to look
     // up a market — though in Replay mode it's bypassed, the loader still
     // opens the per-market trade/book files).
-    Trade t1{TsNs{50}, M0, Ticks{10000}, Lots{1}, Side::Ask, 1};
-    BookDiff b1{TsNs{50}, M0, Side::Bid, Ticks{10000}, Lots{100}};
-    BookDiff b2{TsNs{50}, M0, Side::Ask, Ticks{10001}, Lots{100}};
+    Trade t1{TsNs{50}, TsNs{45}, M0, Ticks{10000}, Lots{1}, Side::Ask, 1};
+    BookDiff b1{TsNs{50}, TsNs{45}, M0, Side::Bid, Ticks{10000}, Lots{100}};
+    BookDiff b2{TsNs{50}, TsNs{45}, M0, Side::Ask, Ticks{10001}, Lots{100}};
 
     // ---- Write everything through the Recorder.
     {

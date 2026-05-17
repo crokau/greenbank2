@@ -23,8 +23,20 @@ namespace gb {
 struct Level { Ticks price; Lots qty; };
 
 // Public-tape primitives. Every venue produces these for every subscribed market.
+//
+// **Two-clock invariant — live ↔ sim parity contract.**
+// Every market-data event carries BOTH timestamps so that a Tardis-fed sim
+// and a live HL run are bit-equivalent in shape:
+//   - `recv_ts`     — when our gateway received the event. The strategy and
+//                     matcher order events by this clock.
+//   - `exchange_ts` — when the venue stamped the event. Adverse-selection
+//                     and latency-jitter analysis MUST use this clock.
+// The Recorder (live path) and gb_ingest (Tardis path) both write distinct
+// values into canon::TradeRec / canon::BookRec, and SimVenue re-emits both
+// on load. Local synthesis (matcher self-uncross) sets the two equal.
 struct Trade {
-    TsNs           ts;
+    TsNs           recv_ts;        // strategy/matcher clock
+    TsNs           exchange_ts;    // venue stamp
     MarketId       mkt;
     Ticks          price;
     Lots           qty;
@@ -33,7 +45,8 @@ struct Trade {
 };
 
 struct BookDiff {
-    TsNs     ts;
+    TsNs     recv_ts;
+    TsNs     exchange_ts;
     MarketId mkt;
     Side     side;
     Ticks    price;
@@ -114,8 +127,28 @@ using Event = std::variant<
 
 // ---- free helpers ----
 
+// Strategy/matcher clock — recv_ts for Trade/BookDiff (two-clock events),
+// `ts` for single-clock events.
 inline TsNs event_ts(const Event& e) noexcept {
-    return std::visit([](const auto& x) noexcept { return x.ts; }, e);
+    return std::visit([](const auto& x) noexcept -> TsNs {
+        using T = std::decay_t<decltype(x)>;
+        if constexpr (std::is_same_v<T, Trade> || std::is_same_v<T, BookDiff>)
+            return x.recv_ts;
+        else
+            return x.ts;
+    }, e);
+}
+
+// Venue-stamp clock — exchange_ts for two-clock events, `ts` otherwise.
+// Use this for adverse-selection / latency-jitter analysis.
+inline TsNs event_exchange_ts(const Event& e) noexcept {
+    return std::visit([](const auto& x) noexcept -> TsNs {
+        using T = std::decay_t<decltype(x)>;
+        if constexpr (std::is_same_v<T, Trade> || std::is_same_v<T, BookDiff>)
+            return x.exchange_ts;
+        else
+            return x.ts;
+    }, e);
 }
 
 inline MarketId event_market(const Event& e) noexcept {

@@ -41,7 +41,8 @@ void build_warmup_events(std::vector<Event>& evs, std::int64_t base_ts) {
     const std::int64_t step = signal_window_ns / 1500;
     for (int i = 0; i < 1500; ++i) {
         Trade t;
-        t.ts = TsNs{base_ts + i * step};
+        t.recv_ts     = TsNs{base_ts + i * step};
+        t.exchange_ts = t.recv_ts;
         t.mkt = MarketId{0};
         t.price = Ticks{1000};
         t.qty = Lots{100};                  // big — well above any pctile
@@ -59,20 +60,24 @@ void build_warmup_events(std::vector<Event>& evs, std::int64_t base_ts) {
             const std::int64_t base_bid = 1000 + std::int64_t(m) * 100 - 1;
             const std::int64_t base_ask = 1000 + std::int64_t(m) * 100 + 1;
             BookDiff db;
-            db.ts = TsNs{ts}; db.mkt = MarketId{m}; db.side = Side::Bid;
+            db.recv_ts = TsNs{ts}; db.exchange_ts = TsNs{ts};
+            db.mkt = MarketId{m}; db.side = Side::Bid;
             db.price = Ticks{base_bid + bump}; db.qty = Lots{10};
             evs.push_back(Event{db});
             BookDiff da;
-            da.ts = TsNs{ts}; da.mkt = MarketId{m}; da.side = Side::Ask;
+            da.recv_ts = TsNs{ts}; da.exchange_ts = TsNs{ts};
+            da.mkt = MarketId{m}; da.side = Side::Ask;
             da.price = Ticks{base_ask + bump}; da.qty = Lots{10};
             evs.push_back(Event{da});
             // Also delete the prior bid/ask to keep the book one-level.
             BookDiff db_del;
-            db_del.ts = TsNs{ts}; db_del.mkt = MarketId{m}; db_del.side = Side::Bid;
+            db_del.recv_ts = TsNs{ts}; db_del.exchange_ts = TsNs{ts};
+            db_del.mkt = MarketId{m}; db_del.side = Side::Bid;
             db_del.price = Ticks{base_bid + (bump == 0 ? 2 : 0)}; db_del.qty = Lots{0};
             evs.push_back(Event{db_del});
             BookDiff da_del;
-            da_del.ts = TsNs{ts}; da_del.mkt = MarketId{m}; da_del.side = Side::Ask;
+            da_del.recv_ts = TsNs{ts}; da_del.exchange_ts = TsNs{ts};
+            da_del.mkt = MarketId{m}; da_del.side = Side::Ask;
             da_del.price = Ticks{base_ask + (bump == 0 ? 2 : 0)}; da_del.qty = Lots{0};
             evs.push_back(Event{da_del});
         }

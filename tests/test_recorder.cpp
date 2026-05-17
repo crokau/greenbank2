@@ -38,13 +38,13 @@ void run_recorder() {
                 std::span<const venue::Recorder::SymbolSpec>(specs));
 
             Trade t;
-            t.ts = TsNs{100}; t.mkt = MarketId{0};
+            t.recv_ts = TsNs{100}; t.exchange_ts = TsNs{95}; t.mkt = MarketId{0};
             t.price = Ticks{500}; t.qty = Lots{2};
             t.aggressor = Side::Ask; t.id = 1;
             rec.record(Event{t});
 
             BookDiff d;
-            d.ts = TsNs{200}; d.mkt = MarketId{0};
+            d.recv_ts = TsNs{200}; d.exchange_ts = TsNs{195}; d.mkt = MarketId{0};
             d.side = Side::Bid; d.price = Ticks{499}; d.qty = Lots{10};
             rec.record(Event{d});
 
@@ -89,7 +89,7 @@ void run_recorder() {
             venue::Recorder rec(prefix,
                 std::span<const venue::Recorder::SymbolSpec>(specs));
             for (int i = 0; i < 5; ++i) {
-                Trade t; t.ts = TsNs{i + 1}; t.mkt = MarketId{0};
+                Trade t; t.recv_ts = TsNs{i + 1}; t.exchange_ts = TsNs{i + 1}; t.mkt = MarketId{0};
                 t.price = Ticks{i}; t.qty = Lots{1}; t.aggressor = Side::Bid;
                 rec.record(Event{t});
             }

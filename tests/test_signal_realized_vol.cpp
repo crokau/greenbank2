@@ -10,8 +10,8 @@ using namespace gb;
 namespace {
 void set_mid(Book& b, std::int64_t mid) {
     b.clear();
-    b.apply(BookDiff{TsNs{0}, MarketId{0}, Side::Bid, Ticks{mid - 1}, Lots{1}});
-    b.apply(BookDiff{TsNs{0}, MarketId{0}, Side::Ask, Ticks{mid + 1}, Lots{1}});
+    b.apply(BookDiff{TsNs{0}, TsNs{0}, MarketId{0}, Side::Bid, Ticks{mid - 1}, Lots{1}});
+    b.apply(BookDiff{TsNs{0}, TsNs{0}, MarketId{0}, Side::Ask, Ticks{mid + 1}, Lots{1}});
 }
 } // namespace
 

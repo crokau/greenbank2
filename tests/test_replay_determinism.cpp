@@ -33,7 +33,8 @@ void inject_basket_warmup(venue::SimVenue& sv, std::int64_t base_ts) {
     const std::int64_t step = signal_window_ns / 1500;
     for (int i = 0; i < 1500; ++i) {
         Trade t;
-        t.ts = TsNs{base_ts + i * step};
+        t.recv_ts     = TsNs{base_ts + i * step};
+        t.exchange_ts = t.recv_ts;
         t.mkt = MarketId{0};
         t.price = Ticks{1000};
         t.qty = Lots{100};
@@ -45,7 +46,8 @@ void inject_basket_warmup(venue::SimVenue& sv, std::int64_t base_ts) {
         const std::int64_t ts = base_ts + i * 60LL * 1'000'000'000;
         for (std::uint32_t m = 0; m < 6; ++m) {
             BookDiff d;
-            d.ts = TsNs{ts};
+            d.recv_ts     = TsNs{ts};
+            d.exchange_ts = TsNs{ts};
             d.mkt = MarketId{m};
             d.side = Side::Bid;
             d.price = Ticks{1000 + std::int64_t(m)*100 - 1 + (i % 2)};

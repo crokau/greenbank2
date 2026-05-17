@@ -79,6 +79,7 @@ add_executable(gb2_tests
     tests/test_hl_venue.cpp
     tests/test_binance_venue.cpp
     tests/test_replay_lifecycle.cpp
+    tests/test_two_clock_parity.cpp
 )
 target_link_libraries(gb2_tests PRIVATE gb2_core gb2_venue)
 add_test(NAME gb2_unit COMMAND gb2_tests)

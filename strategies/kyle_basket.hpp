@@ -76,7 +76,7 @@ public:
         std::visit([&](const auto& x) noexcept {
             using T = std::decay_t<decltype(x)>;
             if constexpr (std::is_same_v<T, Trade>)              on_trade(x, out, view);
-            else if constexpr (std::is_same_v<T, BookDiff>)      on_book_update(x.ts, x.mkt, out, view);
+            else if constexpr (std::is_same_v<T, BookDiff>)      on_book_update(x.recv_ts, x.mkt, out, view);
             else if constexpr (std::is_same_v<T, BookSnapshot>)  on_book_update(x.ts, x.mkt, out, view);
             else if constexpr (std::is_same_v<T, Tick>)          on_tick(x.ts, out, view);
             else if constexpr (std::is_same_v<T, Fill>)          on_fill(x);
@@ -103,9 +103,9 @@ private:
     void on_trade(const Trade& t, E& out, const View& view) noexcept {
         if (t.mkt.v == kBtcIdx) sig_.on_trade(t);
         if (t.mkt.v < kNumMarkets) {
-            rv_[t.mkt.v].update(t.ts, view.book(t.mkt));
+            rv_[t.mkt.v].update(t.recv_ts, view.book(t.mkt));
         }
-        check_brackets(t.ts, out, view);
+        check_brackets(t.recv_ts, out, view);
     }
 
     template <ActionEmitter E, class View>

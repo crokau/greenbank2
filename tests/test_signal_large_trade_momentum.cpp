@@ -9,7 +9,8 @@ using namespace gb;
 namespace {
 Trade mk(std::int64_t ts, std::int64_t qty, Side ag) {
     Trade t;
-    t.ts = TsNs{ts};
+    t.recv_ts = TsNs{ts};
+    t.exchange_ts = TsNs{ts};
     t.mkt = MarketId{0};
     t.price = Ticks{100};
     t.qty = Lots{qty};

@@ -48,6 +48,19 @@ inside a strategy.
 9. **≤ 3,000 LoC** total across `core/`, `poms/`, `venue/`, `signal/`,
    `strategies/`, `apps/`, `tests/`. v1 is ~7k LoC of which ~3k is dead.
    v2 covers the same functional surface in less than half.
+10. **Two-clock invariant on every market-data event.** `Trade` and
+    `BookDiff` carry BOTH `recv_ts` (our gateway's receipt timestamp —
+    the strategy/matcher clock) AND `exchange_ts` (the venue's stamp —
+    used for adverse-selection / latency-jitter analysis). The live
+    Recorder writes both distinctly; `gb_ingest` writes both from
+    Tardis's `local_timestamp` and `timestamp`; `SimVenue` re-emits
+    both on load. This is what makes the Tardis-fed sim and the
+    live-recording sim bit-equivalent in event shape — they're the
+    same `Event` variants out of the same `SimVenue` loader. Enforced
+    by `tests/test_two_clock_parity.cpp`; if a writer regresses to
+    "stamp the same value into both fields", the test trips first.
+    The only place the two clocks legitimately equal each other is
+    locally-synthesised events (matcher self-uncross, in-test fixtures).
 
 ## Module map
 
@@ -256,17 +269,47 @@ logs and diffs by `client_id`.
 ### The 1-for-1 parity contract
 
 "Live and backtest are 1-for-1" is not aspirational — it is enforced
-by three layers of tests that together pin down byte-equality:
+by four layers of tests that together pin down byte-equality:
 
 1. **Wire round-trip** (`test_wire.cpp`) — `decode(encode(x)) == x` for
-   every `Event` and `Action` variant that crosses the Unix socket.
-2. **Record/replay** (`test_replay_lifecycle.cpp`) — `Ack` and `Fill`
+   every `Event` and `Action` variant that crosses the Unix socket. The
+   trade/book decoders specifically assert that distinct exchange_ts and
+   recv_ts on the wire produce distinct values on the Event side.
+2. **Two-clock parity** (`test_two_clock_parity.cpp`) — `Trade` and
+   `BookDiff` events with distinct `exchange_ts` vs `recv_ts` written
+   through `Recorder` come back bit-equal via `SimVenue`. This pins the
+   live ↔ Tardis equivalence: gb_ingest writes the same two-clock shape
+   from Tardis CSV, so both paths feed the strategy identically. See
+   non-negotiable #10.
+3. **Record/replay** (`test_replay_lifecycle.cpp`) — `Ack` and `Fill`
    events written through `Recorder` come back bit-equal when re-read
    via `SimVenue` with `SourceKind::Replay`. The matcher is bypassed;
    the strategy receives the actual recorded fills, fees, and ack states.
-3. **Audit parity** — same strategy + same recorded events + same
+4. **Audit parity** — same strategy + same recorded events + same
    `SourceKind::Replay` produces the same `<prefix>.audit` as the live
    session that wrote the recordings.
+
+The data-source equivalence diagram:
+
+```
+   Tardis CSV.gz  ──▶ gb_ingest  ──┐
+                                    │
+                                    ▼
+                              .gbn files   ──▶  SimVenue  ──▶  Strategy
+                              canon::                              (one
+                              TradeRec,    ◀──  Recorder  ◀──── code
+                              BookRec,                          path)
+                              MetaRec,                            ▲
+                              LifecycleRec                        │
+                                                                  │
+                                               gateway.py ──▶ HyperliquidVenue
+                                               (HL websocket)
+```
+
+Whether the strategy is fed by SimVenue (Tardis or live-recording) or
+by HyperliquidVenue (real-time), it observes the same `Event` variants
+with the same two timestamps. There is no path that asymmetrically
+populates one clock and not the other.
 
 `SimVenue::SourceKind`:
 

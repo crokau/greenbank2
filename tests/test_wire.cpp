@@ -91,12 +91,15 @@ void check_cancel_encoding() {
 }
 
 void check_trade_decode() {
+    // Both clocks distinct on the wire → both clocks distinct in the Event.
+    // This is the load-bearing assertion behind the live↔sim parity contract.
     w::TradeRec r{};
-    r.recv_ts_ns  = 123;
-    r.price_ticks = 4500;
-    r.qty_lots    = 7;
-    r.id          = 999;
-    r.aggressor   = 1;
+    r.exchange_ts_ns = 100;
+    r.recv_ts_ns     = 123;
+    r.price_ticks    = 4500;
+    r.qty_lots       = 7;
+    r.id             = 999;
+    r.aggressor      = 1;
     std::byte payload[sizeof(r)];
     std::memcpy(payload, &r, sizeof(r));
     auto ev = w::decode(w::TAG_TRADE,
@@ -105,7 +108,8 @@ void check_trade_decode() {
     GB_REQUIRE(ev.has_value());
     auto* t = std::get_if<Trade>(&*ev);
     GB_REQUIRE(t != nullptr);
-    GB_REQUIRE_EQ(t->ts.v, std::int64_t(123));
+    GB_REQUIRE_EQ(t->recv_ts.v,     std::int64_t(123));
+    GB_REQUIRE_EQ(t->exchange_ts.v, std::int64_t(100));
     GB_REQUIRE_EQ(t->mkt.v, std::uint32_t(2));
     GB_REQUIRE_EQ(t->price.v, std::int64_t(4500));
     GB_REQUIRE_EQ(t->qty.v, std::int64_t(7));
@@ -114,11 +118,12 @@ void check_trade_decode() {
 
 void check_book_decode() {
     w::BookRec r{};
-    r.recv_ts_ns  = 200;
-    r.price_ticks = 100;
-    r.qty_lots    = 0;     // delete level
-    r.side        = 0;     // bid
-    r.is_snapshot = 0;
+    r.exchange_ts_ns = 180;
+    r.recv_ts_ns     = 200;
+    r.price_ticks    = 100;
+    r.qty_lots       = 0;     // delete level
+    r.side           = 0;     // bid
+    r.is_snapshot    = 0;
     std::byte payload[sizeof(r)];
     std::memcpy(payload, &r, sizeof(r));
     auto ev = w::decode(w::TAG_BOOK,
@@ -127,6 +132,8 @@ void check_book_decode() {
     GB_REQUIRE(ev.has_value());
     auto* d = std::get_if<BookDiff>(&*ev);
     GB_REQUIRE(d != nullptr);
+    GB_REQUIRE_EQ(d->recv_ts.v,     std::int64_t(200));
+    GB_REQUIRE_EQ(d->exchange_ts.v, std::int64_t(180));
     GB_REQUIRE(d->side == Side::Bid);
     GB_REQUIRE_EQ(d->qty.v, std::int64_t(0));
     GB_REQUIRE_EQ(d->price.v, std::int64_t(100));

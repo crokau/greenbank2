@@ -170,12 +170,13 @@ inline std::optional<Event> decode(std::uint8_t                tag,
             TradeRec r{};
             std::memcpy(&r, payload.data(), sizeof(r));
             Trade t;
-            t.ts        = TsNs{r.recv_ts_ns};
-            t.mkt       = mkt;
-            t.price     = Ticks{r.price_ticks};
-            t.qty       = Lots{r.qty_lots};
-            t.aggressor = (r.aggressor == 0) ? Side::Bid : Side::Ask;
-            t.id        = r.id;
+            t.recv_ts     = TsNs{r.recv_ts_ns};
+            t.exchange_ts = TsNs{r.exchange_ts_ns};
+            t.mkt         = mkt;
+            t.price       = Ticks{r.price_ticks};
+            t.qty         = Lots{r.qty_lots};
+            t.aggressor   = (r.aggressor == 0) ? Side::Bid : Side::Ask;
+            t.id          = r.id;
             return Event{t};
         }
         case TAG_BOOK: {
@@ -183,11 +184,12 @@ inline std::optional<Event> decode(std::uint8_t                tag,
             BookRec r{};
             std::memcpy(&r, payload.data(), sizeof(r));
             BookDiff d;
-            d.ts    = TsNs{r.recv_ts_ns};
-            d.mkt   = mkt;
-            d.side  = (r.side == 0) ? Side::Bid : Side::Ask;
-            d.price = Ticks{r.price_ticks};
-            d.qty   = Lots{r.qty_lots};
+            d.recv_ts     = TsNs{r.recv_ts_ns};
+            d.exchange_ts = TsNs{r.exchange_ts_ns};
+            d.mkt         = mkt;
+            d.side        = (r.side == 0) ? Side::Bid : Side::Ask;
+            d.price       = Ticks{r.price_ticks};
+            d.qty         = Lots{r.qty_lots};
             return Event{d};
         }
         case TAG_ORDER_ACK: {

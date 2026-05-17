@@ -44,7 +44,7 @@ public:
     }
 
     void on_trade(const Trade& ev) {
-        const auto ts = ev.ts;
+        const auto ts = ev.recv_ts;   // strategy/matcher clock (see core/event.hpp)
         pctile_window_.push_back({ts, ev.qty});
         while (!pctile_window_.empty() &&
                pctile_window_.front().ts.v + pctile_window_ns_ < ts.v)

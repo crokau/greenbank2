@@ -98,7 +98,7 @@ public:
             if (take <= 0) continue;
 
             Fill f;
-            f.ts        = t.ts;
+            f.ts        = t.recv_ts;
             f.mkt       = spec_.id;
             f.oid       = ro.id;
             f.client_id = ro.client_id;
@@ -229,9 +229,9 @@ private:
                 auto have = it->second.v;
                 if (have <= remaining) {
                     remaining -= have;
-                    book_.apply(BookDiff{TsNs{0}, spec_.id, Side::Ask, px, Lots{0}});
+                    book_.apply(BookDiff{TsNs{0}, TsNs{0}, spec_.id, Side::Ask, px, Lots{0}});
                 } else {
-                    book_.apply(BookDiff{TsNs{0}, spec_.id, Side::Ask, px,
+                    book_.apply(BookDiff{TsNs{0}, TsNs{0}, spec_.id, Side::Ask, px,
                                           Lots{have - remaining}});
                     remaining = 0;
                 }
@@ -243,9 +243,9 @@ private:
                 auto have = it->second.v;
                 if (have <= remaining) {
                     remaining -= have;
-                    book_.apply(BookDiff{TsNs{0}, spec_.id, Side::Bid, px, Lots{0}});
+                    book_.apply(BookDiff{TsNs{0}, TsNs{0}, spec_.id, Side::Bid, px, Lots{0}});
                 } else {
-                    book_.apply(BookDiff{TsNs{0}, spec_.id, Side::Bid, px,
+                    book_.apply(BookDiff{TsNs{0}, TsNs{0}, spec_.id, Side::Bid, px,
                                           Lots{have - remaining}});
                     remaining = 0;
                 }

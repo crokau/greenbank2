@@ -46,3 +46,4 @@ void run_recorder();
 void run_hl_venue();
 void run_binance_venue();
 void run_replay_lifecycle();
+void run_two_clock_parity();

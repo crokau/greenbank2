@@ -21,7 +21,7 @@ struct MyStrat {
     void on_event(const Event& ev, E& out) noexcept {
         if (const auto* t = std::get_if<Trade>(&ev); t && t->qty.v > 100) {
             out.emit(OrderIntent{
-                .ts = t->ts, .mkt = t->mkt,
+                .ts = t->recv_ts, .mkt = t->mkt,
                 .type = OrderType::Market, .side = Side::Bid,
                 .qty = p.qty, .price = Ticks{0},
                 .slip_cap_bps = 50.0, .reduce_only = false,

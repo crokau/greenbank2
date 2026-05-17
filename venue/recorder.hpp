@@ -99,8 +99,8 @@ public:
             using T = std::decay_t<decltype(ev)>;
             if constexpr (std::is_same_v<T, Trade>) {
                 canon::TradeRec r{};
-                r.exchange_ts_ns = ev.ts.v;
-                r.recv_ts_ns     = ev.ts.v;
+                r.exchange_ts_ns = ev.exchange_ts.v;
+                r.recv_ts_ns     = ev.recv_ts.v;
                 r.price_ticks    = ev.price.v;
                 r.qty_lots       = ev.qty.v;
                 r.id             = ev.id;
@@ -108,8 +108,8 @@ public:
                 write_rec(ch.trades, &r, sizeof(r));
             } else if constexpr (std::is_same_v<T, BookDiff>) {
                 canon::BookRec r{};
-                r.exchange_ts_ns = ev.ts.v;
-                r.recv_ts_ns     = ev.ts.v;
+                r.exchange_ts_ns = ev.exchange_ts.v;
+                r.recv_ts_ns     = ev.recv_ts.v;
                 r.price_ticks    = ev.price.v;
                 r.qty_lots       = ev.qty.v;
                 r.side           = (ev.side == Side::Bid) ? 0 : 1;

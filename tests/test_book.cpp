@@ -13,8 +13,8 @@ void run_book() {
     }
     {
         Book b;
-        b.apply(BookDiff{TsNs{0}, MarketId{0}, Side::Bid, Ticks{99}, Lots{5}});
-        b.apply(BookDiff{TsNs{0}, MarketId{0}, Side::Ask, Ticks{101}, Lots{4}});
+        b.apply(BookDiff{TsNs{0}, TsNs{0}, MarketId{0}, Side::Bid, Ticks{99}, Lots{5}});
+        b.apply(BookDiff{TsNs{0}, TsNs{0}, MarketId{0}, Side::Ask, Ticks{101}, Lots{4}});
         GB_REQUIRE_EQ(b.best_bid()->v, 99);
         GB_REQUIRE_EQ(b.best_ask()->v, 101);
         GB_REQUIRE_EQ(b.mid_ticks()->v, 100);
@@ -22,14 +22,14 @@ void run_book() {
     {
         // Multi-level book.
         Book b;
-        b.apply(BookDiff{TsNs{0}, MarketId{0}, Side::Bid, Ticks{98}, Lots{1}});
-        b.apply(BookDiff{TsNs{0}, MarketId{0}, Side::Bid, Ticks{99}, Lots{2}});
-        b.apply(BookDiff{TsNs{0}, MarketId{0}, Side::Ask, Ticks{101}, Lots{3}});
-        b.apply(BookDiff{TsNs{0}, MarketId{0}, Side::Ask, Ticks{102}, Lots{4}});
+        b.apply(BookDiff{TsNs{0}, TsNs{0}, MarketId{0}, Side::Bid, Ticks{98}, Lots{1}});
+        b.apply(BookDiff{TsNs{0}, TsNs{0}, MarketId{0}, Side::Bid, Ticks{99}, Lots{2}});
+        b.apply(BookDiff{TsNs{0}, TsNs{0}, MarketId{0}, Side::Ask, Ticks{101}, Lots{3}});
+        b.apply(BookDiff{TsNs{0}, TsNs{0}, MarketId{0}, Side::Ask, Ticks{102}, Lots{4}});
         GB_REQUIRE_EQ(b.best_bid()->v, 99);
         GB_REQUIRE_EQ(b.best_ask()->v, 101);
         // Delete the top bid.
-        b.apply(BookDiff{TsNs{0}, MarketId{0}, Side::Bid, Ticks{99}, Lots{0}});
+        b.apply(BookDiff{TsNs{0}, TsNs{0}, MarketId{0}, Side::Bid, Ticks{99}, Lots{0}});
         GB_REQUIRE_EQ(b.best_bid()->v, 98);
     }
     {
@@ -37,16 +37,16 @@ void run_book() {
         // v1's `uncross_other_side` was a misguided workaround; v2 trusts the
         // stream and lets the strategy observe the crossed state.
         Book b;
-        b.apply(BookDiff{TsNs{0}, MarketId{0}, Side::Ask, Ticks{100}, Lots{1}});
-        b.apply(BookDiff{TsNs{0}, MarketId{0}, Side::Bid, Ticks{101}, Lots{1}});
+        b.apply(BookDiff{TsNs{0}, TsNs{0}, MarketId{0}, Side::Ask, Ticks{100}, Lots{1}});
+        b.apply(BookDiff{TsNs{0}, TsNs{0}, MarketId{0}, Side::Bid, Ticks{101}, Lots{1}});
         GB_REQUIRE_EQ(b.best_bid()->v, 101);
         GB_REQUIRE_EQ(b.best_ask()->v, 100);   // still present
     }
     {
         // Snapshot resets state.
         Book b;
-        b.apply(BookDiff{TsNs{0}, MarketId{0}, Side::Bid, Ticks{50}, Lots{1}});
-        b.apply(BookDiff{TsNs{0}, MarketId{0}, Side::Ask, Ticks{60}, Lots{1}});
+        b.apply(BookDiff{TsNs{0}, TsNs{0}, MarketId{0}, Side::Bid, Ticks{50}, Lots{1}});
+        b.apply(BookDiff{TsNs{0}, TsNs{0}, MarketId{0}, Side::Ask, Ticks{60}, Lots{1}});
         BookSnapshot snap;
         snap.ts = TsNs{1};
         snap.mkt = MarketId{0};
@@ -61,7 +61,7 @@ void run_book() {
     {
         // qty_at lookup.
         Book b;
-        b.apply(BookDiff{TsNs{0}, MarketId{0}, Side::Bid, Ticks{99}, Lots{42}});
+        b.apply(BookDiff{TsNs{0}, TsNs{0}, MarketId{0}, Side::Bid, Ticks{99}, Lots{42}});
         GB_REQUIRE_EQ(b.qty_at(Side::Bid, Ticks{99}).v, 42);
         GB_REQUIRE_EQ(b.qty_at(Side::Ask, Ticks{99}).v, 0);
     }

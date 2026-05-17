@@ -49,7 +49,8 @@ void run_sim_venue() {
         snap.asks.push_back({Ticks{101}, Lots{10}});
         sv.inject_event(Event{snap});
         Trade t;
-        t.ts = TsNs{2'000'000'000};
+        t.recv_ts     = TsNs{2'000'000'000};
+        t.exchange_ts = t.recv_ts;
         t.mkt = MarketId{0};
         t.price = Ticks{101};
         t.qty = Lots{1};
