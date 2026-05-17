@@ -50,7 +50,15 @@ public:
                pctile_window_.front().ts.v + pctile_window_ns_ < ts.v)
             pctile_window_.pop_front();
 
-        last_threshold_ = compute_threshold();
+        // 90th percentile of a 24h trade-size window is slow-moving — sorting
+        // millions of entries per print costs trillions of ops/day. Recompute
+        // every kThresholdStride trades; classification lag is bounded by the
+        // stride and the threshold itself barely moves over that window.
+        if ((++trades_since_recompute_) >= kThresholdStride ||
+            last_threshold_ == std::numeric_limits<std::int64_t>::max()) {
+            last_threshold_          = compute_threshold();
+            trades_since_recompute_  = 0;
+        }
 
         const bool    is_large   = (ev.qty.v >= last_threshold_);
         const std::int64_t signed_qty =
@@ -122,6 +130,9 @@ private:
     std::int64_t          last_threshold_ = std::numeric_limits<std::int64_t>::max();
     double                last_value_     = 0.0;
     bool                  warm_           = false;
+
+    static constexpr std::size_t kThresholdStride = 256;
+    std::size_t           trades_since_recompute_ = 0;
 };
 
 } // namespace gb::signal

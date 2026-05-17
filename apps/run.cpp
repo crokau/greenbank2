@@ -42,6 +42,7 @@ struct Flags {
     std::string record_to    = "";
     std::string kill_file    = "/tmp/greenbank.kill";
     std::string log_spec     = "";        // overrides GB_LOG env if non-empty
+    bool        no_heartbeat = false;     // skip 1Hz heartbeat audit lines
 
     // Risk caps.
     long long   max_position        = 1000;
@@ -162,6 +163,7 @@ bool parse_flags(int argc, char** argv, int start, Flags& f) {
         else if (match(a, "--record-to"))         { auto v = need(a); if (!v) return false; f.record_to = v; }
         else if (match(a, "--kill-file"))         { auto v = need(a); if (!v) return false; f.kill_file = v; }
         else if (match(a, "--log"))               { auto v = need(a); if (!v) return false; f.log_spec  = v; }
+        else if (match(a, "--no-heartbeat"))      { f.no_heartbeat = true; }
         else if (match(a, "--max-position"))      { auto v = need(a); if (!v) return false; f.max_position = std::atoll(v); }
         else if (match(a, "--max-daily-loss"))    { auto v = need(a); if (!v) return false; f.max_daily_loss = std::atof(v); }
         else if (match(a, "--max-notional-today")){ auto v = need(a); if (!v) return false; f.max_notional_today = std::atof(v); }
@@ -218,6 +220,7 @@ gb::risk::InventoryBand build_inv_band(const Flags& f) {
 // Apply the --ticks and --lots CSV flags to every market 0..N-1 in POMS so
 // strategies + risk checks size in USD correctly. Silently no-ops when the
 // flags are empty (then the global default of 1.0/1.0 is used everywhere).
+// Also propagates the --no-heartbeat flag.
 template <class P>
 void apply_market_specs(P& poms, const Flags& f) {
     using namespace gb;
@@ -229,6 +232,7 @@ void apply_market_specs(P& poms, const Flags& f) {
                               std::atof(ticks[i].c_str()),
                               std::atof(lots [i].c_str()));
     }
+    if (f.no_heartbeat) poms.disable_audit_heartbeats();
 }
 
 template <class Venue>

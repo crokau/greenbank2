@@ -246,6 +246,11 @@ public:
         lot_per_market_[m.v]  = lot;
     }
 
+    // Skip writing heartbeat lines to the audit log. Backtests don't need
+    // them (the audit is the strategy log, not a liveness signal), and at
+    // 1 Hz × N days they dominate write throughput.
+    void disable_audit_heartbeats() noexcept { audit_heartbeats_disabled_ = true; }
+
 private:
     // ---------- view assembly ------------------------------------------------
     PomsView make_view() const noexcept {
@@ -419,6 +424,7 @@ private:
     }
 
     void heartbeat_if_due(TsNs ts) {
+        if (audit_heartbeats_disabled_) return;
         if (ts.v - last_hb_ts_.v < kHeartbeatNs) return;
         last_hb_ts_ = ts;
         std::int64_t total_inv = 0;
@@ -461,6 +467,7 @@ private:
     std::size_t rejects_today_  = 0;
     double      notional_today_ = 0.0;
     bool        warm_logged_    = false;
+    bool        audit_heartbeats_disabled_ = false;
 
     // Default tick/lot used when computing mtm + notional. The runner is
     // expected to set these per the market table; default 1.0/1.0 matches

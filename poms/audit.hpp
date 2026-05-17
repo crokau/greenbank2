@@ -32,13 +32,22 @@ public:
     ~AuditLog() { close(); }
 
     // path "-" routes to stdout; otherwise fopen "a".
-    void open(const std::string& path) {
+    // buffered=true (default) → full block buffering (much faster for sim
+    // backtests that emit millions of lines). buffered=false → line buffering
+    // so `tail -F` shows fresh lines immediately in live mode.
+    void open(const std::string& path, bool buffered = true) {
         close();
         if (path == "-") { f_ = stdout; owned_ = false; return; }
         f_ = std::fopen(path.c_str(), "a");
         if (!f_) throw std::runtime_error("AuditLog: cannot open " + path);
         owned_ = true;
-        std::setvbuf(f_, nullptr, _IOLBF, 0);
+        if (buffered) {
+            // 1 MiB block buffer; ~40-100× faster than line buffering when
+            // emitting millions of audit lines (kyle_basket sim).
+            std::setvbuf(f_, nullptr, _IOFBF, 1u << 20);
+        } else {
+            std::setvbuf(f_, nullptr, _IOLBF, 0);
+        }
     }
     void close() noexcept {
         if (f_ && owned_) std::fclose(f_);

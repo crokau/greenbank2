@@ -272,6 +272,78 @@ def gbn_record_count(path: Path) -> int:
         return struct.unpack("<Q", f.read(8))[0]
 
 
+# Canonical record layouts (must match venue/canonical.hpp exactly).
+TRADE_REC_STRUCT = struct.Struct("<qqqqQB7s")     # 48 bytes
+BOOK_REC_STRUCT  = struct.Struct("<qqqqBB6s")     # 40 bytes
+SCHEMA_TRADE     = 1
+SCHEMA_BOOK      = 2
+
+
+def synthesize_book_from_trades(trades_path: Path, book_path: Path,
+                                  big_qty_lots: int = 1_000_000) -> int:
+    """Generate a synthetic per-day book .gbn from a per-day trades .gbn.
+
+    For each Trade record we emit two BookRec entries:
+      - bid at price_ticks - 1 (qty big enough to fill any reasonable order)
+      - ask at price_ticks + 1
+
+    Dedup: only emit when the trade price CHANGES from the last emitted
+    price. Most consecutive trades happen at the same price, so this typically
+    compresses 10-100x vs naive 2-per-trade.
+
+    Reuses the trades file's GBN header (same market, same tick/lot), just
+    flips schema_id to SCHEMA_BOOK and record_size to 40. record_count is
+    patched after the writer loop completes.
+
+    Returns the number of BookRec entries written.
+    """
+    book_path.parent.mkdir(parents=True, exist_ok=True)
+
+    with trades_path.open("rb") as t:
+        hdr = bytearray(t.read(GBN_HEADER_SIZE))
+        if len(hdr) != GBN_HEADER_SIZE:
+            raise RuntimeError(f"{trades_path}: short header")
+        magic = struct.unpack_from("<I", hdr, 0)[0]
+        if magic != GBN_MAGIC:
+            raise RuntimeError(f"{trades_path}: bad magic 0x{magic:x}")
+        # Flip schema + record_size in the header copy.
+        struct.pack_into("<I", hdr, 8,  SCHEMA_BOOK)        # schema_id
+        struct.pack_into("<I", hdr, 12, BOOK_REC_STRUCT.size)  # record_size
+        # record_count will be patched at the end.
+
+        # Read every TradeRec; emit a BookRec pair on each price CHANGE.
+        last_price = None
+        count = 0
+        with book_path.open("wb") as out:
+            out.write(hdr)
+            chunk_size = TRADE_REC_STRUCT.size * 4096
+            while True:
+                buf = t.read(chunk_size)
+                if not buf:
+                    break
+                n_rec = len(buf) // TRADE_REC_STRUCT.size
+                off = 0
+                for _ in range(n_rec):
+                    exch_ts, recv_ts, price, qty, _id, _ag, _pad = \
+                        TRADE_REC_STRUCT.unpack_from(buf, off)
+                    off += TRADE_REC_STRUCT.size
+                    if price == last_price:
+                        continue
+                    last_price = price
+                    # Bid at price-1, ask at price+1 (integer ticks).
+                    out.write(BOOK_REC_STRUCT.pack(
+                        exch_ts, recv_ts, price - 1, big_qty_lots,
+                        0, 0, b''))                            # side=bid
+                    out.write(BOOK_REC_STRUCT.pack(
+                        exch_ts, recv_ts, price + 1, big_qty_lots,
+                        1, 0, b''))                            # side=ask
+                    count += 2
+            # Patch record_count in the header in place.
+            out.seek(RECORD_COUNT_OFFSET)
+            out.write(struct.pack("<Q", count))
+    return count
+
+
 def gbn_concat(inputs: list[Path], output: Path) -> None:
     """Concatenate per-day .gbn files into one. Header from inputs[0],
     records from all, sum of record_counts patched in."""
@@ -319,19 +391,30 @@ def ensure_sim_data(cfg: dict, dry_run: bool = False) -> Path:
                                   "../GreenBank/scripts/download_tardis.sh"))
     days = daterange(sim["date_start"], sim["date_end"])
     markets = sim["markets"]
+    # Optional: skip downloading + ingesting L2 incremental_book_L2 entirely
+    # and instead synthesise a 1-level book from trade prints (bid = price-1,
+    # ask = price+1 ticks, deep size). Cuts download ~27× for trade-driven
+    # strategies that only need a price+spread proxy (e.g. kyle_basket).
+    synth_book = bool(sim.get("synthesize_book_from_trades", False))
 
     info(f"sim data prep: {exch} {sim['date_start']} → {sim['date_end']} "
-         f"({len(days)} days × {len(markets)} markets)")
+         f"({len(days)} days × {len(markets)} markets, "
+         f"book={'SYNTHETIC' if synth_book else 'Tardis L2'})")
+
+    # Channels to actually pull from Tardis.
+    tardis_channels = ("trades",) if synth_book else ("trades", "incremental_book_L2")
 
     # Stage: download anything missing. download_tardis.sh signature is
     #   <START_DATE> <END_DATE>     (positional)
-    # plus env vars: MARKETS_OVERRIDE="exch|SYM,exch|SYM,..." OUTPUT_DIR=...
+    # plus env vars: MARKETS_OVERRIDE="exch|SYM,exch|SYM,..."
+    #               DATA_TYPES_OVERRIDE="trades incremental_book_L2"
+    #               OUTPUT_DIR=...
     # Script is itself resumable (skips files that already exist).
     missing = []
     for d in days:
         for m in markets:
             sym = m["symbol"]
-            for chan in ("trades", "incremental_book_L2"):
+            for chan in tardis_channels:
                 p = tardis_raw_path(raw, exch, sym, chan, d)
                 if not p.exists():
                     missing.append((sym, chan, d, p))
@@ -346,10 +429,11 @@ def ensure_sim_data(cfg: dict, dry_run: bool = False) -> Path:
         markets_override = ",".join(f"{exch}|{m['symbol']}" for m in markets)
         info(f"downloading {len(missing)} missing files via {dl.name} "
              f"({sim['date_start']} → {sim['date_end']}, "
-             f"{len(markets)} symbols × 2 channels)")
+             f"{len(markets)} symbols × {len(tardis_channels)} channels)")
         env = os.environ.copy()
-        env["MARKETS_OVERRIDE"] = markets_override
-        env["OUTPUT_DIR"]       = str(raw)
+        env["MARKETS_OVERRIDE"]    = markets_override
+        env["DATA_TYPES_OVERRIDE"] = " ".join(tardis_channels)
+        env["OUTPUT_DIR"]          = str(raw)
         # Pull the API key from GreenBank's .env if not already in env.
         if "GB_TARDIS_API_KEY" not in env:
             gb_env = REPO_ROOT.parent / "GreenBank" / ".env"
@@ -367,15 +451,16 @@ def ensure_sim_data(cfg: dict, dry_run: bool = False) -> Path:
 
     # Stage: ingest per-day → per-day .gbn.
     per_day_gbn: dict[tuple[str, str], list[Path]] = {}  # (symbol, channel) → [paths in order]
+    ingest_pairs = [("trades", "trade", "trades")]
+    if not synth_book:
+        ingest_pairs.append(("incremental_book_L2", "book", "book"))
+
     for d in days:
         for m in markets:
             sym = m["symbol"]
             tick = float(m["tick"])
             lot  = float(m["lot"])
-            for chan, kind, out_chan in [
-                ("trades",              "trade", "trades"),
-                ("incremental_book_L2", "book",  "book"),
-            ]:
+            for chan, kind, out_chan in ingest_pairs:
                 src = tardis_raw_path(raw, exch, sym, chan, d)
                 if not src.exists():
                     info(f"missing raw file (skipped): {src}")
@@ -387,6 +472,21 @@ def ensure_sim_data(cfg: dict, dry_run: bool = False) -> Path:
                     else:
                         ingest_per_day(src, dst, kind, sym, tick, lot)
                 per_day_gbn.setdefault((sym, out_chan), []).append(dst)
+
+            # Synthesise a per-day book file from the trades right after
+            # trade ingest. Cached on disk like the real per-day .gbn files.
+            if synth_book:
+                trades_dst = can / sym / f"{d}_trades.gbn"
+                book_dst   = can / sym / f"{d}_synthbook.gbn"
+                if trades_dst.exists():
+                    if not book_dst.exists():
+                        if dry_run:
+                            info(f"would synth book: {trades_dst} → {book_dst}")
+                        else:
+                            n = synthesize_book_from_trades(trades_dst, book_dst)
+                            info(f"synth book: {sym} {d} → {n} records "
+                                 f"({book_dst.stat().st_size//1024} KB)")
+                    per_day_gbn.setdefault((sym, "book"), []).append(book_dst)
 
     # Stage: concatenate per-day → one per (symbol_idx, channel) in run dir.
     ts        = session_timestamp()
@@ -419,6 +519,11 @@ def run_sim(cfg: dict) -> int:
     manifest = render_path(cfg, "manifest",  "manifest")
     cmd = gb_common_flags(cfg, audit, manifest)
     cmd += ["--venue", "sim", "--source", str(stage)]
+    # Backtest doesn't need 1Hz heartbeat audit lines — they dominate
+    # write throughput (86k/day × N markets). Disable by default; user can
+    # override per-config with `"audit_heartbeats": true` in [sim].
+    if not cfg.get("sim", {}).get("audit_heartbeats", False):
+        cmd += ["--no-heartbeat"]
     # Per-market tick/lot so strategies size USD correctly + matcher fees are right.
     markets = cfg["sim"]["markets"]
     cmd += [
