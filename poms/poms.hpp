@@ -1,0 +1,378 @@
+// greenbank2/poms/poms.hpp — the Position & Order Management orchestrator.
+//
+// `Poms<Venue, Strategy, Checks...>` owns:
+//   * the AuditLog (text, v1-compatible),
+//   * per-market Book state,
+//   * inventory / cash / mtm / starting_mtm,
+//   * last_md_ts per market,
+//   * warm-up counters,
+//   * the std::tuple<Checks...> risk gate.
+//
+// Public surface:
+//   Poms(venue, strat, audit, checks...)        — construction
+//   run()                                       — drives venue.run(on_event)
+//   on_event(Event const&)                      — PUBLIC: venue calls back
+//
+// The strategy is given a callback (an `ActionEmitter`-shaped lambda) that
+// pushes any Action it wants to take into POMS. POMS folds the checks; on
+// pass it audits + forwards to the venue; on reject it audits and drops.
+//
+// During warm-up (wall-clock grace AND event-count thresholds) emitted
+// Actions are suppressed at the POMS boundary — the strategy still sees
+// every Event and updates its internal state.
+
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <unordered_map>
+#include <utility>
+
+#include "../core/action.hpp"
+#include "../core/book.hpp"
+#include "../core/concepts.hpp"
+#include "../core/event.hpp"
+#include "../core/types.hpp"
+#include "audit.hpp"
+
+namespace gb {
+
+// ---------------------------------------------------------------------------
+// PomsView — the read-only handle that strategies + risk checks consult.
+//
+// Held by const-reference; valid only for the duration of a single event
+// dispatch. We keep it as a non-template struct (despite the risk-check
+// methods templating on `View` for ergonomics) so it can also be passed to
+// strategies which expect `const PomsView&` per the Strategy concept.
+// ---------------------------------------------------------------------------
+class PomsView {
+public:
+    PomsView() = default;
+    // Adapter constructed by Poms<...>::dispatch_view().
+    PomsView(const Book*                          books,
+             std::size_t                          n_books,
+             const std::int64_t*                  inventory,
+             const std::int64_t*                  last_md_ns,
+             double                               cash,
+             double                               mtm,
+             double                               starting_mtm,
+             std::size_t                          submits_today,
+             double                               notional_today_usd,
+             double                               tick_size_default,
+             double                               lot_size_default) noexcept
+        : books_(books), n_books_(n_books),
+          inv_(inventory), last_md_(last_md_ns),
+          cash_(cash), mtm_(mtm), starting_mtm_(starting_mtm),
+          submits_today_(submits_today),
+          notional_today_(notional_today_usd),
+          tick_size_(tick_size_default),
+          lot_size_(lot_size_default) {}
+
+    const Book& book(MarketId m) const noexcept {
+        return books_[m.v < n_books_ ? m.v : 0];
+    }
+    Lots inventory(MarketId m) const noexcept {
+        return Lots{m.v < n_books_ ? inv_[m.v] : 0};
+    }
+    TsNs last_md_ts(MarketId m) const noexcept {
+        return TsNs{m.v < n_books_ ? last_md_[m.v] : 0};
+    }
+    double cash()               const noexcept { return cash_; }
+    double mtm()                const noexcept { return mtm_; }
+    double starting_mtm()       const noexcept { return starting_mtm_; }
+    std::size_t submits_today() const noexcept { return submits_today_; }
+    double notional_today_usd() const noexcept { return notional_today_; }
+
+    // USD of a fill — used by MaxNotionalToday.
+    double fill_usd(const Fill& f) const noexcept {
+        return static_cast<double>(f.price.v) * tick_size_
+             * static_cast<double>(f.qty.v)   * lot_size_;
+    }
+
+private:
+    const Book*          books_       = nullptr;
+    std::size_t          n_books_     = 0;
+    const std::int64_t*  inv_         = nullptr;
+    const std::int64_t*  last_md_     = nullptr;
+    double               cash_        = 0.0;
+    double               mtm_         = 0.0;
+    double               starting_mtm_= 0.0;
+    std::size_t          submits_today_ = 0;
+    double               notional_today_= 0.0;
+    double               tick_size_   = 1.0;
+    double               lot_size_    = 1.0;
+};
+
+// ---------------------------------------------------------------------------
+// Poms — the templated orchestrator.
+//
+// V is a Venue (sim/mock/live). S is a Strategy. C... is a pack of RiskChecks.
+// Construction: Poms(venue, strat, audit, checks...).
+// ---------------------------------------------------------------------------
+template <class V, class S, class... C>
+class Poms {
+public:
+    static constexpr std::size_t kMaxMarkets   = 16;
+    static constexpr std::int64_t kHeartbeatNs = 1'000'000'000;   // 1 Hz
+
+    Poms(V& venue, S strat, AuditLog& audit, C... checks)
+        : venue_(&venue), strat_(std::move(strat)), audit_(&audit),
+          checks_(std::move(checks)...),
+          warm_spec_(strat_.warmup()) {}
+
+    // Drive the venue. Venue calls our on_event with every Event it sees.
+    void run() {
+        auto cb = [this](const Event& e) { this->on_event(e); };
+        venue_->run(cb);
+    }
+
+    // Public because the venue calls back into us with `on_event(...)`.
+    void on_event(const Event& e) {
+        const TsNs ts = event_ts(e);
+        if (first_event_ts_.v == 0 && ts.v != 0) first_event_ts_ = ts;
+        last_ts_ = ts;
+
+        // Update internal state BEFORE the strategy sees it: that way the
+        // strategy reads a book that reflects the current event.
+        std::visit([this, ts](const auto& ev) noexcept {
+            using T = std::decay_t<decltype(ev)>;
+            if constexpr (std::is_same_v<T, BookDiff>) {
+                if (ev.mkt.v < kMaxMarkets) {
+                    books_[ev.mkt.v].apply(ev);
+                    last_md_ns_[ev.mkt.v] = ts.v;
+                    ++book_events_;
+                    if (ev.mkt.v < per_mkt_books_.size())
+                        ++per_mkt_books_[ev.mkt.v];
+                }
+            } else if constexpr (std::is_same_v<T, BookSnapshot>) {
+                if (ev.mkt.v < kMaxMarkets) {
+                    books_[ev.mkt.v].apply(ev);
+                    last_md_ns_[ev.mkt.v] = ts.v;
+                    ++book_events_;
+                    if (ev.mkt.v < per_mkt_books_.size())
+                        ++per_mkt_books_[ev.mkt.v];
+                }
+            } else if constexpr (std::is_same_v<T, Trade>) {
+                if (ev.mkt.v < kMaxMarkets) last_md_ns_[ev.mkt.v] = ts.v;
+                ++trade_events_;
+                if (ev.mkt.v < per_mkt_trades_.size())
+                    ++per_mkt_trades_[ev.mkt.v];
+            } else if constexpr (std::is_same_v<T, OpenInterest>) {
+                ++oi_events_;
+            } else if constexpr (std::is_same_v<T, Funding>) {
+                ++funding_events_;
+            } else if constexpr (std::is_same_v<T, MarkPrice>) {
+                if (ev.mkt.v < kMaxMarkets) mark_px_ticks_[ev.mkt.v] = ev.price.v;
+            } else if constexpr (std::is_same_v<T, Fill>) {
+                handle_fill(ev);
+            } else if constexpr (std::is_same_v<T, Ack>) {
+                handle_ack(ev);
+            } else if constexpr (std::is_same_v<T, Tick>) {
+                heartbeat_if_due(ts);
+            } else {
+                (void)ev;
+            }
+        }, e);
+
+        // Build the view AFTER state has been updated.
+        auto view = make_view();
+
+        // Capture-by-pointer keeps the lambda trivially copyable.
+        auto self = this;
+        struct Emitter {
+            Poms* self;
+            const Event* ev;
+            void emit(const Action& a) noexcept { self->handle_action(a, *ev); }
+        };
+        Emitter emit{self, &e};
+        strat_.on_event(e, emit, view);
+    }
+
+    // Read-only accessors (for tests).
+    const S&              strategy()       const noexcept { return strat_; }
+    bool                  warm()           const noexcept { return is_warm(); }
+    std::size_t           submits_today()  const noexcept { return submits_today_; }
+    std::size_t           rejects_today()  const noexcept { return rejects_today_; }
+    double                cash()           const noexcept { return cash_; }
+    double                mtm()            const noexcept { return mtm_; }
+    Lots                  inventory(MarketId m) const noexcept {
+        return Lots{m.v < kMaxMarkets ? inv_[m.v] : 0};
+    }
+    const Book&           book(MarketId m) const noexcept {
+        return books_[m.v < kMaxMarkets ? m.v : 0];
+    }
+
+private:
+    // ---------- view assembly ------------------------------------------------
+    PomsView make_view() const noexcept {
+        return PomsView{
+            books_.data(), books_.size(),
+            inv_.data(), last_md_ns_.data(),
+            cash_, mtm_, starting_mtm_,
+            submits_today_, notional_today_,
+            tick_size_default_, lot_size_default_,
+        };
+    }
+
+    // ---------- warm-up gate -------------------------------------------------
+    bool is_warm() const noexcept {
+        if (first_event_ts_.v == 0) return false;
+        if (last_ts_.v - first_event_ts_.v < warm_spec_.startup_grace_ns)
+            return false;
+        if (trade_events_ < warm_spec_.min_trades) return false;
+        if (book_events_  < warm_spec_.min_book_updates) return false;
+        if (oi_events_    < warm_spec_.min_oi_updates) return false;
+        if (funding_events_ < warm_spec_.min_funding) return false;
+        for (std::size_t i = 0; i < per_mkt_books_.size(); ++i) {
+            if (per_mkt_books_[i] < warm_spec_.min_book_updates_per_market[i])
+                return false;
+            if (per_mkt_trades_[i] < warm_spec_.min_trades_per_market[i])
+                return false;
+        }
+        return true;
+    }
+
+    // ---------- action plumbing ---------------------------------------------
+    void handle_action(const Action& a, const Event&) {
+        if (!is_warm()) return;   // suppressed during warm-up
+        std::visit([this](const auto& act) {
+            using T = std::decay_t<decltype(act)>;
+            if constexpr (std::is_same_v<T, OrderIntent>) handle_intent(act);
+            else if constexpr (std::is_same_v<T, Cancel>) handle_cancel(act);
+        }, a);
+    }
+
+    void handle_intent(const OrderIntent& i) {
+        auto view = make_view();
+        std::string reason;
+        std::string_view rejecter;
+        bool ok = std::apply([&](auto&... cs) -> bool {
+            bool all = true;
+            ([&] {
+                if (!all) return;
+                std::string r;
+                if (!cs.check(i, view, r)) {
+                    all = false;
+                    reason = std::move(r);
+                    rejecter = cs.name();
+                }
+            }(), ...);
+            return all;
+        }, checks_);
+
+        if (!ok) {
+            audit_->check_reject(rejecter, i, reason);
+            ++rejects_today_;
+            return;
+        }
+        ++submits_today_;
+        audit_->submit(i);
+        venue_->submit(Action{i});
+    }
+
+    void handle_cancel(const Cancel& c) {
+        venue_->submit(Action{c});
+    }
+
+    // ---------- lifecycle bookkeeping ---------------------------------------
+    void handle_fill(const Fill& f) {
+        const double notional =
+            static_cast<double>(f.price.v) * tick_size_default_
+          * static_cast<double>(f.qty.v)   * lot_size_default_;
+        if (f.side == Side::Bid) {
+            cash_ -= notional;
+            if (f.mkt.v < kMaxMarkets) inv_[f.mkt.v] += f.qty.v;
+        } else {
+            cash_ += notional;
+            if (f.mkt.v < kMaxMarkets) inv_[f.mkt.v] -= f.qty.v;
+        }
+        cash_ -= f.fee_usd;
+        notional_today_ += notional;
+        recompute_mtm();
+        audit_->fill(f);
+
+        auto view = make_view();
+        std::apply([&](auto&... cs) {
+            (cs.on_fill(f, view), ...);
+        }, checks_);
+    }
+
+    void handle_ack(const Ack& a) {
+        audit_->ack(a);
+        auto view = make_view();
+        std::apply([&](auto&... cs) {
+            (cs.on_ack(a, view), ...);
+        }, checks_);
+    }
+
+    void recompute_mtm() noexcept {
+        double m = cash_;
+        for (std::size_t i = 0; i < kMaxMarkets; ++i) {
+            if (inv_[i] == 0) continue;
+            auto mid = books_[i].mid_ticks();
+            if (!mid) continue;
+            m += static_cast<double>(inv_[i])
+               * static_cast<double>(mid->v)
+               * tick_size_default_ * lot_size_default_;
+        }
+        mtm_ = m;
+    }
+
+    void heartbeat_if_due(TsNs ts) {
+        if (ts.v - last_hb_ts_.v < kHeartbeatNs) return;
+        last_hb_ts_ = ts;
+        std::int64_t total_inv = 0;
+        for (std::size_t i = 0; i < kMaxMarkets; ++i) total_inv += inv_[i];
+        audit_->heartbeat(ts, total_inv, cash_, mtm_);
+    }
+
+    // ---------- members -----------------------------------------------------
+    V*                                       venue_;
+    S                                        strat_;
+    AuditLog*                                audit_;
+    std::tuple<C...>                         checks_;
+    WarmupSpec                               warm_spec_;
+
+    std::array<Book,          kMaxMarkets>   books_{};
+    std::array<std::int64_t,  kMaxMarkets>   inv_{};
+    // last_md_ / mark_px_ stored as raw int64 to sidestep std::array<TsNs,N>{}
+    // hitting the strong-type explicit-ctor + value-init wall on Apple Clang.
+    // Surface accessors wrap with TsNs / Ticks.
+    std::array<std::int64_t,  kMaxMarkets>   last_md_ns_{};
+    std::array<std::int64_t,  kMaxMarkets>   mark_px_ticks_{};
+    std::array<std::size_t,   kMaxMarkets>   per_mkt_books_{};
+    std::array<std::size_t,   kMaxMarkets>   per_mkt_trades_{};
+
+    TsNs        first_event_ts_{0};
+    TsNs        last_ts_{0};
+    TsNs        last_hb_ts_{0};
+    std::size_t trade_events_   = 0;
+    std::size_t book_events_    = 0;
+    std::size_t oi_events_      = 0;
+    std::size_t funding_events_ = 0;
+    double      cash_           = 0.0;
+    double      mtm_            = 0.0;
+    double      starting_mtm_   = 0.0;
+    std::size_t submits_today_  = 0;
+    std::size_t rejects_today_  = 0;
+    double      notional_today_ = 0.0;
+
+    // Default tick/lot used when computing mtm + notional. The runner is
+    // expected to set these per the market table; default 1.0/1.0 matches
+    // tests that use pure-tick price space.
+public:
+    double tick_size_default_ = 1.0;
+    double lot_size_default_  = 1.0;
+};
+
+// Free-function factory keeps the call site readable.
+template <class V, class S, class... C>
+Poms<V, S, C...> make_poms(V& v, S s, AuditLog& a, C... cs) {
+    return Poms<V, S, C...>(v, std::move(s), a, std::move(cs)...);
+}
+
+} // namespace gb

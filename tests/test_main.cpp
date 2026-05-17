@@ -1,0 +1,25 @@
+// greenbank2/tests/test_main.cpp — drives every test suite, reports counters.
+#include <cstdio>
+
+#include "test_harness.hpp"
+
+int main() {
+    run_types();
+    run_event_action();
+    run_book();
+    run_latency();
+    run_signal_realized_vol();
+    run_signal_large_trade_momentum();
+    run_poms_risk();
+    run_strategy_kyle_basket();
+    run_sim_venue();
+    run_replay_determinism();
+    run_wire();
+    run_recorder();
+    run_hl_venue();
+    run_binance_venue();
+    run_replay_lifecycle();
+    auto& c = gb::test::counters();
+    std::fprintf(stderr, "gb2_tests: %d passed, %d failed\n", c.passed, c.failed);
+    return c.failed == 0 ? 0 : 1;
+}

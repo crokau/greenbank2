@@ -1,0 +1,127 @@
+// greenbank2/signal/large_trade_momentum.hpp — Kyle (1985) large-trader
+// footprint signal. Port of v1; same algorithm, same numerics, but expressed
+// against the v2 Event variant.
+//
+// Strategy: trailing 24h percentile of trade sizes defines "large". For each
+// large trade contribute sign(aggressor) * size to a rolling 30-min signed
+// sum; signal_value = signed_large_sum / total_volume_in_window  ∈ [-1, +1].
+//
+// `warm()` requires BOTH:
+//   (1) pctile_window_.size() > 1000   — usable percentile threshold
+//   (2) signal_window_.size() >= 100 AND span >= 0.5 × signal_window_ns_
+//
+// Diagnostic from live ops 2026-05-17: without (2), Tardis backfill warms (1)
+// but signal_window evicts every old trade the instant the first live trade
+// arrives, so signal can saturate to ±1.0 off 1–2 prints.
+#pragma once
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <limits>
+#include <string_view>
+#include <vector>
+
+#include "../core/book.hpp"
+#include "../core/event.hpp"
+#include "../core/types.hpp"
+
+namespace gb::signal {
+
+class LargeTradeMomentum {
+public:
+    LargeTradeMomentum(std::int64_t pctile_window_ns = 24LL * 3600 * 1'000'000'000,
+                       std::int64_t signal_window_ns = 30LL  * 60   * 1'000'000'000,
+                       double       pctile           = 0.90)
+        : pctile_window_ns_(pctile_window_ns),
+          signal_window_ns_(signal_window_ns),
+          pctile_(pctile) {}
+
+    static constexpr std::string_view name() noexcept {
+        return "large_trade_momentum";
+    }
+
+    void on_trade(const Trade& ev) {
+        const auto ts = ev.ts;
+        pctile_window_.push_back({ts, ev.qty});
+        while (!pctile_window_.empty() &&
+               pctile_window_.front().ts.v + pctile_window_ns_ < ts.v)
+            pctile_window_.pop_front();
+
+        last_threshold_ = compute_threshold();
+
+        const bool    is_large   = (ev.qty.v >= last_threshold_);
+        const std::int64_t signed_qty =
+            ev.qty.v * (ev.aggressor == Side::Ask ? +1 : -1);
+        signal_window_.push_back({ts, ev.qty, is_large ? signed_qty : 0});
+        total_volume_ += ev.qty.v;
+        signed_large_ += is_large ? signed_qty : 0;
+        while (!signal_window_.empty() &&
+               signal_window_.front().ts.v + signal_window_ns_ < ts.v) {
+            total_volume_ -= signal_window_.front().qty.v;
+            signed_large_ -= signal_window_.front().signed_large;
+            signal_window_.pop_front();
+        }
+        last_value_ = total_volume_ > 0
+            ? static_cast<double>(signed_large_) /
+              static_cast<double>(total_volume_)
+            : 0.0;
+
+        const bool pctile_warm = pctile_window_.size() > 1000;
+        bool signal_warm = false;
+        if (signal_window_.size() >= kMinSignalSamples) {
+            const std::int64_t span =
+                signal_window_.back().ts.v - signal_window_.front().ts.v;
+            const std::int64_t need = static_cast<std::int64_t>(
+                signal_window_ns_ * kMinSignalSpanFrac);
+            signal_warm = span >= need;
+        }
+        warm_ = pctile_warm && signal_warm;
+    }
+
+    // Book events ignored — pure trade signal.
+    void on_book(const Book&) noexcept {}
+
+    static constexpr std::size_t kMinSignalSamples  = 100;
+    static constexpr double      kMinSignalSpanFrac = 0.50;
+
+    double       value()           const noexcept { return last_value_; }
+    bool         warm()            const noexcept { return warm_; }
+    std::int64_t threshold_lots()  const noexcept { return last_threshold_; }
+    std::size_t  pctile_count()    const noexcept { return pctile_window_.size(); }
+    std::size_t  signal_count()    const noexcept { return signal_window_.size(); }
+
+private:
+    std::int64_t compute_threshold() {
+        if (pctile_window_.size() < 100)
+            return std::numeric_limits<std::int64_t>::max();
+        scratch_.resize(pctile_window_.size());
+        for (std::size_t i = 0; i < pctile_window_.size(); ++i)
+            scratch_[i] = pctile_window_[i].qty.v;
+        const std::size_t idx =
+            std::min(scratch_.size() - 1,
+                     static_cast<std::size_t>(scratch_.size() * pctile_));
+        std::nth_element(scratch_.begin(), scratch_.begin() + idx,
+                          scratch_.end());
+        return scratch_[idx];
+    }
+
+    struct PctEntry { TsNs ts; Lots qty; };
+    struct SigEntry { TsNs ts; Lots qty; std::int64_t signed_large; };
+
+    std::int64_t          pctile_window_ns_;
+    std::int64_t          signal_window_ns_;
+    double                pctile_;
+    std::deque<PctEntry>  pctile_window_;
+    std::deque<SigEntry>  signal_window_;
+    std::vector<std::int64_t> scratch_;
+    std::int64_t          total_volume_   = 0;
+    std::int64_t          signed_large_   = 0;
+    std::int64_t          last_threshold_ = std::numeric_limits<std::int64_t>::max();
+    double                last_value_     = 0.0;
+    bool                  warm_           = false;
+};
+
+} // namespace gb::signal

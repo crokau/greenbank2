@@ -1,0 +1,29 @@
+# Build artifacts
+build/
+*.o
+*.a
+*.dylib
+*.so
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Recordings / results (large binary)
+data/
+*.gbn
+*.audit
+*.params.json
+
+# Python (research layer)
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Secrets
+.env
+.env.*
+!.env.example

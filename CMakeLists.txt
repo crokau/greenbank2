@@ -1,0 +1,84 @@
+cmake_minimum_required(VERSION 3.24)
+project(greenbank2 CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release)
+endif()
+
+# Warnings-as-errors plus the usual paranoia set. -Wshadow + -Wpedantic
+# already buy us a lot; -Werror keeps drift from sneaking in.
+add_compile_options(-Wall -Wextra -Wshadow -Wpedantic -Werror)
+
+# Optional Address+UB sanitizer build. `cmake -DGB_ASAN=ON ...`.
+option(GB_ASAN "Enable Address + UB sanitizers on all targets" OFF)
+if(GB_ASAN)
+    add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=address,undefined)
+endif()
+
+# Header-only umbrella for everything outside venues. Strategies, POMS,
+# signals, value types — all header-only by design (templates only).
+add_library(gb2_core INTERFACE)
+target_include_directories(gb2_core INTERFACE ${CMAKE_SOURCE_DIR})
+
+# The venues need a TU for any non-trivial impl (network I/O, etc.).
+# wire.hpp / recorder.hpp / socket_io.hpp are header-only — listed here for
+# IDE / install discoverability; they contribute no objects.
+add_library(gb2_venue STATIC
+    venue/sim_venue.cpp
+    venue/hl_venue.cpp
+    venue/binance_venue.cpp
+)
+target_sources(gb2_venue PUBLIC
+    FILE_SET headers TYPE HEADERS
+    BASE_DIRS ${CMAKE_SOURCE_DIR}
+    FILES
+        venue/wire.hpp
+        venue/recorder.hpp
+        venue/socket_io.hpp
+        venue/hl_venue.hpp
+        venue/binance_venue.hpp
+        venue/sim_venue.hpp
+        venue/mock_venue.hpp
+        venue/matcher.hpp
+        venue/canonical.hpp
+)
+target_link_libraries(gb2_venue PUBLIC gb2_core)
+
+# The one binary.
+add_executable(gb apps/run.cpp)
+target_link_libraries(gb PRIVATE gb2_core gb2_venue)
+
+# Tardis CSV.gz -> canonical .gbn. Output schema is byte-identical to what
+# the live Recorder writes, so live↔Tardis comparison is a direct .gbn diff
+# fed through the same SimVenue loader.
+find_package(ZLIB REQUIRED)
+add_executable(gb_ingest tools/ingest/main.cpp)
+target_link_libraries(gb_ingest PRIVATE gb2_core gb2_venue ZLIB::ZLIB)
+
+# Tests
+enable_testing()
+add_executable(gb2_tests
+    tests/test_main.cpp
+    tests/test_types.cpp
+    tests/test_event_action.cpp
+    tests/test_book.cpp
+    tests/test_latency.cpp
+    tests/test_signal_realized_vol.cpp
+    tests/test_signal_large_trade_momentum.cpp
+    tests/test_poms_risk.cpp
+    tests/test_strategy_kyle_basket.cpp
+    tests/test_sim_venue.cpp
+    tests/test_replay_determinism.cpp
+    tests/test_wire.cpp
+    tests/test_recorder.cpp
+    tests/test_hl_venue.cpp
+    tests/test_binance_venue.cpp
+    tests/test_replay_lifecycle.cpp
+)
+target_link_libraries(gb2_tests PRIVATE gb2_core gb2_venue)
+add_test(NAME gb2_unit COMMAND gb2_tests)
