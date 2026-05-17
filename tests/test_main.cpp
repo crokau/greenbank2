@@ -20,6 +20,7 @@ int main() {
     run_binance_venue();
     run_replay_lifecycle();
     run_two_clock_parity();
+    run_strategy_vwap_sale();
     auto& c = gb::test::counters();
     std::fprintf(stderr, "gb2_tests: %d passed, %d failed\n", c.passed, c.failed);
     return c.failed == 0 ? 0 : 1;

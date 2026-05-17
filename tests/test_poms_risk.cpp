@@ -196,4 +196,32 @@ void run_poms_risk() {
         why.clear();
         GB_REQUIRE(ms.check(mk_intent(Side::Bid, Lots{1}, Ticks{100}), v, why));
     }
+    // ------------------------------------------------------ InventoryBand
+    {
+        // Configure mkt 0 to require inventory ∈ [0, 100] (long-only, capped).
+        risk::InventoryBand ib;
+        ib.set(MarketId{0}, /*floor=*/0, /*ceil=*/100);
+        StubView v;
+        std::string why;
+        // Currently flat: buying 50 → after=50 ∈ [0,100] ✓
+        v.inv[0] = 0;
+        GB_REQUIRE(ib.check(mk_intent(Side::Bid, Lots{50}, Ticks{100}), v, why));
+        // Currently flat: selling 1 → after=-1 < floor=0 ✗
+        why.clear();
+        GB_REQUIRE(!ib.check(mk_intent(Side::Ask, Lots{1}, Ticks{100}), v, why));
+        GB_REQUIRE(why.find("floor") != std::string::npos);
+        // Long 80: buying 21 → after=101 > ceil=100 ✗
+        v.inv[0] = 80;
+        why.clear();
+        GB_REQUIRE(!ib.check(mk_intent(Side::Bid, Lots{21}, Ticks{100}), v, why));
+        GB_REQUIRE(why.find("ceiling") != std::string::npos);
+        // Long 50, selling 50 → after=0 = floor ✓ (boundary inclusive)
+        v.inv[0] = 50;
+        why.clear();
+        GB_REQUIRE(ib.check(mk_intent(Side::Ask, Lots{50}, Ticks{100}), v, why));
+        // Unconfigured market should always pass.
+        risk::InventoryBand none;
+        why.clear();
+        GB_REQUIRE(none.check(mk_intent(Side::Bid, Lots{1'000'000'000}, Ticks{100}), v, why));
+    }
 }

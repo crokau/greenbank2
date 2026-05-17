@@ -14,12 +14,14 @@
 // so this header doesn't need to pull in the full POMS template.
 #pragma once
 
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <filesystem>
+#include <limits>
 #include <string>
 #include <string_view>
 
@@ -271,6 +273,61 @@ struct MarketState {
         const auto& b = v.book(i.mkt);
         if (!b.best_bid() || !b.best_ask()) {
             why = "book one-sided or empty";
+            return false;
+        }
+        return true;
+    }
+    template <class View> void on_fill(const Fill&, const View&) noexcept {}
+    template <class View> void on_ack (const Ack&,  const View&) noexcept {}
+};
+
+// ---------------------------------------------------------------------------
+// InventoryBand — keep per-market inventory inside [floor, ceiling] lots.
+// Use case: VWAP sales explicitly want to drain inventory from +N to 0; this
+// check rejects any order that would push us through the floor (e.g. flip us
+// short) even if the strategy bug-emits past target.
+// ---------------------------------------------------------------------------
+struct InventoryBand {
+    // Per-market band. Defaults are wide-open; the runner fills in real
+    // values for the markets that matter. mkt.v indexes the slots.
+    static constexpr std::size_t kMaxMarkets = 16;
+    std::array<std::int64_t, kMaxMarkets> floor_lots{};   // -INT64_MAX/2 effectively
+    std::array<std::int64_t, kMaxMarkets> ceil_lots{};    // +INT64_MAX/2 effectively
+    bool                                  configured{false};
+
+    InventoryBand() {
+        floor_lots.fill(std::numeric_limits<std::int64_t>::min() / 2);
+        ceil_lots .fill(std::numeric_limits<std::int64_t>::max() / 2);
+    }
+
+    // Sugar for "this market must stay in [lo, hi] lots".
+    InventoryBand& set(MarketId m, std::int64_t lo, std::int64_t hi) {
+        if (m.v < kMaxMarkets) {
+            floor_lots[m.v] = lo;
+            ceil_lots [m.v] = hi;
+            configured      = true;
+        }
+        return *this;
+    }
+
+    static constexpr std::string_view name() noexcept { return "inventory_band"; }
+
+    template <class View>
+    bool check(const OrderIntent& i, const View& v, std::string& why) const {
+        if (!configured) return true;
+        if (i.mkt.v >= kMaxMarkets) return true;
+        const std::int64_t signed_q =
+            (i.side == Side::Bid) ? +i.qty.v : -i.qty.v;
+        const std::int64_t cur   = v.inventory(i.mkt).v;
+        const std::int64_t after = cur + signed_q;
+        if (after < floor_lots[i.mkt.v]) {
+            why = "would breach inventory floor (" +
+                  std::to_string(floor_lots[i.mkt.v]) + ")";
+            return false;
+        }
+        if (after > ceil_lots[i.mkt.v]) {
+            why = "would breach inventory ceiling (" +
+                  std::to_string(ceil_lots[i.mkt.v]) + ")";
             return false;
         }
         return true;
