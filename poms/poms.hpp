@@ -53,25 +53,29 @@ namespace gb {
 class PomsView {
 public:
     PomsView() = default;
-    // Adapter constructed by Poms<...>::dispatch_view().
-    PomsView(const Book*                          books,
-             std::size_t                          n_books,
-             const std::int64_t*                  inventory,
-             const std::int64_t*                  last_md_ns,
-             double                               cash,
-             double                               mtm,
-             double                               starting_mtm,
-             std::size_t                          submits_today,
-             double                               notional_today_usd,
-             double                               tick_size_default,
-             double                               lot_size_default) noexcept
+    // Adapter constructed by Poms<...>::make_view().
+    PomsView(const Book*          books,
+             std::size_t          n_books,
+             const std::int64_t*  inventory,
+             const std::int64_t*  last_md_ns,
+             double               cash,
+             double               mtm,
+             double               starting_mtm,
+             std::size_t          submits_today,
+             double               notional_today_usd,
+             double               tick_size_default,
+             double               lot_size_default,
+             const double*        tick_per_market,
+             const double*        lot_per_market) noexcept
         : books_(books), n_books_(n_books),
           inv_(inventory), last_md_(last_md_ns),
           cash_(cash), mtm_(mtm), starting_mtm_(starting_mtm),
           submits_today_(submits_today),
           notional_today_(notional_today_usd),
-          tick_size_(tick_size_default),
-          lot_size_(lot_size_default) {}
+          tick_default_(tick_size_default),
+          lot_default_(lot_size_default),
+          tick_pm_(tick_per_market),
+          lot_pm_(lot_per_market) {}
 
     const Book& book(MarketId m) const noexcept {
         return books_[m.v < n_books_ ? m.v : 0];
@@ -82,6 +86,23 @@ public:
     TsNs last_md_ts(MarketId m) const noexcept {
         return TsNs{m.v < n_books_ ? last_md_[m.v] : 0};
     }
+    // Per-market quantisation — what the strategy/risk-check needs to size
+    // an order in USD. Falls back to the global default when the runner
+    // didn't configure this market explicitly.
+    double tick_size(MarketId m) const noexcept {
+        if (tick_pm_ && m.v < n_books_) {
+            const double t = tick_pm_[m.v];
+            if (t > 0.0) return t;
+        }
+        return tick_default_;
+    }
+    double lot_size(MarketId m) const noexcept {
+        if (lot_pm_ && m.v < n_books_) {
+            const double l = lot_pm_[m.v];
+            if (l > 0.0) return l;
+        }
+        return lot_default_;
+    }
     double cash()               const noexcept { return cash_; }
     double mtm()                const noexcept { return mtm_; }
     double starting_mtm()       const noexcept { return starting_mtm_; }
@@ -90,22 +111,24 @@ public:
 
     // USD of a fill — used by MaxNotionalToday.
     double fill_usd(const Fill& f) const noexcept {
-        return static_cast<double>(f.price.v) * tick_size_
-             * static_cast<double>(f.qty.v)   * lot_size_;
+        return static_cast<double>(f.price.v) * tick_size(f.mkt)
+             * static_cast<double>(f.qty.v)   * lot_size(f.mkt);
     }
 
 private:
-    const Book*          books_       = nullptr;
-    std::size_t          n_books_     = 0;
-    const std::int64_t*  inv_         = nullptr;
-    const std::int64_t*  last_md_     = nullptr;
-    double               cash_        = 0.0;
-    double               mtm_         = 0.0;
-    double               starting_mtm_= 0.0;
+    const Book*          books_         = nullptr;
+    std::size_t          n_books_       = 0;
+    const std::int64_t*  inv_           = nullptr;
+    const std::int64_t*  last_md_       = nullptr;
+    double               cash_          = 0.0;
+    double               mtm_           = 0.0;
+    double               starting_mtm_  = 0.0;
     std::size_t          submits_today_ = 0;
     double               notional_today_= 0.0;
-    double               tick_size_   = 1.0;
-    double               lot_size_    = 1.0;
+    double               tick_default_  = 1.0;
+    double               lot_default_   = 1.0;
+    const double*        tick_pm_       = nullptr;
+    const double*        lot_pm_        = nullptr;
 };
 
 // ---------------------------------------------------------------------------
@@ -213,6 +236,16 @@ public:
         return books_[m.v < kMaxMarkets ? m.v : 0];
     }
 
+    // Tell POMS the quantisation for a specific market. Runner calls this
+    // once per market right after constructing the Poms<>. Affects USD
+    // sizing in strategies and notional bookkeeping in risk checks / the
+    // mtm calc. If never called, falls back to tick_size_default_/lot_default_.
+    void set_market_spec(MarketId m, double tick, double lot) noexcept {
+        if (m.v >= kMaxMarkets) return;
+        tick_per_market_[m.v] = tick;
+        lot_per_market_[m.v]  = lot;
+    }
+
 private:
     // ---------- view assembly ------------------------------------------------
     PomsView make_view() const noexcept {
@@ -222,6 +255,7 @@ private:
             cash_, mtm_, starting_mtm_,
             submits_today_, notional_today_,
             tick_size_default_, lot_size_default_,
+            tick_per_market_.data(), lot_per_market_.data(),
         };
     }
 
@@ -312,9 +346,13 @@ private:
 
     // ---------- lifecycle bookkeeping ---------------------------------------
     void handle_fill(const Fill& f) {
+        const double tick = (f.mkt.v < kMaxMarkets && tick_per_market_[f.mkt.v] > 0.0)
+                              ? tick_per_market_[f.mkt.v] : tick_size_default_;
+        const double lot  = (f.mkt.v < kMaxMarkets && lot_per_market_ [f.mkt.v] > 0.0)
+                              ? lot_per_market_ [f.mkt.v] : lot_size_default_;
         const double notional =
-            static_cast<double>(f.price.v) * tick_size_default_
-          * static_cast<double>(f.qty.v)   * lot_size_default_;
+            static_cast<double>(f.price.v) * tick
+          * static_cast<double>(f.qty.v)   * lot;
         if (f.side == Side::Bid) {
             cash_ -= notional;
             if (f.mkt.v < kMaxMarkets) inv_[f.mkt.v] += f.qty.v;
@@ -370,9 +408,12 @@ private:
             if (inv_[i] == 0) continue;
             auto mid = books_[i].mid_ticks();
             if (!mid) continue;
+            const double tick = tick_per_market_[i] > 0.0
+                ? tick_per_market_[i] : tick_size_default_;
+            const double lot  = lot_per_market_ [i] > 0.0
+                ? lot_per_market_ [i] : lot_size_default_;
             m += static_cast<double>(inv_[i])
-               * static_cast<double>(mid->v)
-               * tick_size_default_ * lot_size_default_;
+               * static_cast<double>(mid->v) * tick * lot;
         }
         mtm_ = m;
     }
@@ -401,6 +442,10 @@ private:
     std::array<std::int64_t,  kMaxMarkets>   mark_px_ticks_{};
     std::array<std::size_t,   kMaxMarkets>   per_mkt_books_{};
     std::array<std::size_t,   kMaxMarkets>   per_mkt_trades_{};
+    // Per-market quantisation; 0.0 means "use the default". Filled in by
+    // the runner via set_market_spec() right after construction.
+    std::array<double,        kMaxMarkets>   tick_per_market_{};
+    std::array<double,        kMaxMarkets>   lot_per_market_{};
 
     TsNs        first_event_ts_{0};
     TsNs        last_ts_{0};

@@ -16,13 +16,15 @@ using namespace gb;
 
 namespace {
 
-// Seed market 0 with a 2-sided book.
+// Seed market 0 with a 2-sided book. Mid = 100 ticks (with default tick/lot
+// of 1.0, that means mid_usd = $100, lot = 1 unit → target_usd of $X →
+// X lots).
 void seed_book(std::vector<Event>& evs, std::int64_t ts) {
     BookSnapshot s;
     s.ts = TsNs{ts};
     s.mkt = MarketId{0};
-    s.bids.push_back({Ticks{9999},  Lots{100}});
-    s.asks.push_back({Ticks{10001}, Lots{100}});
+    s.bids.push_back({Ticks{99},  Lots{100}});
+    s.asks.push_back({Ticks{101}, Lots{100}});
     evs.push_back(Event{s});
 }
 
@@ -48,7 +50,7 @@ void run_strategy_vwap_sale() {
 
         strategies::VwapSale::Params p;
         p.mkt              = MarketId{0};
-        p.target_qty       = Lots{100};
+        p.target_usd       = 10'000;   // mid=100, lot=1 → 100 lots
         p.direction        = Side::Ask;
         p.duration_ns      = 10LL * 60 * 1'000'000'000;   // 10 min
         p.slice_period_ns  = 60LL * 1'000'000'000;         // 1 min
@@ -88,7 +90,7 @@ void run_strategy_vwap_sale() {
 
         strategies::VwapSale::Params p;
         p.mkt              = MarketId{0};
-        p.target_qty       = Lots{105};
+        p.target_usd       = 10'500;   // mid=100, lot=1 → 105 lots
         p.direction        = Side::Ask;
         p.duration_ns      = 10LL * 60 * 1'000'000'000;
         p.slice_period_ns  = 60LL * 1'000'000'000;
@@ -121,7 +123,7 @@ void run_strategy_vwap_sale() {
 
         strategies::VwapSale::Params p;
         p.mkt              = MarketId{0};
-        p.target_qty       = Lots{20};
+        p.target_usd       = 2'000;    // mid=100, lot=1 → 20 lots
         p.direction        = Side::Ask;
         p.duration_ns      = 10LL * 60 * 1'000'000'000;
         p.slice_period_ns  = 60LL * 1'000'000'000;

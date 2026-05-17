@@ -56,7 +56,11 @@ struct Flags {
     // Strategy params.
     double      long_thresh         = +0.05625;
     double      short_thresh        = -0.09886;
-    long long   qty_lots            = 80;
+    // Per-leg notional in USD. Each market is sized to ~this many dollars
+    // at entry time using the live mid + per-market tick/lot — gives the
+    // basket equal-risk legs across BTC/ETH/SOL/XRP/DOGE/BNB regardless of
+    // how their per-coin lot sizes differ.
+    double      usd_per_leg         = 500.0;
     double      basket_k_sl         = 2.0;
     double      basket_k_tp         = 4.0;
     long long   basket_max_hold_ns  = 24LL * 3600 * 1'000'000'000;
@@ -65,7 +69,7 @@ struct Flags {
     std::uint64_t seed              = 42;
 
     // VWAP-specific (when --strategy vwap_sale).
-    long long   vwap_target_lots   = 0;          // total lots to liquidate
+    double      vwap_target_usd    = 0.0;        // total USD notional to liquidate
     std::string vwap_direction     = "sell";     // "sell" | "buy"
     long long   vwap_duration_ns   = 4LL * 3600 * 1'000'000'000;
     long long   vwap_slice_ns      = 60LL * 1'000'000'000;
@@ -126,7 +130,7 @@ void usage() {
         "  --max-notional-today USD  session traded-notional cap\n"
         "\n"
         "Strategy:\n"
-        "  --qty-lots N              entry size\n"
+        "  --usd-per-leg USD         per-leg notional (kyle_basket; default $500)\n"
         "  --long-thresh F           BTC kyle signal long threshold\n"
         "  --short-thresh F          BTC kyle signal short threshold\n"
         "  --basket-k-sl F           SL multiplier on 24h vol\n"
@@ -166,7 +170,7 @@ bool parse_flags(int argc, char** argv, int start, Flags& f) {
         else if (match(a, "--max-spread-ticks"))  { auto v = need(a); if (!v) return false; f.max_spread_ticks = std::atoll(v); }
         else if (match(a, "--price-dev-bps"))     { auto v = need(a); if (!v) return false; f.price_dev_bps = std::atof(v); }
         else if (match(a, "--signal-staleness-ns")) { auto v = need(a); if (!v) return false; f.signal_staleness_ns = std::atoll(v); }
-        else if (match(a, "--qty-lots"))          { auto v = need(a); if (!v) return false; f.qty_lots = std::atoll(v); }
+        else if (match(a, "--usd-per-leg"))       { auto v = need(a); if (!v) return false; f.usd_per_leg = std::atof(v); }
         else if (match(a, "--long-thresh"))       { auto v = need(a); if (!v) return false; f.long_thresh = std::atof(v); }
         else if (match(a, "--short-thresh"))      { auto v = need(a); if (!v) return false; f.short_thresh = std::atof(v); }
         else if (match(a, "--basket-k-sl"))       { auto v = need(a); if (!v) return false; f.basket_k_sl = std::atof(v); }
@@ -180,7 +184,7 @@ bool parse_flags(int argc, char** argv, int start, Flags& f) {
         else if (match(a, "--lots"))              { auto v = need(a); if (!v) return false; f.lots = v; }
         else if (match(a, "--heartbeat-ms"))      { auto v = need(a); if (!v) return false; f.heartbeat_ms = std::atoll(v); }
         // VWAP
-        else if (match(a, "--vwap-target-lots"))  { auto v = need(a); if (!v) return false; f.vwap_target_lots = std::atoll(v); }
+        else if (match(a, "--vwap-target-usd"))   { auto v = need(a); if (!v) return false; f.vwap_target_usd = std::atof(v); }
         else if (match(a, "--vwap-direction"))    { auto v = need(a); if (!v) return false; f.vwap_direction   = v; }
         else if (match(a, "--vwap-duration-ns"))  { auto v = need(a); if (!v) return false; f.vwap_duration_ns = std::atoll(v); }
         else if (match(a, "--vwap-slice-ns"))     { auto v = need(a); if (!v) return false; f.vwap_slice_ns    = std::atoll(v); }
@@ -211,13 +215,29 @@ gb::risk::InventoryBand build_inv_band(const Flags& f) {
     return ib;
 }
 
+// Apply the --ticks and --lots CSV flags to every market 0..N-1 in POMS so
+// strategies + risk checks size in USD correctly. Silently no-ops when the
+// flags are empty (then the global default of 1.0/1.0 is used everywhere).
+template <class P>
+void apply_market_specs(P& poms, const Flags& f) {
+    using namespace gb;
+    auto ticks = split_csv(f.ticks);
+    auto lots  = split_csv(f.lots);
+    const std::size_t n = std::min(ticks.size(), lots.size());
+    for (std::size_t i = 0; i < n; ++i) {
+        poms.set_market_spec(MarketId{static_cast<std::uint32_t>(i)},
+                              std::atof(ticks[i].c_str()),
+                              std::atof(lots [i].c_str()));
+    }
+}
+
 template <class Venue>
 int run_live_kyle(Venue& vn, const Flags& f, gb::AuditLog& audit) {
     using namespace gb;
     strategies::KyleBasket::Params sp;
     sp.long_thresh      = f.long_thresh;
     sp.short_thresh     = f.short_thresh;
-    sp.qty              = Lots{f.qty_lots};
+    sp.usd_per_leg      = f.usd_per_leg;
     sp.k_sl             = f.basket_k_sl;
     sp.k_tp             = f.basket_k_tp;
     sp.max_hold_ns      = f.basket_max_hold_ns;
@@ -232,6 +252,7 @@ int run_live_kyle(Venue& vn, const Flags& f, gb::AuditLog& audit) {
         risk::MaxSpreadTicks{f.max_spread_ticks},
         build_inv_band(f)
     );
+    apply_market_specs(poms, f);
     poms.run();
     return 0;
 }
@@ -241,7 +262,7 @@ int run_live_vwap(Venue& vn, const Flags& f, gb::AuditLog& audit) {
     using namespace gb;
     strategies::VwapSale::Params sp;
     sp.mkt              = MarketId{static_cast<std::uint32_t>(f.vwap_mkt_idx)};
-    sp.target_qty       = Lots{f.vwap_target_lots};
+    sp.target_usd       = f.vwap_target_usd;
     sp.direction        = (f.vwap_direction == "buy") ? Side::Bid : Side::Ask;
     sp.duration_ns      = f.vwap_duration_ns;
     sp.slice_period_ns  = f.vwap_slice_ns;
@@ -255,6 +276,7 @@ int run_live_vwap(Venue& vn, const Flags& f, gb::AuditLog& audit) {
         risk::MaxOrderRate{static_cast<std::size_t>(f.max_order_rate)},
         build_inv_band(f)
     );
+    apply_market_specs(poms, f);
     poms.run();
     return 0;
 }
@@ -280,7 +302,8 @@ int run_sim(const Flags& f) {
            << "\"seed\":" << f.seed << ","
            << "\"long_thresh\":" << f.long_thresh << ","
            << "\"short_thresh\":" << f.short_thresh << ","
-           << "\"qty_lots\":" << f.qty_lots << ","
+           << "\"usd_per_leg\":" << f.usd_per_leg << ","
+           << "\"vwap_target_usd\":" << f.vwap_target_usd << ","
            << "\"k_sl\":" << f.basket_k_sl << ","
            << "\"k_tp\":" << f.basket_k_tp << ","
            << "\"max_position\":" << f.max_position
@@ -290,13 +313,21 @@ int run_sim(const Flags& f) {
 
     venue::SimVenue::Config cfg;
     cfg.source_dir = f.source;
-    // Default 6 markets — the canonical basket. Symbols / specs default to
-    // 1.0 / 1.0 quantisation when no recording is supplied (used by tests).
-    for (std::uint32_t i = 0; i < strategies::KyleBasket::kNumMarkets; ++i) {
+    // Number of markets: take from --markets if given, otherwise 6 (basket).
+    auto sym_csv  = split_csv(f.markets);
+    auto tick_csv = split_csv(f.ticks);
+    auto lot_csv  = split_csv(f.lots);
+    const std::size_t n_mkt = sym_csv.empty()
+        ? strategies::KyleBasket::kNumMarkets
+        : sym_csv.size();
+    for (std::uint32_t i = 0; i < n_mkt; ++i) {
         cfg.markets.push_back(MarketId{i});
-        cfg.symbols.push_back("symbol_" + std::to_string(i));
+        cfg.symbols.push_back(
+            i < sym_csv.size() ? sym_csv[i] : ("symbol_" + std::to_string(i)));
         venue::MarketSpec s{};
-        s.id = MarketId{i};
+        s.id        = MarketId{i};
+        s.tick_size = i < tick_csv.size() ? std::atof(tick_csv[i].c_str()) : 1.0;
+        s.lot_size  = i < lot_csv.size()  ? std::atof(lot_csv [i].c_str()) : 1.0;
         cfg.market_specs.push_back(s);
     }
     cfg.seed = f.seed;

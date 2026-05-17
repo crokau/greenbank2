@@ -38,13 +38,19 @@ public:
     static constexpr std::size_t kBtcIdx     = 0;
 
     struct Params {
-        double       long_thresh   = +0.05625;
-        double       short_thresh  = -0.09886;
-        Lots         qty           = Lots{80};
-        double       k_sl          = 2.0;
-        double       k_tp          = 4.0;
-        std::int64_t max_hold_ns   = 24LL * 3600 * 1'000'000'000;
-        std::int64_t hour_ns       = 3600LL * 1'000'000'000;
+        double       long_thresh    = +0.05625;
+        double       short_thresh   = -0.09886;
+        // Per-leg notional in USD. Each market gets sized to roughly this
+        // many dollars at entry time using the live best-mid + the per-
+        // market tick/lot exposed via PomsView. Equal-risk basket by
+        // construction — no more 4-order-of-magnitude spread across legs.
+        double       usd_per_leg    = 500.0;
+        // Same shape for exits: we round-trip exactly the entry qty, so the
+        // strategy stores the entry-time quantity in Bracket below.
+        double       k_sl           = 2.0;
+        double       k_tp           = 4.0;
+        std::int64_t max_hold_ns    = 24LL * 3600 * 1'000'000'000;
+        std::int64_t hour_ns        = 3600LL * 1'000'000'000;
         std::int64_t startup_grace_ns = 30LL * 60 * 1'000'000'000;
     };
 
@@ -92,6 +98,7 @@ private:
         Ticks        entry_px{};
         Ticks        sl_px{};
         Ticks        tp_px{};
+        Lots         qty{};             // entry size (so exit can match exactly)
         TsNs         entry_ts{};
         TsNs         max_hold_until{};
         std::uint32_t entry_cid   = 0;
@@ -185,7 +192,7 @@ private:
         oi.mkt         = MarketId{static_cast<std::uint32_t>(i)};
         oi.type        = OrderType::Market;
         oi.side        = side;
-        oi.qty         = p_.qty;
+        oi.qty         = b.qty;
         oi.price       = Ticks{0};
         oi.slip_cap_bps = 50.0;
         oi.reduce_only = true;
@@ -212,12 +219,26 @@ private:
         bool any_entered = false;
         for (std::size_t i = 0; i < kNumMarkets; ++i) {
             if (!rv_[i].warm()) continue;
-            const auto& book = view.book(MarketId{static_cast<std::uint32_t>(i)});
+            const MarketId mkt{static_cast<std::uint32_t>(i)};
+            const auto& book = view.book(mkt);
             auto px_opt = (dir > 0) ? book.best_ask() : book.best_bid();
             if (!px_opt) continue;
+            const double tick       = view.tick_size(mkt);
+            const double lot        = view.lot_size(mkt);
             const double entry_px_d = static_cast<double>(px_opt->v);
+            const double entry_px_usd = entry_px_d * tick;
             const double vol_bps    = rv_[i].vol_bps_daily();
-            if (!(vol_bps > 0.0)) continue;
+            if (!(vol_bps > 0.0))   continue;
+            if (!(entry_px_usd > 0.0) || !(lot > 0.0)) continue;
+
+            // USD sizing: qty_lots = round(usd_per_leg / (price × lot_size)).
+            // Floor at 1 lot — if the leg would be sub-1-lot, skip it (legs
+            // that small are dominated by fees + rounding error).
+            const double qty_d = p_.usd_per_leg / (entry_px_usd * lot);
+            const std::int64_t qty_lots =
+                static_cast<std::int64_t>(std::llround(qty_d));
+            if (qty_lots < 1) continue;
+
             const double sl_frac = (p_.k_sl * vol_bps) / 1e4;
             const double tp_frac = (p_.k_tp * vol_bps) / 1e4;
             Ticks sl_px{}, tp_px{};
@@ -233,16 +254,17 @@ private:
             b.entry_px       = *px_opt;
             b.sl_px          = sl_px;
             b.tp_px          = tp_px;
+            b.qty            = Lots{qty_lots};
             b.entry_ts       = now;
             b.max_hold_until = TsNs{now.v + p_.max_hold_ns};
             b.pos            = (dir > 0) ? Pos::Long : Pos::Short;
             b.exit_cid       = 0;
             OrderIntent oi;
             oi.ts          = now;
-            oi.mkt         = MarketId{static_cast<std::uint32_t>(i)};
+            oi.mkt         = mkt;
             oi.type        = OrderType::Market;
             oi.side        = (dir > 0) ? Side::Bid : Side::Ask;
-            oi.qty         = p_.qty;
+            oi.qty         = b.qty;
             oi.price       = Ticks{0};
             oi.slip_cap_bps = 50.0;
             oi.reduce_only = false;

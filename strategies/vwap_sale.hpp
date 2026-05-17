@@ -36,7 +36,7 @@ class VwapSale {
 public:
     struct Params {
         MarketId       mkt{0};                       // which market to sell
-        Lots           target_qty{0};                // total lots to sell (positive)
+        double         target_usd       = 1000.0;    // total notional in USD (positive)
         Side           direction = Side::Ask;        // Ask = selling; Bid = buying
         std::int64_t   duration_ns      = 4LL * 3600 * 1'000'000'000;   // 4h default
         std::int64_t   slice_period_ns  = 60LL * 1'000'000'000;          // 1m per slice
@@ -54,8 +54,9 @@ public:
         const std::int64_t n =
             (p_.duration_ns + p_.slice_period_ns - 1) / p_.slice_period_ns;
         n_slices_ = (n > 0) ? static_cast<std::int64_t>(n) : 1;
-        slice_qty_ = Lots{p_.target_qty.v / n_slices_};
-        if (slice_qty_.v < 1) slice_qty_ = Lots{1};   // floor
+        // target_lots_ and slice_qty_ are sized LAZILY on the first emit
+        // opportunity once we have a live book — we need a live mid+tick+lot
+        // to convert USD → lots correctly per market.
     }
 
     WarmupSpec warmup() const noexcept {
@@ -71,7 +72,10 @@ public:
     // ---- test accessors -----------------------------------------------------
     Lots         cumulative_sent()  const noexcept { return sent_; }
     std::int64_t slices_emitted()   const noexcept { return slices_done_; }
-    bool         finished()         const noexcept { return sent_.v >= p_.target_qty.v; }
+    bool         finished()         const noexcept {
+        return sized_ && sent_.v >= target_lots_.v;
+    }
+    Lots         target_lots()      const noexcept { return target_lots_; }
     const Params& params()          const noexcept { return p_; }
 
     template <ActionEmitter E, class View>
@@ -93,9 +97,39 @@ public:
     }
 
 private:
+    // Convert target_usd → target_lots using the live mid + per-market
+    // tick/lot. Returns false if we can't size yet (no two-sided book).
+    template <class View>
+    bool size_from_book(const View& view) noexcept {
+        if (sized_) return true;
+        const auto& book = view.book(p_.mkt);
+        auto mid_opt = book.mid_ticks();
+        if (!mid_opt) return false;
+        const double tick = view.tick_size(p_.mkt);
+        const double lot  = view.lot_size(p_.mkt);
+        const double mid_usd = static_cast<double>(mid_opt->v) * tick;
+        if (!(mid_usd > 0.0) || !(lot > 0.0)) return false;
+        const double tot_d = p_.target_usd / (mid_usd * lot);
+        target_lots_ = Lots{static_cast<std::int64_t>(std::llround(tot_d))};
+        if (target_lots_.v < 1) target_lots_ = Lots{1};
+        slice_qty_ = Lots{target_lots_.v / n_slices_};
+        if (slice_qty_.v < 1) slice_qty_ = Lots{1};
+        sized_ = true;
+        GB_LOG_INFO("strategy",
+            "vwap sized: target $%.2f @ mid %.4f → %lld lots over %lld slices "
+            "(%lld lots/slice)",
+            p_.target_usd, mid_usd,
+            static_cast<long long>(target_lots_.v),
+            static_cast<long long>(n_slices_),
+            static_cast<long long>(slice_qty_.v));
+        return true;
+    }
+
     template <ActionEmitter E, class View>
     void maybe_emit(TsNs now, E& out, const View& view) noexcept {
-        if (finished()) return;
+        if (sized_ && finished()) return;
+        // Sizing happens lazily once a book is available.
+        if (!size_from_book(view)) return;
         if (first_ts_.v == 0) {
             first_ts_     = now;
             next_slice_ts_= now;
@@ -104,7 +138,7 @@ private:
         if (now.v < next_slice_ts_.v) return;
 
         // Last slice carries the residual so we always land EXACTLY on target.
-        const std::int64_t remaining = p_.target_qty.v - sent_.v;
+        const std::int64_t remaining = target_lots_.v - sent_.v;
         Lots q = (slices_done_ + 1 >= n_slices_)
             ? Lots{remaining}
             : Lots{std::min<std::int64_t>(slice_qty_.v, remaining)};
@@ -141,7 +175,7 @@ private:
             static_cast<long long>(q.v),
             oi.client_id,
             static_cast<long long>(sent_.v),
-            static_cast<long long>(p_.target_qty.v));
+            static_cast<long long>(target_lots_.v));
     }
 
     void on_fill(const Fill& f) noexcept {
@@ -163,10 +197,12 @@ private:
             static_cast<int>(f.maker),
             f.fee_usd,
             static_cast<long long>(filled_.v),
-            static_cast<long long>(p_.target_qty.v));
+            static_cast<long long>(target_lots_.v));
     }
 
     Params         p_{};
+    bool           sized_          = false;   // target_lots_ filled in yet?
+    Lots           target_lots_{0};            // sized at first book event
     Lots           slice_qty_{0};
     std::int64_t   n_slices_       = 0;
     TsNs           first_ts_{0};

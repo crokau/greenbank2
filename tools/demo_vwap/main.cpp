@@ -149,7 +149,7 @@ int main(int argc, char** argv) {
     gb::log::Logger::instance().configure(log_spec);
 
     GB_LOG_INFO("poms", "==== gb_demo_vwap starting ====");
-    GB_LOG_INFO("poms", "target: SELL 50 lots @ mkt=0 over 10 slices (10 min)");
+    GB_LOG_INFO("poms", "target: SELL $3,000,000 of mkt=0 over 10 slices (10 min)");
 
     EchoFillVenue vn;
     const std::int64_t base = 1'700'000'000'000'000'000LL;   // ~2023-11-14 UTC, ns
@@ -158,7 +158,8 @@ int main(int argc, char** argv) {
 
     strategies::VwapSale::Params sp;
     sp.mkt              = MarketId{0};
-    sp.target_qty       = Lots{50};
+    // Demo book is at $60k/lot with tick/lot=1 → target_usd $3M = 50 lots.
+    sp.target_usd       = 3'000'000;
     sp.direction        = Side::Ask;       // SELL
     sp.duration_ns      = 10LL * 60 * 1'000'000'000;
     sp.slice_period_ns  = 60LL * 1'000'000'000;

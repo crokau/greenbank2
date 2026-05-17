@@ -6,7 +6,7 @@
   "seed":     42,
 
   "strategy_params": {
-    "vwap_target_lots": 33,
+    "vwap_target_usd":  20,
     "vwap_direction":   "sell",
     "vwap_duration_ns": 14400000000000,
     "vwap_slice_ns":    60000000000,
@@ -15,14 +15,12 @@
   },
 
   "risk": {
-    "max_position":       40,
+    "max_position":       50000000,
     "max_daily_loss":     5,
     "max_notional_today": 25,
     "max_orders_session": 300,
     "max_order_rate":     2,
-    "max_spread_ticks":   200,
-    "inv_floor":          0,
-    "inv_ceil":           33
+    "max_spread_ticks":   200
   },
 
   "kill_file": "/tmp/greenbank.kill",

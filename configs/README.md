@@ -27,14 +27,25 @@ name in the audit log so it's easy to find later.
   "seed":     42,                      // RNG seed for SimVenue latency
 
   // Required: strategy-specific params (passed to `gb run --<flag>`)
+  // kyle_basket sizes each leg to ~usd_per_leg USD using the live mid +
+  // per-market tick/lot — equal-risk legs across BTC/ETH/SOL/XRP/DOGE/BNB
+  // regardless of how their per-coin lot sizes differ.
+  // vwap_sale uses vwap_target_usd for total notional (one market only).
   "strategy_params": {
     "long_thresh":      0.05625,
     "short_thresh":    -0.09886,
-    "qty_lots":         80,            // entry size
+    "usd_per_leg":      250,           // per-leg notional in USD (kyle_basket)
     "k_sl":             2.0,           // SL multiplier on 24h vol_bps
     "k_tp":             4.0,           // TP multiplier on 24h vol_bps
     "max_hold_ns":      86400000000000,
     "startup_grace_ns": 1800000000000
+
+    // OR, for vwap_sale:
+    // "vwap_target_usd": 1000,        // total USD to liquidate
+    // "vwap_direction":  "sell",
+    // "vwap_duration_ns": 14400000000000,
+    // "vwap_slice_ns":    60000000000,
+    // "vwap_mkt_idx":     0
   },
 
   // Required: risk caps (each becomes a --max-* / --price-dev-bps flag)

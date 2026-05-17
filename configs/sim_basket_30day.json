@@ -8,7 +8,7 @@
   "strategy_params": {
     "long_thresh":      0.05625,
     "short_thresh":    -0.09886,
-    "qty_lots":         80,
+    "usd_per_leg":      250,
     "k_sl":             2.0,
     "k_tp":             4.0,
     "max_hold_ns":      86400000000000,
@@ -16,7 +16,7 @@
   },
 
   "risk": {
-    "max_position":        80,
+    "max_position":        100000,
     "max_daily_loss":      1e9,
     "max_notional_today":  1e10,
     "max_orders_session":  1000000,

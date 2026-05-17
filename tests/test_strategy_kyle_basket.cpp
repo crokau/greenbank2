@@ -99,7 +99,7 @@ void run_strategy_kyle_basket() {
 
         strategies::KyleBasket::Params sp;
         sp.startup_grace_ns = INT64_MAX / 4;     // never warm
-        sp.qty = Lots{1};
+        sp.usd_per_leg = 5000.0;  // mid≈1000, lot=1 → ~5 lots/leg in this fixture
         strategies::KyleBasket strat(sp);
 
         auto poms = make_poms(mock, std::move(strat), audit,
@@ -118,7 +118,7 @@ void run_strategy_kyle_basket() {
         sp.startup_grace_ns = 0;
         sp.long_thresh = -100.0;     // always trigger long
         sp.short_thresh = -200.0;
-        sp.qty = Lots{1};
+        sp.usd_per_leg = 5000.0;  // mid≈1000, lot=1 → ~5 lots/leg in this fixture
         sp.hour_ns = 60LL * 1'000'000'000;
         strategies::KyleBasket strat(sp);
 

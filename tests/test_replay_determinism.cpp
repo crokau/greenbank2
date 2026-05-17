@@ -97,7 +97,7 @@ std::string run_one(const std::string& audit_path) {
     sp.startup_grace_ns = 0;
     sp.long_thresh      = -100.0;
     sp.short_thresh     = -200.0;
-    sp.qty              = Lots{1};
+    sp.usd_per_leg      = 5000.0;  // mid≈1000, lot=1 → ~5 lots/leg
     sp.hour_ns          = 60LL * 1'000'000'000;
     strategies::KyleBasket strat(sp);
 

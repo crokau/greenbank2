@@ -169,7 +169,7 @@ def gb_common_flags(cfg: dict, audit: str, manifest: str) -> list[str]:
     for flag, key in [
         ("--long-thresh",        "long_thresh"),
         ("--short-thresh",       "short_thresh"),
-        ("--qty-lots",           "qty_lots"),
+        ("--usd-per-leg",        "usd_per_leg"),
         ("--basket-k-sl",        "k_sl"),
         ("--basket-k-tp",        "k_tp"),
         ("--basket-max-hold-ns", "max_hold_ns"),
@@ -179,7 +179,7 @@ def gb_common_flags(cfg: dict, audit: str, manifest: str) -> list[str]:
             out += [flag, str(sp[key])]
     # Strategy (vwap_sale)
     for flag, key in [
-        ("--vwap-target-lots", "vwap_target_lots"),
+        ("--vwap-target-usd",  "vwap_target_usd"),
         ("--vwap-direction",   "vwap_direction"),
         ("--vwap-duration-ns", "vwap_duration_ns"),
         ("--vwap-slice-ns",    "vwap_slice_ns"),
@@ -394,6 +394,13 @@ def run_sim(cfg: dict) -> int:
     manifest = render_path(cfg, "manifest",  "manifest")
     cmd = gb_common_flags(cfg, audit, manifest)
     cmd += ["--venue", "sim", "--source", str(stage)]
+    # Per-market tick/lot so strategies size USD correctly + matcher fees are right.
+    markets = cfg["sim"]["markets"]
+    cmd += [
+        "--markets", ",".join(m["symbol"]      for m in markets),
+        "--ticks",   ",".join(str(m["tick"])   for m in markets),
+        "--lots",    ",".join(str(m["lot"])    for m in markets),
+    ]
     info(f"gb run --venue sim --source {stage}")
     info(f"  audit: {audit}")
     return subprocess.call(cmd)
