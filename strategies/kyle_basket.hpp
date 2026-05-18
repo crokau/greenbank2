@@ -127,6 +127,26 @@ private:
     void on_tick(TsNs ts, E& out, const View& view) noexcept {
         check_brackets(ts, out, view);
         maybe_trigger(ts, out, view);
+
+        // Diagnostic heartbeat — every hour of sim time emit a snapshot of
+        // the strategy's internal state so backtests that never trigger can
+        // be debugged (otherwise we get an empty audit log + no clue why).
+        // Gated to INFO so it costs nothing when logging is off.
+        if (ts.v - last_diag_ts_.v >= 3600LL * 1'000'000'000LL) {
+            last_diag_ts_ = ts;
+            std::array<int, kNumMarkets> rv_warm_bits{};
+            for (std::size_t i = 0; i < kNumMarkets; ++i)
+                rv_warm_bits[i] = rv_[i].warm() ? 1 : 0;
+            GB_LOG_INFO("strategy",
+                "kyle hb t=%lld sig_warm=%d sig=%.4f rv_warm=[%d%d%d%d%d%d] "
+                "pctile_n=%zu signal_n=%zu",
+                static_cast<long long>(ts.v),
+                static_cast<int>(sig_.warm()),
+                sig_.value(),
+                rv_warm_bits[0], rv_warm_bits[1], rv_warm_bits[2],
+                rv_warm_bits[3], rv_warm_bits[4], rv_warm_bits[5],
+                sig_.pctile_count(), sig_.signal_count());
+        }
     }
 
     void on_fill(const Fill& f) noexcept {
@@ -214,22 +234,47 @@ private:
         int dir = 0;
         if (v >= p_.long_thresh)  dir = +1;
         else if (v <= p_.short_thresh) dir = -1;
-        else return;
+        else { GB_LOG_DEBUG("strategy",
+                "trigger@%lld: sig=%.4f in dead-zone [%.4f, %.4f] — skip",
+                static_cast<long long>(now.v), v,
+                p_.short_thresh, p_.long_thresh); return; }
+
+        GB_LOG_INFO("strategy",
+            "trigger@%lld: dir=%+d sig=%.4f — evaluating legs",
+            static_cast<long long>(now.v), dir, v);
 
         bool any_entered = false;
         for (std::size_t i = 0; i < kNumMarkets; ++i) {
-            if (!rv_[i].warm()) continue;
+            if (!rv_[i].warm()) {
+                GB_LOG_DEBUG("strategy", "  leg %zu: skip — rv not warm", i);
+                continue;
+            }
             const MarketId mkt{static_cast<std::uint32_t>(i)};
             const auto& book = view.book(mkt);
             auto px_opt = (dir > 0) ? book.best_ask() : book.best_bid();
-            if (!px_opt) continue;
+            if (!px_opt) {
+                GB_LOG_DEBUG("strategy", "  leg %zu: skip — no best %s",
+                    i, (dir > 0 ? "ask" : "bid"));
+                continue;
+            }
             const double tick       = view.tick_size(mkt);
             const double lot        = view.lot_size(mkt);
             const double entry_px_d = static_cast<double>(px_opt->v);
             const double entry_px_usd = entry_px_d * tick;
             const double vol_bps    = rv_[i].vol_bps_daily();
-            if (!(vol_bps > 0.0))   continue;
-            if (!(entry_px_usd > 0.0) || !(lot > 0.0)) continue;
+            if (!(vol_bps > 0.0)) {
+                GB_LOG_DEBUG("strategy",
+                    "  leg %zu: skip — vol_bps=%.10g (rv warm=%d count=%zu)",
+                    i, vol_bps, static_cast<int>(rv_[i].warm()),
+                    rv_[i].count());
+                continue;
+            }
+            if (!(entry_px_usd > 0.0) || !(lot > 0.0)) {
+                GB_LOG_DEBUG("strategy",
+                    "  leg %zu: skip — bad px/lot (px_usd=%.4f lot=%.6f)",
+                    i, entry_px_usd, lot);
+                continue;
+            }
 
             // USD sizing: qty_lots = round(usd_per_leg / (price × lot_size)).
             // Floor at 1 lot — if the leg would be sub-1-lot, skip it (legs
@@ -237,7 +282,13 @@ private:
             const double qty_d = p_.usd_per_leg / (entry_px_usd * lot);
             const std::int64_t qty_lots =
                 static_cast<std::int64_t>(std::llround(qty_d));
-            if (qty_lots < 1) continue;
+            if (qty_lots < 1) {
+                GB_LOG_DEBUG("strategy",
+                    "  leg %zu: skip — qty would be %.4f lots (<1) "
+                    "px_usd=%.4f lot=%.6f usd_per_leg=%.2f",
+                    i, qty_d, entry_px_usd, lot, p_.usd_per_leg);
+                continue;
+            }
 
             const double sl_frac = (p_.k_sl * vol_bps) / 1e4;
             const double tp_frac = (p_.k_tp * vol_bps) / 1e4;
@@ -281,6 +332,7 @@ private:
     std::array<signal::RealizedVol, kNumMarkets> rv_{};
     std::array<Bracket,             kNumMarkets> brk_{};
     TsNs                                       next_hour_decision_{0};
+    TsNs                                       last_diag_ts_{0};
     std::uint32_t                              next_cid_ = 1;
     std::size_t                                baskets_  = 0;
 };

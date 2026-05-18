@@ -131,7 +131,11 @@ private:
     double                last_value_     = 0.0;
     bool                  warm_           = false;
 
-    static constexpr std::size_t kThresholdStride = 256;
+    // 90th percentile of a 24h trade-size window is slow-moving — bumped
+    // from 256 to 4096 after a 30-day basket profile showed nth_element
+    // dominating at 78% of CPU even with the smaller stride. Threshold
+    // lags by ≤4096 trades (~30s of BTC at peak); negligible classifier drift.
+    static constexpr std::size_t kThresholdStride = 4096;
     std::size_t           trades_since_recompute_ = 0;
 };
 

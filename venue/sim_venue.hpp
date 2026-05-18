@@ -13,6 +13,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <queue>
 #include <random>
 #include <string>
@@ -30,6 +31,8 @@
 #include "matcher.hpp"
 
 namespace gb::venue {
+
+class MdReader;   // pimpl: streaming k-way merge over per-(market,channel) cursors
 
 class SimVenue {
 public:
@@ -63,6 +66,9 @@ public:
     };
 
     explicit SimVenue(Config cfg);
+    ~SimVenue();                          // defined in .cpp (pimpl needs complete MdReader)
+    SimVenue(const SimVenue&)            = delete;
+    SimVenue& operator=(const SimVenue&) = delete;
 
     static constexpr std::string_view name() noexcept { return "sim"; }
 
@@ -128,7 +134,10 @@ private:
     std::vector<Matcher>                            matchers_;
     std::unordered_map<std::uint32_t, std::size_t>  mkt_to_idx_;
 
-    std::vector<Event>                              staged_;   // primary in-order input
+    // staged_ holds in-process injected events (test API). Disk-loaded MD
+    // flows through md_reader_ (streaming) so multi-GB inputs don't OOM.
+    std::vector<Event>                              staged_;
+    std::unique_ptr<MdReader>                       md_reader_;
     std::priority_queue<PendingMD,
         std::vector<PendingMD>, Greater<PendingMD>> md_heap_;
     std::priority_queue<PendingAction,

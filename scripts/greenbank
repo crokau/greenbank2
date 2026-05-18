@@ -283,19 +283,18 @@ def synthesize_book_from_trades(trades_path: Path, book_path: Path,
                                   big_qty_lots: int = 1_000_000) -> int:
     """Generate a synthetic per-day book .gbn from a per-day trades .gbn.
 
-    For each Trade record we emit two BookRec entries:
-      - bid at price_ticks - 1 (qty big enough to fill any reasonable order)
-      - ask at price_ticks + 1
+    The naive approach (emit bid@p-1, ask@p+1 per price change) blows up
+    because Book.apply() never auto-deletes stale levels — over a day,
+    best_bid drifts to max(trade_price) and best_ask drifts to min(trade_price),
+    so the mid sticks at the day's center and RealizedVol sees 0 variance.
 
-    Dedup: only emit when the trade price CHANGES from the last emitted
-    price. Most consecutive trades happen at the same price, so this typically
-    compresses 10-100x vs naive 2-per-trade.
+    Fix: track the LAST emitted (bid_px, ask_px) and on each price change
+    emit 4 records — qty=0 to delete the old pair, then the new pair.
+    Result: book always has exactly one bid + one ask, mid tracks the trade
+    price faithfully, and RealizedVol sees real movement.
 
-    Reuses the trades file's GBN header (same market, same tick/lot), just
-    flips schema_id to SCHEMA_BOOK and record_size to 40. record_count is
-    patched after the writer loop completes.
-
-    Returns the number of BookRec entries written.
+    Reuses the trades file's GBN header (flips schema + record_size). Returns
+    the number of BookRec entries written.
     """
     book_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -309,10 +308,8 @@ def synthesize_book_from_trades(trades_path: Path, book_path: Path,
         # Flip schema + record_size in the header copy.
         struct.pack_into("<I", hdr, 8,  SCHEMA_BOOK)        # schema_id
         struct.pack_into("<I", hdr, 12, BOOK_REC_STRUCT.size)  # record_size
-        # record_count will be patched at the end.
 
-        # Read every TradeRec; emit a BookRec pair on each price CHANGE.
-        last_price = None
+        last_price = None         # the last trade price we emitted for
         count = 0
         with book_path.open("wb") as out:
             out.write(hdr)
@@ -329,15 +326,25 @@ def synthesize_book_from_trades(trades_path: Path, book_path: Path,
                     off += TRADE_REC_STRUCT.size
                     if price == last_price:
                         continue
-                    last_price = price
-                    # Bid at price-1, ask at price+1 (integer ticks).
+                    # Delete previous pair (if any) so the book stays single-
+                    # level. qty=0 → Book::apply erases the entry.
+                    if last_price is not None:
+                        out.write(BOOK_REC_STRUCT.pack(
+                            exch_ts, recv_ts, last_price - 1, 0,
+                            0, 0, b''))                       # delete bid
+                        out.write(BOOK_REC_STRUCT.pack(
+                            exch_ts, recv_ts, last_price + 1, 0,
+                            1, 0, b''))                       # delete ask
+                        count += 2
+                    # Insert new pair at price ± 1 tick.
                     out.write(BOOK_REC_STRUCT.pack(
                         exch_ts, recv_ts, price - 1, big_qty_lots,
-                        0, 0, b''))                            # side=bid
+                        0, 0, b''))                            # bid
                     out.write(BOOK_REC_STRUCT.pack(
                         exch_ts, recv_ts, price + 1, big_qty_lots,
-                        1, 0, b''))                            # side=ask
+                        1, 0, b''))                            # ask
                     count += 2
+                    last_price = price
             # Patch record_count in the header in place.
             out.seek(RECORD_COUNT_OFFSET)
             out.write(struct.pack("<Q", count))

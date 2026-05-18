@@ -17,8 +17,15 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <memory>
+#include <queue>
 #include <stdexcept>
 #include <vector>
+
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 namespace gb::venue {
 
@@ -53,7 +60,250 @@ std::vector<Rec> read_records(const std::string& path, std::uint32_t expect_sche
     return out;
 }
 
+// --------------------------------------------------------------------------
+// MmapFile — tiny RAII wrapper around mmap. Read-only.
+// --------------------------------------------------------------------------
+struct MmapFile {
+    void*       base    = nullptr;
+    std::size_t size    = 0;
+    int         fd      = -1;
+
+    MmapFile() = default;
+    MmapFile(const MmapFile&)            = delete;
+    MmapFile& operator=(const MmapFile&) = delete;
+    MmapFile(MmapFile&& o) noexcept
+        : base(o.base), size(o.size), fd(o.fd) {
+        o.base = nullptr; o.size = 0; o.fd = -1;
+    }
+    ~MmapFile() {
+        if (base && base != MAP_FAILED) ::munmap(base, size);
+        if (fd >= 0) ::close(fd);
+    }
+
+    // Returns false if the file is missing; throws on other errors.
+    bool open(const std::string& path) {
+        fd = ::open(path.c_str(), O_RDONLY);
+        if (fd < 0) return false;
+        struct stat st{};
+        if (::fstat(fd, &st) != 0) {
+            ::close(fd); fd = -1;
+            throw std::runtime_error("sim_venue: fstat failed: " + path);
+        }
+        size = static_cast<std::size_t>(st.st_size);
+        if (size == 0) {
+            base = nullptr;
+            return true;
+        }
+        base = ::mmap(nullptr, size, PROT_READ, MAP_SHARED, fd, 0);
+        if (base == MAP_FAILED) {
+            ::close(fd); fd = -1;
+            throw std::runtime_error("sim_venue: mmap failed: " + path);
+        }
+        // Hint the kernel for sequential access — cuts cold-cache cost
+        // dramatically on multi-GB files.
+        ::madvise(base, size, MADV_SEQUENTIAL);
+        return true;
+    }
+};
+
+// --------------------------------------------------------------------------
+// MdCursor — streaming reader over one .gbn channel for one market.
+//
+// Holds an mmap'd file + a current record offset; advance() steps one record;
+// current_event() materialises an Event lazily. Used by the k-way merger
+// below so we can dispatch hundreds of millions of records without loading
+// them all into RAM (the old `vector<Sortable> all` approach OOM'd at 22 GB
+// of staged input).
+// --------------------------------------------------------------------------
+class MdCursor {
+public:
+    enum class Kind : std::uint8_t { Trade = 0, Book = 1, Meta = 2, Lifecycle = 3 };
+
+    MdCursor(MmapFile&& mf, MarketId mkt, Kind kind,
+              double /*tick*/, double /*lot*/,
+              std::uint32_t expect_schema, std::uint32_t expect_record_size)
+        : mf_(std::move(mf)), mkt_(mkt), kind_(kind) {
+        if (!mf_.base) { done_ = true; return; }
+        if (mf_.size < sizeof(canon::GBNHeader))
+            throw std::runtime_error("sim_venue: short file (no header)");
+        std::memcpy(&hdr_, mf_.base, sizeof(hdr_));
+        if (hdr_.magic != canon::MAGIC)
+            throw std::runtime_error("sim_venue: bad magic in mmap'd file");
+        if (hdr_.schema_id != expect_schema || hdr_.record_size != expect_record_size)
+            throw std::runtime_error("sim_venue: schema mismatch in mmap'd file");
+        rec_count_ = hdr_.record_count;
+        if (rec_count_ == 0) { done_ = true; return; }
+        rec_base_ = reinterpret_cast<const std::uint8_t*>(mf_.base) + sizeof(canon::GBNHeader);
+        load_current_ts();
+    }
+    MdCursor(const MdCursor&)            = delete;
+    MdCursor& operator=(const MdCursor&) = delete;
+    MdCursor(MdCursor&& o)               = default;
+
+    bool   done() const noexcept { return done_; }
+    TsNs   ts()   const noexcept { return cur_ts_; }
+    MarketId mkt() const noexcept { return mkt_; }
+    Kind   kind() const noexcept { return kind_; }
+
+    Event current_event() const {
+        if (kind_ == Kind::Trade) {
+            canon::TradeRec r;
+            std::memcpy(&r, rec_base_ + cur_ * sizeof(canon::TradeRec), sizeof(r));
+            Trade t;
+            t.recv_ts     = TsNs{r.recv_ts_ns};
+            t.exchange_ts = TsNs{r.exchange_ts_ns};
+            t.mkt         = mkt_;
+            t.price       = Ticks{r.price_ticks};
+            t.qty         = Lots{r.qty_lots};
+            t.aggressor   = (r.aggressor == 0) ? Side::Bid : Side::Ask;
+            t.id          = r.id;
+            return Event{t};
+        } else if (kind_ == Kind::Book) {
+            canon::BookRec r;
+            std::memcpy(&r, rec_base_ + cur_ * sizeof(canon::BookRec), sizeof(r));
+            BookDiff d;
+            d.recv_ts     = TsNs{r.recv_ts_ns};
+            d.exchange_ts = TsNs{r.exchange_ts_ns};
+            d.mkt         = mkt_;
+            d.side        = (r.side == 0) ? Side::Bid : Side::Ask;
+            d.price       = Ticks{r.price_ticks};
+            d.qty         = Lots{r.qty_lots};
+            // is_snapshot=1 records get rebroadcast as BookDiff too — the
+            // matcher's apply() handles either fine and we lose the bulk-
+            // snapshot semantic but keep correctness for sim.
+            return Event{d};
+        } else if (kind_ == Kind::Meta) {
+            canon::MetaRec r;
+            std::memcpy(&r, rec_base_ + cur_ * sizeof(canon::MetaRec), sizeof(r));
+            const TsNs ts{r.recv_ts_ns};
+            switch (r.kind) {
+                case 1: return Event{OpenInterest{ts, mkt_, r.a}};
+                case 2: return Event{Funding{ts, mkt_, r.a, r.b, TsNs{r.next_ts_ns}}};
+                case 3: return Event{MarkPrice{ts, mkt_, Ticks{r.price_ticks}}};
+                case 4: return Event{Liquidation{ts, mkt_,
+                                                   (r.side == 0) ? Side::Bid : Side::Ask,
+                                                   Ticks{r.price_ticks},
+                                                   Lots{static_cast<std::int64_t>(r.b)}}};
+            }
+            return Event{Tick{ts}};   // fallback; shouldn't happen on valid input
+        } else {  // Lifecycle: Ack or Fill, used by SourceKind::Replay
+            canon::LifecycleRec r;
+            std::memcpy(&r, rec_base_ + cur_ * sizeof(canon::LifecycleRec), sizeof(r));
+            const TsNs ts{r.recv_ts_ns};
+            if (r.kind == static_cast<std::uint8_t>(canon::LifecycleKind::Ack)) {
+                Ack a;
+                a.ts        = ts;
+                a.mkt       = mkt_;
+                a.oid       = OrderId{r.order_id};
+                a.client_id = r.client_id;
+                a.state     = static_cast<AckState>(r.state);
+                a.reason    = r.reason;
+                return Event{a};
+            }
+            Fill f;
+            f.ts        = ts;
+            f.mkt       = mkt_;
+            f.oid       = OrderId{r.order_id};
+            f.client_id = r.client_id;
+            f.price     = Ticks{r.price_ticks};
+            f.qty       = Lots{r.qty_lots};
+            f.side      = (r.side == 0) ? Side::Bid : Side::Ask;
+            f.maker     = r.maker != 0;
+            f.fee_usd   = r.fee_usd;
+            return Event{f};
+        }
+    }
+
+    void advance() noexcept {
+        ++cur_;
+        if (cur_ >= rec_count_) { done_ = true; return; }
+        load_current_ts();
+    }
+
+private:
+    void load_current_ts() noexcept {
+        // recv_ts_ns is at offset 8 of every record schema (after exchange_ts_ns).
+        std::int64_t recv;
+        std::size_t rsz = 0;
+        switch (kind_) {
+            case Kind::Trade:     rsz = sizeof(canon::TradeRec);     break;
+            case Kind::Book:      rsz = sizeof(canon::BookRec);      break;
+            case Kind::Meta:      rsz = sizeof(canon::MetaRec);      break;
+            case Kind::Lifecycle: rsz = sizeof(canon::LifecycleRec); break;
+        }
+        std::memcpy(&recv, rec_base_ + cur_ * rsz + 8, sizeof(recv));
+        cur_ts_ = TsNs{recv};
+    }
+
+    MmapFile               mf_;
+    canon::GBNHeader       hdr_{};
+    const std::uint8_t*    rec_base_   = nullptr;
+    std::uint64_t          rec_count_  = 0;
+    std::uint64_t          cur_        = 0;
+    TsNs                   cur_ts_{0};
+    MarketId               mkt_{};
+    Kind                   kind_       = Kind::Trade;
+    bool                   done_       = false;
+};
+
 } // namespace
+
+// --------------------------------------------------------------------------
+// MdReader — streaming k-way merge across per-(market, channel) MdCursors.
+// next(out, out_ts) returns the chronologically-next event across all open
+// cursors. O(K log K) per call where K = number of files (≤ 3 × markets).
+// --------------------------------------------------------------------------
+class MdReader {
+public:
+    void add(std::unique_ptr<MdCursor> c) {
+        if (!c || c->done()) return;
+        cursors_.push_back(std::move(c));
+        const std::size_t idx = cursors_.size() - 1;
+        heap_.push({cursors_[idx]->ts(),
+                     cursors_[idx]->mkt().v,
+                     static_cast<std::uint8_t>(cursors_[idx]->kind()),
+                     idx});
+    }
+
+    bool next(Event& out, TsNs& out_ts) {
+        if (heap_.empty()) return false;
+        auto top = heap_.top();
+        heap_.pop();
+        auto& c = *cursors_[top.cursor_idx];
+        out    = c.current_event();
+        out_ts = c.ts();
+        c.advance();
+        if (!c.done()) {
+            heap_.push({c.ts(),
+                         c.mkt().v,
+                         static_cast<std::uint8_t>(c.kind()),
+                         top.cursor_idx});
+        }
+        return true;
+    }
+
+    bool empty() const noexcept { return heap_.empty(); }
+
+private:
+    struct HeapEntry {
+        TsNs            ts;
+        std::uint32_t   mkt;
+        std::uint8_t    kind;
+        std::size_t     cursor_idx;
+    };
+    struct Greater {
+        bool operator()(const HeapEntry& a, const HeapEntry& b) const noexcept {
+            if (a.ts.v   != b.ts.v)   return a.ts.v   > b.ts.v;
+            if (a.mkt    != b.mkt)    return a.mkt    > b.mkt;
+            return a.kind > b.kind;
+        }
+    };
+
+    std::vector<std::unique_ptr<MdCursor>>                     cursors_;
+    std::priority_queue<HeapEntry, std::vector<HeapEntry>, Greater> heap_;
+};
+
+SimVenue::~SimVenue() = default;
 
 SimVenue::SimVenue(Config cfg)
     : cfg_(std::move(cfg)), rng_(cfg_.seed) {
@@ -81,136 +331,42 @@ Matcher& SimVenue::matcher_for(MarketId m) {
 
 void SimVenue::load_recordings() {
     if (cfg_.symbols.size() != cfg_.markets.size()) return;   // tests
-    // Read every channel, convert to Events, push into staged_ in (ts, mkt,
-    // kind) order via a stable sort.
-    struct Sortable {
-        TsNs        ts;
-        std::uint32_t mkt;
-        std::uint8_t  kind;
-        Event       ev;
-    };
-    std::vector<Sortable> all;
 
+    // Streaming: build an MdReader that mmap's each per-market per-channel
+    // .gbn file and exposes a k-way merged stream. The reader holds only
+    // ~K cursors (≤ 3 × markets) — no all-events-into-RAM, so multi-GB
+    // backtests no longer OOM.
+    md_reader_ = std::make_unique<MdReader>();
     for (std::size_t i = 0; i < cfg_.markets.size(); ++i) {
         const MarketId mkt = cfg_.markets[i];
         const std::string base = cfg_.source_dir + "/" + cfg_.symbols[i];
+        const double tick = (i < cfg_.market_specs.size()) ? cfg_.market_specs[i].tick_size : 1.0;
+        const double lot  = (i < cfg_.market_specs.size()) ? cfg_.market_specs[i].lot_size  : 1.0;
 
-        auto trades = read_records<canon::TradeRec>(
-            base + "_trades.gbn", canon::SCHEMA_TRADE, sizeof(canon::TradeRec));
-        for (const auto& r : trades) {
-            Trade t;
-            t.recv_ts     = TsNs{r.recv_ts_ns};
-            t.exchange_ts = TsNs{r.exchange_ts_ns};
-            t.mkt         = mkt;
-            t.price       = Ticks{r.price_ticks};
-            t.qty         = Lots{r.qty_lots};
-            t.aggressor   = (r.aggressor == 0) ? Side::Bid : Side::Ask;
-            t.id          = r.id;
-            all.push_back({t.recv_ts, mkt.v,
-                            static_cast<std::uint8_t>(EventKind::Trade), Event{t}});
-        }
+        auto try_open = [&](const std::string& suffix,
+                              MdCursor::Kind kind,
+                              std::uint32_t schema,
+                              std::uint32_t rsz) -> std::unique_ptr<MdCursor> {
+            MmapFile mf;
+            if (!mf.open(base + suffix)) return nullptr;       // missing → skip
+            return std::make_unique<MdCursor>(std::move(mf), mkt, kind, tick, lot,
+                                                 schema, rsz);
+        };
 
-        auto books = read_records<canon::BookRec>(
-            base + "_book.gbn", canon::SCHEMA_BOOK, sizeof(canon::BookRec));
-        for (const auto& r : books) {
-            if (r.is_snapshot) {
-                // .gbn stores snapshots as a stream of per-level rows with
-                // is_snapshot=1; we collapse contiguous snapshot rows by ts
-                // below. For the v2 PoC we just push each level as a diff
-                // (apply() handles ordering). A future writer should batch.
-                BookDiff d;
-                d.recv_ts     = TsNs{r.recv_ts_ns};
-                d.exchange_ts = TsNs{r.exchange_ts_ns};
-                d.mkt         = mkt;
-                d.side        = (r.side == 0) ? Side::Bid : Side::Ask;
-                d.price       = Ticks{r.price_ticks};
-                d.qty         = Lots{r.qty_lots};
-                all.push_back({d.recv_ts, mkt.v,
-                                static_cast<std::uint8_t>(EventKind::BookSnapshot), Event{d}});
-            } else {
-                BookDiff d;
-                d.recv_ts     = TsNs{r.recv_ts_ns};
-                d.exchange_ts = TsNs{r.exchange_ts_ns};
-                d.mkt         = mkt;
-                d.side        = (r.side == 0) ? Side::Bid : Side::Ask;
-                d.price       = Ticks{r.price_ticks};
-                d.qty         = Lots{r.qty_lots};
-                all.push_back({d.recv_ts, mkt.v,
-                                static_cast<std::uint8_t>(EventKind::BookDiff), Event{d}});
-            }
-        }
-
-        // Meta is optional and may not yet be produced by v1 recorders.
-        auto metas = read_records<canon::MetaRec>(
-            base + "_meta.gbn", canon::SCHEMA_META, sizeof(canon::MetaRec));
-        for (const auto& r : metas) {
-            const TsNs ts{r.recv_ts_ns};
-            switch (static_cast<canon::MetaKind>(r.kind)) {
-                case canon::MetaKind::OpenInterest: {
-                    OpenInterest oi{ts, mkt, r.a};
-                    all.push_back({ts, mkt.v, static_cast<std::uint8_t>(EventKind::OpenInterest), Event{oi}});
-                    break;
-                }
-                case canon::MetaKind::Funding: {
-                    Funding fd{ts, mkt, r.a, r.b, TsNs{r.next_ts_ns}};
-                    all.push_back({ts, mkt.v, static_cast<std::uint8_t>(EventKind::Funding), Event{fd}});
-                    break;
-                }
-                case canon::MetaKind::MarkPrice: {
-                    MarkPrice mp{ts, mkt, Ticks{r.price_ticks}};
-                    all.push_back({ts, mkt.v, static_cast<std::uint8_t>(EventKind::MarkPrice), Event{mp}});
-                    break;
-                }
-                case canon::MetaKind::Liquidation: {
-                    Liquidation lq{ts, mkt,
-                        (r.side == 0) ? Side::Bid : Side::Ask,
-                        Ticks{r.price_ticks}, Lots{static_cast<std::int64_t>(r.b)}};
-                    all.push_back({ts, mkt.v, static_cast<std::uint8_t>(EventKind::Liquidation), Event{lq}});
-                    break;
-                }
-            }
-        }
-
-        // Lifecycle (Ack + Fill). Only loaded in Replay mode — Simulate
-        // generates these from the matcher and doesn't want to double-emit.
-        // Missing file is fine (older recordings don't have one).
+        md_reader_->add(try_open("_trades.gbn", MdCursor::Kind::Trade,
+                                   canon::SCHEMA_TRADE,  sizeof(canon::TradeRec)));
+        md_reader_->add(try_open("_book.gbn",   MdCursor::Kind::Book,
+                                   canon::SCHEMA_BOOK,   sizeof(canon::BookRec)));
+        md_reader_->add(try_open("_meta.gbn",   MdCursor::Kind::Meta,
+                                   canon::SCHEMA_META,   sizeof(canon::MetaRec)));
+        // Replay mode: also stream the recorded Ack + Fill lifecycle so
+        // the strategy sees EXACTLY what live saw, bypassing the matcher.
         if (cfg_.source_kind == SourceKind::Replay) {
-            auto lifes = read_records<canon::LifecycleRec>(
-                base + "_lifecycle.gbn", canon::SCHEMA_LIFECYCLE,
-                sizeof(canon::LifecycleRec));
-            for (const auto& r : lifes) {
-                const TsNs ts{r.recv_ts_ns};
-                if (r.kind == static_cast<std::uint8_t>(canon::LifecycleKind::Ack)) {
-                    Ack a;
-                    a.ts = ts; a.mkt = mkt;
-                    a.oid       = OrderId{r.order_id};
-                    a.client_id = r.client_id;
-                    a.state     = static_cast<AckState>(r.state);
-                    a.reason    = r.reason;
-                    all.push_back({ts, mkt.v, static_cast<std::uint8_t>(EventKind::Ack), Event{a}});
-                } else if (r.kind == static_cast<std::uint8_t>(canon::LifecycleKind::Fill)) {
-                    Fill f;
-                    f.ts = ts; f.mkt = mkt;
-                    f.oid       = OrderId{r.order_id};
-                    f.client_id = r.client_id;
-                    f.price     = Ticks{r.price_ticks};
-                    f.qty       = Lots{r.qty_lots};
-                    f.side      = (r.side == 0) ? Side::Bid : Side::Ask;
-                    f.maker     = r.maker != 0;
-                    f.fee_usd   = r.fee_usd;
-                    all.push_back({ts, mkt.v, static_cast<std::uint8_t>(EventKind::Fill), Event{f}});
-                }
-            }
+            md_reader_->add(try_open("_lifecycle.gbn", MdCursor::Kind::Lifecycle,
+                                       canon::SCHEMA_LIFECYCLE,
+                                       sizeof(canon::LifecycleRec)));
         }
     }
-
-    std::stable_sort(all.begin(), all.end(), [](const Sortable& a, const Sortable& b) {
-        if (a.ts.v != b.ts.v) return a.ts.v < b.ts.v;
-        if (a.mkt  != b.mkt)  return a.mkt  < b.mkt;
-        return a.kind < b.kind;
-    });
-    staged_.reserve(all.size());
-    for (auto& s : all) staged_.push_back(std::move(s.ev));
 }
 
 void SimVenue::submit(const Action& a) {
@@ -348,14 +504,23 @@ void SimVenue::run_dispatch() {
         }
     };
 
-    for (const auto& src : staged_) {
+    // Two input paths:
+    //   1. staged_ — in-process events injected via inject_event() (tests).
+    //   2. md_reader_ — streaming k-way merge over mmap'd .gbn files (real
+    //      backtests). Read one event at a time so multi-GB datasets don't
+    //      blow up RAM.
+    auto pump_one = [&](const Event& src) {
         const TsNs src_ts = event_ts(src);
-        // Drain anything already due before we schedule the new event — keeps
-        // emitted order monotone non-decreasing within the (ts, seq) ordering.
         drain_due(src_ts);
         schedule_tick_up_to(src_ts);
-        // Schedule the source event itself with MD latency.
         schedule_md(src);
+    };
+
+    for (const auto& src : staged_) pump_one(src);
+
+    if (md_reader_) {
+        Event ev; TsNs ts;
+        while (md_reader_->next(ev, ts)) pump_one(ev);
     }
     // Drain to infinity.
     drain_due(TsNs{INT64_MAX});
