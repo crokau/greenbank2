@@ -156,57 +156,69 @@ public:
 
     // Public because the venue calls back into us with `on_event(...)`.
     void on_event(const Event& e) {
-        const TsNs ts = event_ts(e);
+        // Fast event-ts read: avoids the std::visit in event_ts(). Indices
+        // match core/event.hpp's variant ordering.
+        const std::size_t idx = e.index();
+        TsNs ts;
+        switch (idx) {
+            case 0: ts = std::get_if<Trade>(&e)->recv_ts; break;
+            case 1: ts = std::get_if<BookDiff>(&e)->recv_ts; break;
+            case 2: ts = std::get_if<BookSnapshot>(&e)->ts; break;
+            case 3: ts = std::get_if<OpenInterest>(&e)->ts; break;
+            case 4: ts = std::get_if<Funding>(&e)->ts; break;
+            case 5: ts = std::get_if<MarkPrice>(&e)->ts; break;
+            case 6: ts = std::get_if<Liquidation>(&e)->ts; break;
+            case 7: ts = std::get_if<Fill>(&e)->ts; break;
+            case 8: ts = std::get_if<Ack>(&e)->ts; break;
+            default: ts = std::get_if<Tick>(&e)->ts; break;
+        }
         if (first_event_ts_.v == 0 && ts.v != 0) first_event_ts_ = ts;
         last_ts_ = ts;
 
-        // Update internal state BEFORE the strategy sees it: that way the
-        // strategy reads a book that reflects the current event.
-        std::visit([this, ts](const auto& ev) noexcept {
-            using T = std::decay_t<decltype(ev)>;
-            if constexpr (std::is_same_v<T, BookDiff>) {
-                if (ev.mkt.v < kMaxMarkets) {
-                    books_[ev.mkt.v].apply(ev);
-                    last_md_ns_[ev.mkt.v] = ts.v;
-                    ++book_events_;
-                    if (ev.mkt.v < per_mkt_books_.size())
-                        ++per_mkt_books_[ev.mkt.v];
-                }
-            } else if constexpr (std::is_same_v<T, BookSnapshot>) {
-                if (ev.mkt.v < kMaxMarkets) {
-                    books_[ev.mkt.v].apply(ev);
-                    last_md_ns_[ev.mkt.v] = ts.v;
-                    ++book_events_;
-                    if (ev.mkt.v < per_mkt_books_.size())
-                        ++per_mkt_books_[ev.mkt.v];
-                }
-            } else if constexpr (std::is_same_v<T, Trade>) {
+        // Update internal state BEFORE the strategy sees it.
+        switch (idx) {
+            case 0: {  // Trade
+                const Trade& ev = *std::get_if<Trade>(&e);
                 if (ev.mkt.v < kMaxMarkets) last_md_ns_[ev.mkt.v] = ts.v;
                 ++trade_events_;
                 if (ev.mkt.v < per_mkt_trades_.size())
                     ++per_mkt_trades_[ev.mkt.v];
-                GB_LOG_TRACE("md",
-                    "trade: mkt=%u %lld@%lld %s",
-                    ev.mkt.v,
-                    static_cast<long long>(ev.qty.v),
-                    static_cast<long long>(ev.price.v),
-                    (ev.aggressor == Side::Bid ? "SELL-TKR" : "BUY-TKR"));
-            } else if constexpr (std::is_same_v<T, OpenInterest>) {
-                ++oi_events_;
-            } else if constexpr (std::is_same_v<T, Funding>) {
-                ++funding_events_;
-            } else if constexpr (std::is_same_v<T, MarkPrice>) {
-                if (ev.mkt.v < kMaxMarkets) mark_px_ticks_[ev.mkt.v] = ev.price.v;
-            } else if constexpr (std::is_same_v<T, Fill>) {
-                handle_fill(ev);
-            } else if constexpr (std::is_same_v<T, Ack>) {
-                handle_ack(ev);
-            } else if constexpr (std::is_same_v<T, Tick>) {
-                heartbeat_if_due(ts);
-            } else {
-                (void)ev;
+                break;
             }
-        }, e);
+            case 1: {  // BookDiff
+                const BookDiff& ev = *std::get_if<BookDiff>(&e);
+                if (ev.mkt.v < kMaxMarkets) {
+                    books_[ev.mkt.v].apply(ev);
+                    last_md_ns_[ev.mkt.v] = ts.v;
+                    ++book_events_;
+                    if (ev.mkt.v < per_mkt_books_.size())
+                        ++per_mkt_books_[ev.mkt.v];
+                }
+                break;
+            }
+            case 2: {  // BookSnapshot
+                const BookSnapshot& ev = *std::get_if<BookSnapshot>(&e);
+                if (ev.mkt.v < kMaxMarkets) {
+                    books_[ev.mkt.v].apply(ev);
+                    last_md_ns_[ev.mkt.v] = ts.v;
+                    ++book_events_;
+                    if (ev.mkt.v < per_mkt_books_.size())
+                        ++per_mkt_books_[ev.mkt.v];
+                }
+                break;
+            }
+            case 3: ++oi_events_; break;       // OpenInterest
+            case 4: ++funding_events_; break;  // Funding
+            case 5: {                           // MarkPrice
+                const MarkPrice& ev = *std::get_if<MarkPrice>(&e);
+                if (ev.mkt.v < kMaxMarkets) mark_px_ticks_[ev.mkt.v] = ev.price.v;
+                break;
+            }
+            case 6: break;                      // Liquidation
+            case 7: handle_fill(*std::get_if<Fill>(&e)); break;
+            case 8: handle_ack(*std::get_if<Ack>(&e)); break;
+            case 9: heartbeat_if_due(ts); break;  // Tick
+        }
 
         // Build the view AFTER state has been updated.
         auto view = make_view();

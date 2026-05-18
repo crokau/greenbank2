@@ -552,25 +552,39 @@ void SimVenue::run_dispatch() {
     const bool md_zero_latency = cfg_.latency.md.is_zero();
 
     auto dispatch_md_now = [&](const Event& ev) {
-        // Same matcher-then-emit logic as drain_due's md_heap_ branch.
-        std::visit([&](const auto& e) {
-            using T = std::decay_t<decltype(e)>;
-            if constexpr (std::is_same_v<T, BookDiff>) {
-                if (mkt_to_idx_.count(e.mkt.v))
-                    matcher_for(e.mkt).on_book_diff(e);
-            } else if constexpr (std::is_same_v<T, BookSnapshot>) {
-                if (mkt_to_idx_.count(e.mkt.v))
-                    matcher_for(e.mkt).on_book_snapshot(e);
-            } else if constexpr (std::is_same_v<T, Trade>) {
-                if (mkt_to_idx_.count(e.mkt.v)) {
-                    auto fills = matcher_for(e.mkt).on_trade(e);
+        // Switch on variant index is a direct jump-table — measurably faster
+        // than std::visit's generic lambda template instantiation per type.
+        // Indices match core/event.hpp: Trade=0, BookDiff=1, BookSnapshot=2,
+        // OpenInterest=3, Funding=4, MarkPrice=5, Liquidation=6, Fill=7,
+        // Ack=8, Tick=9. Only the market-side cases need matcher routing;
+        // the rest are pass-through to emit().
+        switch (ev.index()) {
+            case 0: {  // Trade
+                const Trade& e = *std::get_if<Trade>(&ev);
+                auto it = mkt_to_idx_.find(e.mkt.v);
+                if (it != mkt_to_idx_.end()) {
+                    auto fills = matchers_[it->second].on_trade(e);
                     for (auto& f : fills) {
                         const std::int64_t d = cfg_.latency.fill.sample(rng_);
                         fill_heap_.push({TsNs{e.recv_ts.v + d}, ++seq_, Event{f}});
                     }
                 }
+                break;
             }
-        }, ev);
+            case 1: {  // BookDiff
+                const BookDiff& e = *std::get_if<BookDiff>(&ev);
+                auto it = mkt_to_idx_.find(e.mkt.v);
+                if (it != mkt_to_idx_.end()) matchers_[it->second].on_book_diff(e);
+                break;
+            }
+            case 2: {  // BookSnapshot
+                const BookSnapshot& e = *std::get_if<BookSnapshot>(&ev);
+                auto it = mkt_to_idx_.find(e.mkt.v);
+                if (it != mkt_to_idx_.end()) matchers_[it->second].on_book_snapshot(e);
+                break;
+            }
+            default: break;
+        }
         emit(ev);
     };
 

@@ -81,15 +81,25 @@ public:
 
     template <ActionEmitter E, class View>
     void on_event(const Event& ev, E& out, const View& view) noexcept {
-        std::visit([&](const auto& x) noexcept {
-            using T = std::decay_t<decltype(x)>;
-            if constexpr (std::is_same_v<T, Trade>)              on_trade(x, out, view);
-            else if constexpr (std::is_same_v<T, BookDiff>)      on_book_update(x.recv_ts, x.mkt, out, view);
-            else if constexpr (std::is_same_v<T, BookSnapshot>)  on_book_update(x.ts, x.mkt, out, view);
-            else if constexpr (std::is_same_v<T, Tick>)          on_tick(x.ts, out, view);
-            else if constexpr (std::is_same_v<T, Fill>)          on_fill(x);
-            else { (void)x; }
-        }, ev);
+        // Direct switch on variant index. Indices: Trade=0, BookDiff=1,
+        // BookSnapshot=2, OpenInterest=3, Funding=4, MarkPrice=5, Liquidation=6,
+        // Fill=7, Ack=8, Tick=9. Skips std::visit's lambda template overhead.
+        switch (ev.index()) {
+            case 0: on_trade(*std::get_if<Trade>(&ev), out, view); break;
+            case 1: {
+                const auto& x = *std::get_if<BookDiff>(&ev);
+                on_book_update(x.recv_ts, x.mkt, out, view);
+                break;
+            }
+            case 2: {
+                const auto& x = *std::get_if<BookSnapshot>(&ev);
+                on_book_update(x.ts, x.mkt, out, view);
+                break;
+            }
+            case 7: on_fill(*std::get_if<Fill>(&ev)); break;
+            case 9: on_tick(std::get_if<Tick>(&ev)->ts, out, view); break;
+            default: break;  // OI/Funding/Mark/Liq/Ack — strategy doesn't care
+        }
     }
 
 private:
