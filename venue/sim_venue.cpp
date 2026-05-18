@@ -337,34 +337,74 @@ void SimVenue::load_recordings() {
     // ~K cursors (≤ 3 × markets) — no all-events-into-RAM, so multi-GB
     // backtests no longer OOM.
     md_reader_ = std::make_unique<MdReader>();
+    namespace fs = std::filesystem;
     for (std::size_t i = 0; i < cfg_.markets.size(); ++i) {
         const MarketId mkt = cfg_.markets[i];
         const std::string base = cfg_.source_dir + "/" + cfg_.symbols[i];
         const double tick = (i < cfg_.market_specs.size()) ? cfg_.market_specs[i].tick_size : 1.0;
         const double lot  = (i < cfg_.market_specs.size()) ? cfg_.market_specs[i].lot_size  : 1.0;
 
-        auto try_open = [&](const std::string& suffix,
-                              MdCursor::Kind kind,
-                              std::uint32_t schema,
-                              std::uint32_t rsz) -> std::unique_ptr<MdCursor> {
+        auto make_cursor = [&](const std::string& path,
+                                 MdCursor::Kind kind,
+                                 std::uint32_t schema,
+                                 std::uint32_t rsz) -> std::unique_ptr<MdCursor> {
             MmapFile mf;
-            if (!mf.open(base + suffix)) return nullptr;       // missing → skip
+            if (!mf.open(path)) return nullptr;
             return std::make_unique<MdCursor>(std::move(mf), mkt, kind, tick, lot,
                                                  schema, rsz);
         };
 
-        md_reader_->add(try_open("_trades.gbn", MdCursor::Kind::Trade,
-                                   canon::SCHEMA_TRADE,  sizeof(canon::TradeRec)));
-        md_reader_->add(try_open("_book.gbn",   MdCursor::Kind::Book,
-                                   canon::SCHEMA_BOOK,   sizeof(canon::BookRec)));
-        md_reader_->add(try_open("_meta.gbn",   MdCursor::Kind::Meta,
-                                   canon::SCHEMA_META,   sizeof(canon::MetaRec)));
-        // Replay mode: also stream the recorded Ack + Fill lifecycle so
-        // the strategy sees EXACTLY what live saw, bypassing the matcher.
+        // Try single-file staged layout first: <source_dir>/<SYMBOL>_<suffix>.gbn.
+        // Falls back to multi-file canonical layout: <source_dir>/<SYMBOL>/*<patterns>.
+        // Multi-file mode lets gb run consume the per-day canonical cache
+        // directly without a concat staging step that would double disk.
+        auto try_channel = [&](MdCursor::Kind kind,
+                                 std::uint32_t schema,
+                                 std::uint32_t rsz,
+                                 std::initializer_list<const char*> patterns) {
+            // Single-file form: each pattern is a suffix, e.g. "_trades.gbn".
+            for (const char* p : patterns) {
+                std::string path = base + p;
+                if (fs::exists(path)) {
+                    md_reader_->add(make_cursor(path, kind, schema, rsz));
+                    return;
+                }
+            }
+            // Multi-file form: scan <base>/ for any name ending in any pattern.
+            // E.g. data/canonical/BTCUSDT/2025-11-15_trades.gbn matches "_trades.gbn".
+            if (!fs::exists(base) || !fs::is_directory(base)) return;
+            std::vector<fs::path> matches;
+            for (const auto& ent : fs::directory_iterator(base)) {
+                if (!ent.is_regular_file()) continue;
+                const std::string name = ent.path().filename().string();
+                for (const char* pat : patterns) {
+                    const std::string s = pat;
+                    if (name.size() >= s.size() &&
+                        name.compare(name.size() - s.size(), s.size(), s) == 0) {
+                        matches.push_back(ent.path());
+                        break;
+                    }
+                }
+            }
+            std::sort(matches.begin(), matches.end());  // chronological by date prefix
+            for (const auto& p : matches) {
+                md_reader_->add(make_cursor(p.string(), kind, schema, rsz));
+            }
+        };
+
+        try_channel(MdCursor::Kind::Trade, canon::SCHEMA_TRADE,
+                      sizeof(canon::TradeRec), {"_trades.gbn"});
+        // Book channel: real L2 (_book.gbn), per-trade synthetic
+        // (_synthbook.gbn), and sparse/average synthetic (_synthbook_avg.gbn)
+        // all share schema, so we accept any of these suffixes.
+        try_channel(MdCursor::Kind::Book, canon::SCHEMA_BOOK,
+                      sizeof(canon::BookRec),
+                      {"_book.gbn", "_synthbook.gbn", "_synthbook_avg.gbn"});
+        try_channel(MdCursor::Kind::Meta, canon::SCHEMA_META,
+                      sizeof(canon::MetaRec), {"_meta.gbn"});
         if (cfg_.source_kind == SourceKind::Replay) {
-            md_reader_->add(try_open("_lifecycle.gbn", MdCursor::Kind::Lifecycle,
-                                       canon::SCHEMA_LIFECYCLE,
-                                       sizeof(canon::LifecycleRec)));
+            try_channel(MdCursor::Kind::Lifecycle, canon::SCHEMA_LIFECYCLE,
+                          sizeof(canon::LifecycleRec), {"_lifecycle.gbn"});
         }
     }
 }
@@ -504,6 +544,36 @@ void SimVenue::run_dispatch() {
         }
     };
 
+    // Fast path: when MD latency is identically zero (typical for backtests),
+    // events don't need to round-trip through md_heap_ — we can dispatch them
+    // directly after draining pending actions/fills. This is a ~7× speedup
+    // because the heap push+pop per event was the dominant cost
+    // (profile-confirmed: 99% of time in run_dispatch).
+    const bool md_zero_latency = cfg_.latency.md.is_zero();
+
+    auto dispatch_md_now = [&](const Event& ev) {
+        // Same matcher-then-emit logic as drain_due's md_heap_ branch.
+        std::visit([&](const auto& e) {
+            using T = std::decay_t<decltype(e)>;
+            if constexpr (std::is_same_v<T, BookDiff>) {
+                if (mkt_to_idx_.count(e.mkt.v))
+                    matcher_for(e.mkt).on_book_diff(e);
+            } else if constexpr (std::is_same_v<T, BookSnapshot>) {
+                if (mkt_to_idx_.count(e.mkt.v))
+                    matcher_for(e.mkt).on_book_snapshot(e);
+            } else if constexpr (std::is_same_v<T, Trade>) {
+                if (mkt_to_idx_.count(e.mkt.v)) {
+                    auto fills = matcher_for(e.mkt).on_trade(e);
+                    for (auto& f : fills) {
+                        const std::int64_t d = cfg_.latency.fill.sample(rng_);
+                        fill_heap_.push({TsNs{e.recv_ts.v + d}, ++seq_, Event{f}});
+                    }
+                }
+            }
+        }, ev);
+        emit(ev);
+    };
+
     // Two input paths:
     //   1. staged_ — in-process events injected via inject_event() (tests).
     //   2. md_reader_ — streaming k-way merge over mmap'd .gbn files (real
@@ -513,7 +583,15 @@ void SimVenue::run_dispatch() {
         const TsNs src_ts = event_ts(src);
         drain_due(src_ts);
         schedule_tick_up_to(src_ts);
-        schedule_md(src);
+        if (md_zero_latency) {
+            // Drain any newly-scheduled ticks at <= src_ts that we just
+            // queued via schedule_tick_up_to, so source events still come
+            // after their preceding ticks.
+            drain_due(src_ts);
+            dispatch_md_now(src);
+        } else {
+            schedule_md(src);
+        }
     };
 
     for (const auto& src : staged_) pump_one(src);

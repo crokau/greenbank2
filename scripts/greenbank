@@ -280,25 +280,30 @@ SCHEMA_BOOK      = 2
 
 
 def synthesize_book_from_trades(trades_path: Path, book_path: Path,
-                                  big_qty_lots: int = 1_000_000) -> int:
+                                  big_qty_lots: int = 1_000_000,
+                                  min_interval_ns: int = 0,
+                                  spread_ticks: int = 1) -> int:
     """Generate a synthetic per-day book .gbn from a per-day trades .gbn.
 
-    The naive approach (emit bid@p-1, ask@p+1 per price change) blows up
-    because Book.apply() never auto-deletes stale levels — over a day,
-    best_bid drifts to max(trade_price) and best_ask drifts to min(trade_price),
-    so the mid sticks at the day's center and RealizedVol sees 0 variance.
+    Two modes:
+      • Full (min_interval_ns=0, default): emit a new (bid, ask) pair on
+        every trade-price change. Most faithful; produces millions of
+        records/day per market.
+      • Average / sparse (min_interval_ns > 0): emit a new (bid, ask) pair
+        AT MOST ONCE per min_interval_ns of trade-time, using the most
+        recent trade price. Cuts file size 100–1000× for fast tests at the
+        cost of intra-interval price resolution. The mid still tracks the
+        latest trade once we re-emit, just less often.
 
-    Fix: track the LAST emitted (bid_px, ask_px) and on each price change
-    emit 4 records — qty=0 to delete the old pair, then the new pair.
-    Result: book always has exactly one bid + one ask, mid tracks the trade
-    price faithfully, and RealizedVol sees real movement.
+    `spread_ticks` controls the synthetic spread: bid = price − spread,
+    ask = price + spread. 1 tick is the tightest possible (matches the
+    legacy bid=p-1/ask=p+1 behaviour); use a larger value to approximate
+    a realistic average spread for the asset.
 
-    Each per-day file is made self-contained by emitting a final delete
-    pair for the day's final price. Without this, concatenating per-day
-    files leaves the previous day's last (bid, ask) pair as stale levels
-    in the matcher's book forever — best_bid drifts up to max-ever,
-    best_ask down to min-ever, and market orders walk into wildly
-    favourable fills against levels that no longer exist.
+    Each per-day file is self-contained: tracks LAST emitted (bid, ask)
+    and emits a delete pair before the next add, plus a final delete pair
+    at end-of-day so concatenation across days doesn't leak stale levels
+    into the matcher's book.
 
     Reuses the trades file's GBN header (flips schema + record_size). Returns
     the number of BookRec entries written.
@@ -316,9 +321,10 @@ def synthesize_book_from_trades(trades_path: Path, book_path: Path,
         struct.pack_into("<I", hdr, 8,  SCHEMA_BOOK)        # schema_id
         struct.pack_into("<I", hdr, 12, BOOK_REC_STRUCT.size)  # record_size
 
-        last_price = None         # the last trade price we emitted for
-        last_exch_ts = 0
-        last_recv_ts = 0
+        last_emit_price = None    # the last price we emitted bid/ask around
+        last_emit_ts    = 0       # recv_ts of last emit, for interval throttling
+        last_exch_ts    = 0
+        last_recv_ts    = 0
         count = 0
         with book_path.open("wb") as out:
             out.write(hdr)
@@ -335,37 +341,43 @@ def synthesize_book_from_trades(trades_path: Path, book_path: Path,
                     off += TRADE_REC_STRUCT.size
                     last_exch_ts = exch_ts
                     last_recv_ts = recv_ts
-                    if price == last_price:
+                    if price == last_emit_price:
+                        continue
+                    if min_interval_ns > 0 and last_emit_price is not None \
+                            and (recv_ts - last_emit_ts) < min_interval_ns:
+                        # Sparse / average-book mode: drop this update,
+                        # the book still reflects the last emitted price.
                         continue
                     # Delete previous pair (if any) so the book stays single-
                     # level. qty=0 → Book::apply erases the entry.
-                    if last_price is not None:
+                    if last_emit_price is not None:
                         out.write(BOOK_REC_STRUCT.pack(
-                            exch_ts, recv_ts, last_price - 1, 0,
+                            exch_ts, recv_ts, last_emit_price - spread_ticks, 0,
                             0, 0, b''))                       # delete bid
                         out.write(BOOK_REC_STRUCT.pack(
-                            exch_ts, recv_ts, last_price + 1, 0,
+                            exch_ts, recv_ts, last_emit_price + spread_ticks, 0,
                             1, 0, b''))                       # delete ask
                         count += 2
-                    # Insert new pair at price ± 1 tick.
+                    # Insert new pair at price ± spread.
                     out.write(BOOK_REC_STRUCT.pack(
-                        exch_ts, recv_ts, price - 1, big_qty_lots,
+                        exch_ts, recv_ts, price - spread_ticks, big_qty_lots,
                         0, 0, b''))                            # bid
                     out.write(BOOK_REC_STRUCT.pack(
-                        exch_ts, recv_ts, price + 1, big_qty_lots,
+                        exch_ts, recv_ts, price + spread_ticks, big_qty_lots,
                         1, 0, b''))                            # ask
                     count += 2
-                    last_price = price
+                    last_emit_price = price
+                    last_emit_ts    = recv_ts
             # End-of-file: delete the final pair so the day is self-
             # contained. Without this, concatenating per-day files leaks a
             # stale (bid, ask) pair into the matcher's book at every day
             # boundary, which then never gets cleared and corrupts fills.
-            if last_price is not None:
+            if last_emit_price is not None:
                 out.write(BOOK_REC_STRUCT.pack(
-                    last_exch_ts, last_recv_ts, last_price - 1, 0,
+                    last_exch_ts, last_recv_ts, last_emit_price - spread_ticks, 0,
                     0, 0, b''))
                 out.write(BOOK_REC_STRUCT.pack(
-                    last_exch_ts, last_recv_ts, last_price + 1, 0,
+                    last_exch_ts, last_recv_ts, last_emit_price + spread_ticks, 0,
                     1, 0, b''))
                 count += 2
             # Patch record_count in the header in place.
@@ -506,29 +518,63 @@ def ensure_sim_data(cfg: dict, dry_run: bool = False) -> Path:
             # Synthesise a per-day book file from the trades right after
             # trade ingest. Cached on disk like the real per-day .gbn files.
             if synth_book:
+                # average_book_period_ms > 0 → sparse (1-update-per-period)
+                # synthbook. Default 0 = per-trade (faithful but huge files).
+                period_ms = int(sim.get("average_book_period_ms", 0))
+                spread_t  = int(sim.get("average_book_spread_ticks", 1))
+                min_iv_ns = period_ms * 1_000_000
+                suffix    = "synthbook_avg" if period_ms > 0 else "synthbook"
                 trades_dst = can / sym / f"{d}_trades.gbn"
-                book_dst   = can / sym / f"{d}_synthbook.gbn"
+                book_dst   = can / sym / f"{d}_{suffix}.gbn"
                 if trades_dst.exists():
                     if not book_dst.exists():
                         if dry_run:
                             info(f"would synth book: {trades_dst} → {book_dst}")
                         else:
-                            n = synthesize_book_from_trades(trades_dst, book_dst)
+                            n = synthesize_book_from_trades(
+                                trades_dst, book_dst,
+                                min_interval_ns=min_iv_ns,
+                                spread_ticks=spread_t)
                             info(f"synth book: {sym} {d} → {n} records "
                                  f"({book_dst.stat().st_size//1024} KB)")
                     per_day_gbn.setdefault((sym, "book"), []).append(book_dst)
 
-    # Stage: concatenate per-day → one per (symbol_idx, channel) in run dir.
+    # Source mode: by default use canonical-direct (symlink staging, no concat).
+    # We build a stage dir of SYMLINKS to the per-day canonical files in the
+    # configured date range. SimVenue's multi-file MdReader globs the per-market
+    # subdir and opens each file as a cursor — no data duplication, but the
+    # date range is honoured (passing `can` directly would include ALL cached
+    # days, blowing past the requested window).
+    direct = bool(sim.get("direct_canonical", True))
+    if direct:
+        ts        = session_timestamp()
+        stage_dir = REPO_ROOT / "data" / "sim_stage" / f"{ts}_{cfg['_name']}"
+        if dry_run:
+            info(f"would symlink-stage to: {stage_dir}")
+            return stage_dir
+        stage_dir.mkdir(parents=True, exist_ok=True)
+        total_links = 0
+        for m in markets:
+            sym = m["symbol"]
+            sym_dir = stage_dir / sym
+            sym_dir.mkdir(exist_ok=True)
+            for chan in ("trades", "book"):
+                for p in per_day_gbn.get((sym, chan), []):
+                    dst = sym_dir / p.name
+                    if not dst.exists():
+                        dst.symlink_to(p.resolve())
+                        total_links += 1
+        info(f"source: canonical-direct (symlink-staged → {stage_dir.name}, "
+             f"{total_links} per-day files in date range)")
+        return stage_dir
+
+    # Legacy: concatenate per-day → one per (symbol, channel) in run dir.
     ts        = session_timestamp()
     stage_dir = REPO_ROOT / "data" / "sim_stage" / f"{ts}_{cfg['_name']}"
     if dry_run:
         info(f"would stage to: {stage_dir}")
         return stage_dir
     stage_dir.mkdir(parents=True, exist_ok=True)
-
-    # Name files <symbol>_<channel>.gbn — matches what gb run expects when
-    # given --markets <csv>. (Earlier this was `symbol_<i>_<channel>.gbn` for
-    # the no-markets default; not compatible with real configs.)
     for m in markets:
         sym = m["symbol"]
         for chan in ("trades", "book"):

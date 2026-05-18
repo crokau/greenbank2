@@ -66,9 +66,11 @@ public:
         WarmupSpec w{};
         w.startup_grace_ns = p_.startup_grace_ns;
         w.min_trades       = 1000;
-        for (std::size_t i = 0; i < kNumMarkets; ++i) {
-            w.min_book_updates_per_market[i] = 100;
-        }
+        // Global book-update floor: stays correct regardless of how many
+        // markets are actually active. Per-market overrides would dead-
+        // lock when the basket runs against a subset (3-token vs 6-token)
+        // because inactive markets never accumulate updates.
+        w.min_book_updates = 600;
         return w;
     }
 
@@ -135,10 +137,13 @@ private:
     template <ActionEmitter E, class View>
     void on_trade(const Trade& t, E& out, const View& view) noexcept {
         if (t.mkt.v == kBtcIdx) sig_.on_trade(t);
-        if (t.mkt.v < kNumMarkets) {
-            rv_[t.mkt.v].update(t.recv_ts, view.book(t.mkt));
-        }
-        check_brackets(t.recv_ts, out, view);
+        // RealizedVol + bracket SL/TP are driven by book state (best bid/ask),
+        // which only changes on book events. Skipping the per-trade calls is
+        // a 5-10× speedup on backtests because trades outnumber book updates
+        // by ~100× (e.g. ~5M trades/day vs ~86k book updates/day at avg-book
+        // 1Hz). Brackets still check on every book event below, so SL/TP gets
+        // evaluated at book-update granularity (1s with avg-book mode).
+        (void)out; (void)view;
     }
 
     template <ActionEmitter E, class View>

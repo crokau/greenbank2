@@ -32,6 +32,12 @@ struct LatencyDist {
         return {Kind::Lognormal, 0, mu_ns, sigma};
     }
 
+    // True iff every sample is guaranteed to return 0. Lets the dispatcher
+    // bypass the latency heap and dispatch events directly.
+    constexpr bool is_zero() const noexcept {
+        return kind == Kind::Constant && constant_ns == 0;
+    }
+
     std::int64_t sample(std::mt19937_64& rng) const noexcept {
         if (kind == Kind::Constant) return constant_ns;
         std::lognormal_distribution<double> d{mu_ns, sigma};

@@ -42,7 +42,8 @@ struct Flags {
     std::string record_to    = "";
     std::string kill_file    = "/tmp/greenbank.kill";
     std::string log_spec     = "";        // overrides GB_LOG env if non-empty
-    bool        no_heartbeat = false;     // skip 1Hz heartbeat audit lines
+    bool        no_heartbeat        = false;  // skip 1Hz heartbeat audit lines
+    bool        latency_default_sim = false;  // opt back into 5ms lognormal MD/place/cancel/fill
 
     // Risk caps.
     long long   max_position        = 1000;
@@ -164,6 +165,7 @@ bool parse_flags(int argc, char** argv, int start, Flags& f) {
         else if (match(a, "--kill-file"))         { auto v = need(a); if (!v) return false; f.kill_file = v; }
         else if (match(a, "--log"))               { auto v = need(a); if (!v) return false; f.log_spec  = v; }
         else if (match(a, "--no-heartbeat"))      { f.no_heartbeat = true; }
+        else if (match(a, "--latency-default-sim")) { f.latency_default_sim = true; }
         else if (match(a, "--max-position"))      { auto v = need(a); if (!v) return false; f.max_position = std::atoll(v); }
         else if (match(a, "--max-daily-loss"))    { auto v = need(a); if (!v) return false; f.max_daily_loss = std::atof(v); }
         else if (match(a, "--max-notional-today")){ auto v = need(a); if (!v) return false; f.max_notional_today = std::atof(v); }
@@ -335,6 +337,11 @@ int run_sim(const Flags& f) {
         cfg.market_specs.push_back(s);
     }
     cfg.seed = f.seed;
+    // Backtest default: zero latency. The 5ms lognormal default is realistic
+    // for live-style replay but the per-event sampling is a ~7× perf tax that
+    // doesn't change strategy outcomes for the vast majority of backtests.
+    // Use `--latency-default-sim` to opt back into the lognormal model.
+    if (!f.latency_default_sim) cfg.latency = LatencyModel::zero();
     venue::SimVenue sv(std::move(cfg));
 
     return run_live(sv, f, audit);
