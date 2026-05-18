@@ -29,6 +29,7 @@
 #include "../core/types.hpp"
 #include "../signal/large_trade_momentum.hpp"
 #include "../signal/realized_vol.hpp"
+#include "util/inventory.hpp"
 
 namespace gb::strategies {
 
@@ -97,8 +98,9 @@ public:
                 break;
             }
             case 7: on_fill(*std::get_if<Fill>(&ev)); break;
+            case 8: on_ack(*std::get_if<Ack>(&ev)); break;
             case 9: on_tick(std::get_if<Tick>(&ev)->ts, out, view); break;
-            default: break;  // OI/Funding/Mark/Liq/Ack — strategy doesn't care
+            default: break;  // OI/Funding/Mark/Liq — strategy doesn't care
         }
     }
 
@@ -230,21 +232,87 @@ private:
     // Force-clear any bracket that's been Pending* longer than kPendingStaleNs.
     // Run before maybe_trigger and check_brackets so a lost intent doesn't
     // permanently lock the strategy out (e.g. POMS warmup race, venue drops).
-    void clear_stale_pending(TsNs now) noexcept {
+    //
+    // **Inventory reconciliation**: if POMS still shows non-zero inventory on
+    // the market, the entry filled but we lost the on_fill/Ack callback (or
+    // the exit intent was dropped) — emit a reduce-only flatten market order
+    // and convert the bracket to PendingExit. The flatten itself can fail,
+    // so we restart the kPendingStaleNs clock; subsequent stale-clears will
+    // re-attempt until the position is genuinely back to zero. Without this
+    // path, force-clear silently leaked inventory and turned every drift
+    // event into a stuck position that the next trigger would accumulate
+    // ON TOP of (root cause of the 6-month run's $96k of phantom exposure).
+    template <ActionEmitter E, class View>
+    void clear_stale_pending(TsNs now, E& out, const View& view) noexcept {
         for (std::size_t i = 0; i < kNumMarkets; ++i) {
             auto& b = brk_[i];
             if (b.pos != Pos::PendingEntry && b.pos != Pos::PendingExit) continue;
             if (now.v - b.pending_since.v < kPendingStaleNs) continue;
-            // Stale. Was the intent lost? Either way, force-clear.
+
+            const MarketId mkt{static_cast<std::uint32_t>(i)};
+            const Lots inv = view.inventory(mkt);
+            if (inv.v != 0) {
+                // Real inventory hanging — issue a flatten with a fresh cid
+                // and convert this bracket back to PendingExit so on_fill
+                // matches the new cid. Restart the stale-clock so the
+                // flatten has its own 5-min window to land.
+                const std::uint32_t flatten_cid = ++next_cid_;
+                util::emit_flatten(mkt, now, view, out, flatten_cid);
+                GB_LOG_WARN("strategy",
+                    "stale Pending%s on mkt=%zu (cid=%u/%u age=%.1fmin) — "
+                    "POMS inv=%lld → flatten cid=%u",
+                    (b.pos == Pos::PendingEntry ? "Entry" : "Exit"),
+                    i, b.entry_cid, b.exit_cid,
+                    (now.v - b.pending_since.v) / 60e9,
+                    static_cast<long long>(inv.v),
+                    flatten_cid);
+                b.pos           = Pos::PendingExit;
+                b.intended      = (inv.v > 0) ? Pos::Long : Pos::Short;
+                b.entry_cid     = 0;
+                b.exit_cid      = flatten_cid;
+                b.qty           = Lots{(inv.v > 0) ? inv.v : -inv.v};
+                b.pending_since = now;
+            } else {
+                // No leftover inventory — safe to just reset.
+                GB_LOG_WARN("strategy",
+                    "stale Pending%s on mkt=%zu (cid=%u/%u age=%.1fmin) — "
+                    "no inv, clearing to Flat",
+                    (b.pos == Pos::PendingEntry ? "Entry" : "Exit"),
+                    i, b.entry_cid, b.exit_cid,
+                    (now.v - b.pending_since.v) / 60e9);
+                b.pos       = Pos::Flat;
+                b.intended  = Pos::Flat;
+                b.entry_cid = 0;
+                b.exit_cid  = 0;
+            }
+        }
+    }
+
+    // React to POMS rejecting an intent so we don't have to wait the full
+    // kPendingStaleNs window. Two cases:
+    //   • Entry rejected (warmup, risk-cap, etc.) — no fills ever happened,
+    //     just reset to Flat. Next trigger will re-attempt.
+    //   • Exit rejected — the position is still real; revert to the
+    //     intended-side state and let check_brackets re-attempt on the
+    //     next book event.
+    void on_ack(const Ack& a) noexcept {
+        if (a.state != AckState::Reject) return;
+        if (a.mkt.v >= kNumMarkets) return;
+        auto& b = brk_[a.mkt.v];
+        if (a.client_id == b.entry_cid && b.pos == Pos::PendingEntry) {
             GB_LOG_WARN("strategy",
-                "stale Pending%s on mkt=%zu (cid=%u/%u age=%.1fmin) — force-clearing to Flat",
-                (b.pos == Pos::PendingEntry ? "Entry" : "Exit"),
-                i,
-                b.entry_cid, b.exit_cid,
-                (now.v - b.pending_since.v) / 60e9);
-            b.pos       = Pos::Flat;
-            b.intended  = Pos::Flat;
-            b.entry_cid = 0;
+                "mkt=%u entry intent rejected (cid=%u reason=%u) — back to Flat",
+                a.mkt.v, a.client_id, a.reason);
+            b.pos        = Pos::Flat;
+            b.intended   = Pos::Flat;
+            b.entry_cid  = 0;
+        } else if (a.client_id == b.exit_cid && b.pos == Pos::PendingExit) {
+            GB_LOG_WARN("strategy",
+                "mkt=%u exit intent rejected (cid=%u reason=%u) — "
+                "restoring %s, will retry",
+                a.mkt.v, a.client_id, a.reason,
+                (b.intended == Pos::Long ? "Long" : "Short"));
+            b.pos       = b.intended;     // revert to confirmed position
             b.exit_cid  = 0;
         }
     }
@@ -252,7 +320,7 @@ private:
     // ----------------------------------------------------------------- exits
     template <ActionEmitter E, class View>
     void check_brackets(TsNs now, E& out, const View& view) noexcept {
-        clear_stale_pending(now);
+        clear_stale_pending(now, out, view);
         for (std::size_t i = 0; i < kNumMarkets; ++i) {
             auto& b = brk_[i];
             // Only act on confirmed Long/Short positions. PendingEntry isn't
@@ -304,8 +372,35 @@ private:
     // ---------------------------------------------------------------- entries
     template <ActionEmitter E, class View>
     void maybe_trigger(TsNs now, E& out, const View& view) noexcept {
-        clear_stale_pending(now);
+        clear_stale_pending(now, out, view);
         if (any_open())            return;
+
+        // **Pre-trigger drift check.** Even with stale-clear reconciliation
+        // there's a narrow window where a bracket reads Flat but POMS still
+        // has inventory (intent dropped before we ever saw the Pending* state).
+        // Belt-and-braces: scan every market, and if any has inventory while
+        // bracket says Flat, emit a flatten and DEFER entry by one tick. We
+        // never want to stack a new basket on top of accidental inventory.
+        bool drift = false;
+        for (std::size_t i = 0; i < kNumMarkets; ++i) {
+            if (brk_[i].pos != Pos::Flat) continue;
+            const MarketId mkt{static_cast<std::uint32_t>(i)};
+            const auto inv = view.inventory(mkt);
+            if (inv.v == 0) continue;
+            const std::uint32_t cid = ++next_cid_;
+            util::emit_flatten(mkt, now, view, out, cid);
+            GB_LOG_WARN("strategy",
+                "drift on mkt=%zu: bracket Flat but POMS inv=%lld → flatten cid=%u",
+                i, static_cast<long long>(inv.v), cid);
+            brk_[i].pos           = Pos::PendingExit;
+            brk_[i].intended      = (inv.v > 0) ? Pos::Long : Pos::Short;
+            brk_[i].exit_cid      = cid;
+            brk_[i].qty           = Lots{(inv.v > 0) ? inv.v : -inv.v};
+            brk_[i].pending_since = now;
+            drift = true;
+        }
+        if (drift) return;  // never enter a basket while a flatten is in flight
+
         if (!sig_.warm())          return;
         // First post-warm-up trigger: fire immediately; subsequent triggers
         // wait for the next hour boundary.
