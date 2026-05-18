@@ -91,19 +91,45 @@ public:
     }
 
 private:
-    enum class Pos : std::int8_t { Flat = 0, Long = +1, Short = -1 };
+    // Bracket lifecycle:
+    //   Flat → (emit entry intent) → PendingEntry, entry_cid set
+    //         on entry fill   → Long/Short
+    //         on too-stale OR explicit clear → Flat (intent was lost; retry next hour)
+    //   Long/Short → (SL/TP/max_hold trips, emit exit intent) → PendingExit, exit_cid set
+    //         on exit fill   → Flat
+    //         on too-stale  → Flat (force-clear; we'll trust POMS audit to catch venue desync)
+    //
+    // Key invariant: b.pos = Long/Short ONLY when the venue has confirmed the
+    // entry fill. Before that we're in PendingEntry — we believe we MIGHT
+    // have a position but won't enter new ones on the same market.
+    // any_open() treats PendingEntry as "open" so we don't double-fire entries.
+    enum class Pos : std::int8_t {
+        Flat         = 0,
+        Long         = +1,
+        Short        = -1,
+        PendingEntry = +2,    // entry intent emitted, awaiting fill
+        PendingExit  = +3,    // exit intent emitted, awaiting fill
+    };
 
     struct Bracket {
         Pos          pos          = Pos::Flat;
+        Pos          intended     = Pos::Flat;  // Long/Short — what we WANT (used when pos==PendingEntry)
         Ticks        entry_px{};
         Ticks        sl_px{};
         Ticks        tp_px{};
         Lots         qty{};             // entry size (so exit can match exactly)
         TsNs         entry_ts{};
+        TsNs         pending_since{};    // when we entered Pending* — used for stale-out
         TsNs         max_hold_until{};
         std::uint32_t entry_cid   = 0;
         std::uint32_t exit_cid    = 0;
     };
+
+    // If we've been in PendingEntry/PendingExit for longer than this without
+    // a confirming fill, force-clear back to Flat. The intent was almost
+    // certainly dropped (POMS warmup window, venue down, etc.). Without this
+    // the strategy permanently locks itself out.
+    static constexpr std::int64_t kPendingStaleNs = 5LL * 60 * 1'000'000'000;  // 5 min
 
     // ------------------------------------------------------------------ events
     template <ActionEmitter E, class View>
@@ -152,33 +178,71 @@ private:
     void on_fill(const Fill& f) noexcept {
         if (f.mkt.v >= kNumMarkets) return;
         auto& b = brk_[f.mkt.v];
-        // If the fill matches our pending entry client_id, we're now in.
-        // If it matches our pending exit client_id (or we're flat-bound),
-        // mark flat.
-        if (b.pos == Pos::Flat) return;
-        if (f.client_id == b.exit_cid && b.exit_cid != 0) {
-            b.pos      = Pos::Flat;
-            b.exit_cid = 0;
+        // Entry confirmation: PendingEntry → Long/Short.
+        if (f.client_id == b.entry_cid && b.entry_cid != 0 &&
+            b.pos == Pos::PendingEntry) {
+            b.pos = b.intended;          // Long or Short
+            GB_LOG_DEBUG("strategy",
+                "mkt=%u entry confirmed: pos=%s qty=%lld@%lld (cid=%u)",
+                f.mkt.v,
+                (b.pos == Pos::Long ? "Long" : "Short"),
+                static_cast<long long>(b.qty.v),
+                static_cast<long long>(f.price.v), f.client_id);
+            return;
         }
-        // entry fills don't change position state -- we set Long/Short
-        // when we *send* the entry intent (optimistic; a reject would
-        // leave us stuck but POMS audits so ops sees it).
+        // Exit confirmation: PendingExit → Flat.
+        if (f.client_id == b.exit_cid && b.exit_cid != 0) {
+            GB_LOG_DEBUG("strategy",
+                "mkt=%u exit confirmed: pos=Flat (cid=%u)",
+                f.mkt.v, f.client_id);
+            b.pos       = Pos::Flat;
+            b.intended  = Pos::Flat;
+            b.entry_cid = 0;
+            b.exit_cid  = 0;
+        }
     }
 
     bool any_open() const noexcept {
+        // ANY non-Flat state counts (Long, Short, PendingEntry, PendingExit).
+        // PendingEntry counted so we don't double-fire entries during the
+        // confirmation window.
         for (std::size_t i = 0; i < kNumMarkets; ++i) {
             if (brk_[i].pos != Pos::Flat) return true;
         }
         return false;
     }
 
+    // Force-clear any bracket that's been Pending* longer than kPendingStaleNs.
+    // Run before maybe_trigger and check_brackets so a lost intent doesn't
+    // permanently lock the strategy out (e.g. POMS warmup race, venue drops).
+    void clear_stale_pending(TsNs now) noexcept {
+        for (std::size_t i = 0; i < kNumMarkets; ++i) {
+            auto& b = brk_[i];
+            if (b.pos != Pos::PendingEntry && b.pos != Pos::PendingExit) continue;
+            if (now.v - b.pending_since.v < kPendingStaleNs) continue;
+            // Stale. Was the intent lost? Either way, force-clear.
+            GB_LOG_WARN("strategy",
+                "stale Pending%s on mkt=%zu (cid=%u/%u age=%.1fmin) — force-clearing to Flat",
+                (b.pos == Pos::PendingEntry ? "Entry" : "Exit"),
+                i,
+                b.entry_cid, b.exit_cid,
+                (now.v - b.pending_since.v) / 60e9);
+            b.pos       = Pos::Flat;
+            b.intended  = Pos::Flat;
+            b.entry_cid = 0;
+            b.exit_cid  = 0;
+        }
+    }
+
     // ----------------------------------------------------------------- exits
     template <ActionEmitter E, class View>
     void check_brackets(TsNs now, E& out, const View& view) noexcept {
+        clear_stale_pending(now);
         for (std::size_t i = 0; i < kNumMarkets; ++i) {
             auto& b = brk_[i];
-            if (b.pos == Pos::Flat) continue;
-            if (b.exit_cid != 0) continue;     // exit already in flight
+            // Only act on confirmed Long/Short positions. PendingEntry isn't
+            // a real position yet; PendingExit already has an exit in flight.
+            if (b.pos != Pos::Long && b.pos != Pos::Short) continue;
             const auto& book = view.book(MarketId{static_cast<std::uint32_t>(i)});
             if (b.pos == Pos::Long) {
                 if (auto bb = book.best_bid()) {
@@ -206,7 +270,9 @@ private:
     template <ActionEmitter E>
     void emit_exit(std::size_t i, TsNs ts, Side side, E& out) noexcept {
         auto& b = brk_[i];
-        b.exit_cid = ++next_cid_;
+        b.exit_cid       = ++next_cid_;
+        b.pos            = Pos::PendingExit;
+        b.pending_since  = ts;
         OrderIntent oi;
         oi.ts          = ts;
         oi.mkt         = MarketId{static_cast<std::uint32_t>(i)};
@@ -223,6 +289,7 @@ private:
     // ---------------------------------------------------------------- entries
     template <ActionEmitter E, class View>
     void maybe_trigger(TsNs now, E& out, const View& view) noexcept {
+        clear_stale_pending(now);
         if (any_open())            return;
         if (!sig_.warm())          return;
         // First post-warm-up trigger: fire immediately; subsequent triggers
@@ -308,7 +375,11 @@ private:
             b.qty            = Lots{qty_lots};
             b.entry_ts       = now;
             b.max_hold_until = TsNs{now.v + p_.max_hold_ns};
-            b.pos            = (dir > 0) ? Pos::Long : Pos::Short;
+            // Optimistic state is now PendingEntry; b.pos flips to Long/Short
+            // only when the venue confirms the entry fill.
+            b.pos            = Pos::PendingEntry;
+            b.intended       = (dir > 0) ? Pos::Long : Pos::Short;
+            b.pending_since  = now;
             b.exit_cid       = 0;
             OrderIntent oi;
             oi.ts          = now;

@@ -293,6 +293,13 @@ def synthesize_book_from_trades(trades_path: Path, book_path: Path,
     Result: book always has exactly one bid + one ask, mid tracks the trade
     price faithfully, and RealizedVol sees real movement.
 
+    Each per-day file is made self-contained by emitting a final delete
+    pair for the day's final price. Without this, concatenating per-day
+    files leaves the previous day's last (bid, ask) pair as stale levels
+    in the matcher's book forever — best_bid drifts up to max-ever,
+    best_ask down to min-ever, and market orders walk into wildly
+    favourable fills against levels that no longer exist.
+
     Reuses the trades file's GBN header (flips schema + record_size). Returns
     the number of BookRec entries written.
     """
@@ -310,6 +317,8 @@ def synthesize_book_from_trades(trades_path: Path, book_path: Path,
         struct.pack_into("<I", hdr, 12, BOOK_REC_STRUCT.size)  # record_size
 
         last_price = None         # the last trade price we emitted for
+        last_exch_ts = 0
+        last_recv_ts = 0
         count = 0
         with book_path.open("wb") as out:
             out.write(hdr)
@@ -324,6 +333,8 @@ def synthesize_book_from_trades(trades_path: Path, book_path: Path,
                     exch_ts, recv_ts, price, qty, _id, _ag, _pad = \
                         TRADE_REC_STRUCT.unpack_from(buf, off)
                     off += TRADE_REC_STRUCT.size
+                    last_exch_ts = exch_ts
+                    last_recv_ts = recv_ts
                     if price == last_price:
                         continue
                     # Delete previous pair (if any) so the book stays single-
@@ -345,6 +356,18 @@ def synthesize_book_from_trades(trades_path: Path, book_path: Path,
                         1, 0, b''))                            # ask
                     count += 2
                     last_price = price
+            # End-of-file: delete the final pair so the day is self-
+            # contained. Without this, concatenating per-day files leaks a
+            # stale (bid, ask) pair into the matcher's book at every day
+            # boundary, which then never gets cleared and corrupts fills.
+            if last_price is not None:
+                out.write(BOOK_REC_STRUCT.pack(
+                    last_exch_ts, last_recv_ts, last_price - 1, 0,
+                    0, 0, b''))
+                out.write(BOOK_REC_STRUCT.pack(
+                    last_exch_ts, last_recv_ts, last_price + 1, 0,
+                    1, 0, b''))
+                count += 2
             # Patch record_count in the header in place.
             out.seek(RECORD_COUNT_OFFSET)
             out.write(struct.pack("<Q", count))
