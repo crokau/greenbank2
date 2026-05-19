@@ -53,6 +53,13 @@ public:
         std::int64_t max_hold_ns    = 24LL * 3600 * 1'000'000'000;
         std::int64_t hour_ns        = 3600LL * 1'000'000'000;
         std::int64_t startup_grace_ns = 30LL * 60 * 1'000'000'000;
+        // Hard cooldown after any trigger fires — minimum wall-clock time
+        // before the strategy will fire again even if the bracket has
+        // already exited. v1's btc_trigger_sl_tp_vol.py used 24h here;
+        // without it the strategy fires 3× more often than v1 (every hour
+        // when flat + signal warm) and the fee drag dominates.
+        // Set to 0 to disable (fire whenever flat + hourly + warm).
+        std::int64_t trigger_cooldown_ns = 24LL * 3600 * 1'000'000'000;
     };
 
     static constexpr std::string_view name() noexcept { return "kyle_basket"; }
@@ -406,6 +413,12 @@ private:
         // wait for the next hour boundary.
         if (now.v < next_hour_decision_.v) return;
         next_hour_decision_.v = ((now.v / p_.hour_ns) + 1) * p_.hour_ns;
+        // Hard cooldown after the previous trigger (v1 parity). Without this
+        // the strategy fires every hour the signal is hot + basket is flat —
+        // ~3× more trades than v1 over a 6-month window, with fee drag that
+        // dominates the alpha. Set p_.trigger_cooldown_ns = 0 to disable.
+        if (last_trigger_ts_.v != 0 &&
+            now.v - last_trigger_ts_.v < p_.trigger_cooldown_ns) return;
 
         const double v = sig_.value();
         int dir = 0;
@@ -504,7 +517,10 @@ private:
             out.emit(Action{oi});
             any_entered = true;
         }
-        if (any_entered) ++baskets_;
+        if (any_entered) {
+            ++baskets_;
+            last_trigger_ts_ = now;   // arms the cooldown
+        }
     }
 
     // ----------------------------------------------------------- members
@@ -514,6 +530,9 @@ private:
     std::array<Bracket,             kNumMarkets> brk_{};
     TsNs                                       next_hour_decision_{0};
     TsNs                                       last_diag_ts_{0};
+    // Wall-clock of the last entered basket; gates trigger_cooldown_ns
+    // in maybe_trigger. Updated only when at least one leg entered.
+    TsNs                                       last_trigger_ts_{0};
     std::uint32_t                              next_cid_ = 1;
     std::size_t                                baskets_  = 0;
 };

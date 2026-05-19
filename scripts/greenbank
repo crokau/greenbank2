@@ -175,6 +175,7 @@ def gb_common_flags(cfg: dict, audit: str, manifest: str) -> list[str]:
         ("--basket-k-tp",        "k_tp"),
         ("--basket-max-hold-ns", "max_hold_ns"),
         ("--startup-grace-ns",   "startup_grace_ns"),
+        ("--trigger-cooldown-ns", "trigger_cooldown_ns"),
     ]:
         if key in sp:
             out += [flag, str(sp[key])]

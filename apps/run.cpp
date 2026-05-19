@@ -75,6 +75,7 @@ struct Flags {
     double      basket_k_sl         = 2.0;
     double      basket_k_tp         = 4.0;
     long long   basket_max_hold_ns  = 24LL * 3600 * 1'000'000'000;
+    long long   trigger_cooldown_ns = 24LL * 3600 * 1'000'000'000;
     long long   startup_grace_ns    = 30LL * 60 * 1'000'000'000;
 
     std::uint64_t seed              = 42;
@@ -194,6 +195,7 @@ bool parse_flags(int argc, char** argv, int start, Flags& f) {
         else if (match(a, "--basket-k-sl"))       { auto v = need(a); if (!v) return false; f.basket_k_sl = std::atof(v); }
         else if (match(a, "--basket-k-tp"))       { auto v = need(a); if (!v) return false; f.basket_k_tp = std::atof(v); }
         else if (match(a, "--basket-max-hold-ns")){ auto v = need(a); if (!v) return false; f.basket_max_hold_ns = std::atoll(v); }
+        else if (match(a, "--trigger-cooldown-ns")){ auto v = need(a); if (!v) return false; f.trigger_cooldown_ns = std::atoll(v); }
         else if (match(a, "--startup-grace-ns"))  { auto v = need(a); if (!v) return false; f.startup_grace_ns = std::atoll(v); }
         else if (match(a, "--seed"))              { auto v = need(a); if (!v) return false; f.seed = std::strtoull(v, nullptr, 10); }
         else if (match(a, "--markets"))           { auto v = need(a); if (!v) return false; f.markets = v; }
@@ -295,6 +297,7 @@ int run_live_kyle(Venue& vn, const Flags& f, gb::AuditLog& audit) {
     sp.k_sl             = f.basket_k_sl;
     sp.k_tp             = f.basket_k_tp;
     sp.max_hold_ns      = f.basket_max_hold_ns;
+    sp.trigger_cooldown_ns = f.trigger_cooldown_ns;
     sp.startup_grace_ns = f.startup_grace_ns;
     strategies::KyleBasket strat(sp);
 
