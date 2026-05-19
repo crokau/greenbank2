@@ -176,9 +176,14 @@ def gb_common_flags(cfg: dict, audit: str, manifest: str) -> list[str]:
         ("--basket-max-hold-ns", "max_hold_ns"),
         ("--startup-grace-ns",   "startup_grace_ns"),
         ("--trigger-cooldown-ns", "trigger_cooldown_ns"),
+        ("--usd-per-leg-csv",     "usd_per_leg_per_market"),
     ]:
         if key in sp:
-            out += [flag, str(sp[key])]
+            v = sp[key]
+            # List-valued params (e.g. usd_per_leg_per_market) → CSV.
+            if isinstance(v, (list, tuple)):
+                v = ",".join(str(x) for x in v)
+            out += [flag, str(v)]
     # Strategy (vwap_sale)
     for flag, key in [
         ("--vwap-target-usd",  "vwap_target_usd"),
@@ -617,9 +622,18 @@ def ensure_sim_data(cfg: dict, dry_run: bool = False) -> Path:
                 # average_book_period_ms > 0 → sparse (1-update-per-period)
                 # synthbook. Default 0 = per-trade (faithful but huge files).
                 period_ms = int(sim.get("average_book_period_ms", 0))
-                spread_t  = int(sim.get("average_book_spread_ticks", 1))
+                # Per-market spread override via market.spread_ticks; falls
+                # back to the global `average_book_spread_ticks` (default 1).
+                # Realistic Binance perp spreads vary by liquidity tier:
+                #   BTC ~10-30 ticks, ETH ~5-15, alts ~1-5. The 1-tick default
+                #   massively understates spread cost and inflates backtest PnL.
+                spread_t  = int(m.get("spread_ticks",
+                                       sim.get("average_book_spread_ticks", 1)))
                 min_iv_ns = period_ms * 1_000_000
-                suffix    = "synthbook_avg" if period_ms > 0 else "synthbook"
+                # Cache key includes spread + period so changing either auto-
+                # invalidates rather than silently using the wrong synthbook.
+                suffix    = (f"synthbook_avg_s{spread_t}"
+                              if period_ms > 0 else f"synthbook_s{spread_t}")
                 trades_dst = can / sym / f"{d}_trades.gbn"
                 book_dst   = can / sym / f"{d}_{suffix}.gbn"
                 if trades_dst.exists():
@@ -631,7 +645,8 @@ def ensure_sim_data(cfg: dict, dry_run: bool = False) -> Path:
                                 trades_dst, book_dst,
                                 min_interval_ns=min_iv_ns,
                                 spread_ticks=spread_t)
-                            info(f"synth book: {sym} {d} → {n} records "
+                            info(f"synth book: {sym} {d} (spread={spread_t}t) "
+                                 f"→ {n} records "
                                  f"({book_dst.stat().st_size//1024} KB)")
                     per_day_gbn.setdefault((sym, "book"), []).append(book_dst)
 
@@ -675,13 +690,26 @@ def ensure_sim_data(cfg: dict, dry_run: bool = False) -> Path:
             return stage_dir
         stage_dir.mkdir(parents=True, exist_ok=True)
         total_links = 0
+        # SimVenue's MdReader globs by literal suffix (e.g. "_synthbook_avg.gbn").
+        # Per-spread cache filenames like "_synthbook_avg_s5.gbn" wouldn't match,
+        # so we normalise to the canonical suffix at symlink time. The symlink
+        # target still points at the per-spread cache file, so re-runs with a
+        # different spread still benefit from the cache.
+        import re as _re
+        suffix_norm = [
+            (_re.compile(r"_synthbook_avg_s\d+\.gbn$"), "_synthbook_avg.gbn"),
+            (_re.compile(r"_synthbook_s\d+\.gbn$"),     "_synthbook.gbn"),
+        ]
         for m in markets:
             sym = m["symbol"]
             sym_dir = stage_dir / sym
             sym_dir.mkdir(exist_ok=True)
             for chan in ("trades", "book", "meta"):
                 for p in per_day_gbn.get((sym, chan), []):
-                    dst = sym_dir / p.name
+                    name = p.name
+                    for pat, repl in suffix_norm:
+                        name = pat.sub(repl, name)
+                    dst = sym_dir / name
                     if not dst.exists():
                         dst.symlink_to(p.resolve())
                         total_links += 1

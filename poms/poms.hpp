@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -168,20 +169,55 @@ public:
     //
     // Designed to be the canonical comparison surface for "with feature X vs
     // without feature X" strategy analysis.
-    std::string summary_json() const {
+    std::string summary_json() {
+        // Snap mtm to end-of-run using the cached mid (handles EOD-empty book).
+        recompute_mtm();
         const double total_pnl_usd = mtm_ - starting_mtm_;
         const double total_pnl_pct = starting_mtm_ != 0.0
             ? 100.0 * total_pnl_usd / starting_mtm_ : 0.0;
-        // Daily return Sharpe (annualised). Need ≥2 daily samples; std::sqrt
-        // here is fine — it's a one-shot computation at end of run.
-        double sharpe = 0.0;
+        // Daily return Sharpe (annualised) + 95% CI + outlier-dependence
+        // checks. The CI uses Lo (2002): SE(Ŝ) ≈ √((1 + Ŝ²/2) / N). With
+        // ~90 days and Ŝ~4 this CI is ±0.6 — bigger than people expect, so
+        // we emit it so the user can't accidentally read the point estimate
+        // as gospel.
+        double sharpe        = 0.0;
+        double sharpe_ci_lo  = 0.0;
+        double sharpe_ci_hi  = 0.0;
+        double daily_pnl_mean = 0.0, daily_pnl_med = 0.0;
+        double daily_pnl_min = 0.0, daily_pnl_max = 0.0;
+        double pct_days_pos   = 0.0;
+        double top_day_share  = 0.0;  // |max day PnL| / Σ|daily PnL|
         if (daily_mtm_.size() >= 2) {
+            // Daily ABSOLUTE PnL (mtm[i] - mtm[i-1]) and percentage returns.
+            std::vector<double> pnl;
             std::vector<double> rets;
+            pnl.reserve(daily_mtm_.size() - 1);
             rets.reserve(daily_mtm_.size() - 1);
             for (std::size_t i = 1; i < daily_mtm_.size(); ++i) {
+                const double d = daily_mtm_[i] - daily_mtm_[i - 1];
+                pnl.push_back(d);
                 const double prev = daily_mtm_[i - 1];
-                if (prev == 0.0) continue;
-                rets.push_back((daily_mtm_[i] - prev) / prev);
+                if (prev != 0.0) rets.push_back(d / prev);
+            }
+            if (!pnl.empty()) {
+                daily_pnl_min = *std::min_element(pnl.begin(), pnl.end());
+                daily_pnl_max = *std::max_element(pnl.begin(), pnl.end());
+                std::size_t pos = 0;
+                double sum = 0.0, sum_abs = 0.0, max_abs = 0.0;
+                for (double v : pnl) {
+                    sum     += v;
+                    sum_abs += std::abs(v);
+                    if (std::abs(v) > max_abs) max_abs = std::abs(v);
+                    if (v > 0) ++pos;
+                }
+                daily_pnl_mean = sum / static_cast<double>(pnl.size());
+                pct_days_pos   = 100.0 * static_cast<double>(pos)
+                               / static_cast<double>(pnl.size());
+                if (sum_abs > 0.0) top_day_share = 100.0 * max_abs / sum_abs;
+                // Median (O(n log n); fine at end-of-run)
+                std::vector<double> sorted = pnl;
+                std::sort(sorted.begin(), sorted.end());
+                daily_pnl_med = sorted[sorted.size() / 2];
             }
             if (rets.size() >= 2) {
                 double mean = 0.0;
@@ -190,8 +226,15 @@ public:
                 double var = 0.0;
                 for (double r : rets) { const double d = r - mean; var += d * d; }
                 var /= static_cast<double>(rets.size() - 1);
-                if (var > 0.0)
-                    sharpe = mean / std::sqrt(var) * std::sqrt(365.0);
+                if (var > 0.0) {
+                    const double daily = mean / std::sqrt(var);
+                    sharpe = daily * std::sqrt(365.0);
+                    // SE on the ANNUALISED Sharpe — both num + denom scale by √365.
+                    const double n = static_cast<double>(rets.size());
+                    const double se = std::sqrt((1.0 + sharpe * sharpe / 2.0) / n);
+                    sharpe_ci_lo = sharpe - 1.96 * se;
+                    sharpe_ci_hi = sharpe + 1.96 * se;
+                }
             }
         }
         // Compose JSON. Use printf-style for stability vs an iostream.
@@ -208,6 +251,14 @@ public:
             "\"max_drawdown_usd\":%.4f,"
             "\"max_drawdown_pct\":%.4f,"
             "\"daily_sharpe_ann\":%.4f,"
+            "\"daily_sharpe_ci_lo\":%.4f,"
+            "\"daily_sharpe_ci_hi\":%.4f,"
+            "\"daily_pnl_mean\":%.4f,"
+            "\"daily_pnl_median\":%.4f,"
+            "\"daily_pnl_min\":%.4f,"
+            "\"daily_pnl_max\":%.4f,"
+            "\"pct_days_positive\":%.2f,"
+            "\"top_day_pnl_share_pct\":%.2f,"
             "\"days_sampled\":%zu,"
             "\"intents\":%zu,"
             "\"rejects\":%zu,"
@@ -231,6 +282,14 @@ public:
             max_drawdown_usd_,
             starting_mtm_ != 0.0 ? 100.0 * max_drawdown_usd_ / starting_mtm_ : 0.0,
             sharpe,
+            sharpe_ci_lo,
+            sharpe_ci_hi,
+            daily_pnl_mean,
+            daily_pnl_med,
+            daily_pnl_min,
+            daily_pnl_max,
+            pct_days_pos,
+            top_day_share,
             daily_mtm_.size(),
             intents_total_,
             rejects_total_,
@@ -252,19 +311,22 @@ public:
         }
         out += "],\"per_market_pnl\":[";
         // Per-market dollar PnL = realised (cash_per_mkt - fees + funding)
-        // + unrealised (inv × current mid). Zero markets emit 0 cleanly.
+        // + unrealised (inv × current mid). Uses the same mid-fallback as
+        // recompute_mtm so per-market sum reconciles with total_pnl_usd.
         for (std::size_t i = 0; i < kMaxMarkets; ++i) {
             if (i > 0) out += ",";
             double unreal = 0.0;
             if (inv_[i] != 0) {
-                auto mid = books_[i].mid_ticks();
-                if (mid) {
+                std::int64_t mid_v = 0;
+                if (auto mid = books_[i].mid_ticks()) mid_v = mid->v;
+                else if (last_mid_ticks_[i] != 0)      mid_v = last_mid_ticks_[i];
+                if (mid_v != 0) {
                     const double tick = tick_per_market_[i] > 0.0
                         ? tick_per_market_[i] : tick_size_default_;
                     const double lot  = lot_per_market_ [i] > 0.0
                         ? lot_per_market_ [i] : lot_size_default_;
                     unreal = static_cast<double>(inv_[i])
-                           * static_cast<double>(mid->v) * tick * lot;
+                           * static_cast<double>(mid_v) * tick * lot;
                 }
             }
             const double pnl = cash_per_mkt_[i] - fees_per_mkt_[i]
@@ -329,6 +391,8 @@ public:
                 if (ev.mkt.v < kMaxMarkets) {
                     books_[ev.mkt.v].apply(ev);
                     last_md_ns_[ev.mkt.v] = ts.v;
+                    if (auto mid = books_[ev.mkt.v].mid_ticks())
+                        last_mid_ticks_[ev.mkt.v] = mid->v;
                     ++book_events_;
                     if (ev.mkt.v < per_mkt_books_.size())
                         ++per_mkt_books_[ev.mkt.v];
@@ -340,6 +404,8 @@ public:
                 if (ev.mkt.v < kMaxMarkets) {
                     books_[ev.mkt.v].apply(ev);
                     last_md_ns_[ev.mkt.v] = ts.v;
+                    if (auto mid = books_[ev.mkt.v].mid_ticks())
+                        last_mid_ticks_[ev.mkt.v] = mid->v;
                     ++book_events_;
                     if (ev.mkt.v < per_mkt_books_.size())
                         ++per_mkt_books_[ev.mkt.v];
@@ -635,14 +701,18 @@ private:
         double m = cash_;
         for (std::size_t i = 0; i < kMaxMarkets; ++i) {
             if (inv_[i] == 0) continue;
-            auto mid = books_[i].mid_ticks();
-            if (!mid) continue;
+            // Prefer the live book mid; fall back to last-known cached mid
+            // (covers the EOD synth-book-empty case at end of sim).
+            std::int64_t mid_v = 0;
+            if (auto mid = books_[i].mid_ticks()) mid_v = mid->v;
+            else if (last_mid_ticks_[i] != 0)      mid_v = last_mid_ticks_[i];
+            else continue;
             const double tick = tick_per_market_[i] > 0.0
                 ? tick_per_market_[i] : tick_size_default_;
             const double lot  = lot_per_market_ [i] > 0.0
                 ? lot_per_market_ [i] : lot_size_default_;
             m += static_cast<double>(inv_[i])
-               * static_cast<double>(mid->v) * tick * lot;
+               * static_cast<double>(mid_v) * tick * lot;
         }
         mtm_ = m;
         // Running peak / drawdown. Initialise both to first observed mtm
@@ -681,6 +751,12 @@ private:
     // Surface accessors wrap with TsNs / Ticks.
     std::array<std::int64_t,  kMaxMarkets>   last_md_ns_{};
     std::array<std::int64_t,  kMaxMarkets>   mark_px_ticks_{};
+    // Sticky last-known mid (in ticks). avg-book mode emits a final qty=0
+    // delete pair per day so the per-day .gbn files are self-contained;
+    // at end-of-sim that leaves the books_ map empty so mid_ticks() returns
+    // nullopt and unrealised PnL would silently zero out. Cache the last
+    // non-empty mid here and use it as the fallback in mtm + summary calcs.
+    std::array<std::int64_t,  kMaxMarkets>   last_mid_ticks_{};
     std::array<std::size_t,   kMaxMarkets>   per_mkt_books_{};
     std::array<std::size_t,   kMaxMarkets>   per_mkt_trades_{};
     // Per-market quantisation; 0.0 means "use the default". Filled in by

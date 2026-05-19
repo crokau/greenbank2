@@ -1,24 +1,34 @@
 #!/usr/bin/env python3
 """sweep_volume.py — A/B sweep for "increase volume without hurting PnL".
 
-Clones a baseline config, overrides one knob per variant, runs each, parses
-the .summary.json output, and prints a comparison table.
+Clones a baseline config, overrides one knob per variant, runs N variants in
+parallel (RAM-limited), parses the .summary.json output, and prints a
+comparison table.
 
 Knobs swept (each isolated; only one differs from baseline per variant):
   - trigger_cooldown_ns:  24h, 12h, 6h, 3h, 1h
   - long_thresh:          0.05625 (baseline), 0.045, 0.035, 0.025
   - short_thresh:         -0.09886 (baseline), -0.07, -0.05, -0.035
 
-Reads baseline from configs/sim_basket_5bps_baseline.json.
-Writes per-variant configs to /tmp/sweep_<name>.json (transient).
+Reads baseline from configs/sim_basket_5bps_5asset.json.
+Writes per-variant configs to configs/sweep_<name>.json (transient).
+
+Args:
+  --jobs N        parallel workers (default 4; each variant peaks ~3 GB)
+  --date-start    override sim.date_start (default from baseline)
+  --date-end      override sim.date_end   (default from baseline)
 """
 from __future__ import annotations
 
+import argparse
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 import time
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -56,8 +66,9 @@ def apply_knob(cfg: dict, path: tuple[str, str] | None, value) -> dict:
     return cfg
 
 
-def run_variant(name: str, cfg: dict) -> dict:
-    # Write transient config under configs/ so the launcher can find it by name.
+def run_variant(args) -> dict:
+    """Pickle-friendly worker: takes (name, cfg) tuple."""
+    name, cfg = args
     transient_name = f"sweep_{name}"
     transient = ROOT / "configs" / f"{transient_name}.json"
     cfg["description"] = f"sweep variant: {name}"
@@ -67,30 +78,23 @@ def run_variant(name: str, cfg: dict) -> dict:
     with transient.open("w") as f:
         json.dump(cfg, f, indent=2)
 
-    # Wipe staging to force fresh per-day symlink-stage
-    stage_root = ROOT / "data" / "sim_stage"
-    for d in stage_root.glob("*"):
-        if d.is_dir():
-            import shutil
-            shutil.rmtree(d)
-
+    # Each variant gets its OWN stage dir — symlink-stage scopes by config
+    # name + session timestamp, so parallel workers never collide.
     t0 = time.time()
     proc = subprocess.run(
         [str(GB), "run", transient_name],
-        env={"GB_LOG": "warn", "PATH": "/usr/bin:/bin:/usr/local/bin"},
+        env={"GB_LOG": "warn", "PATH": os.environ.get("PATH", "/usr/bin:/bin")},
         capture_output=True, text=True,
     )
     wall = time.time() - t0
     if proc.returncode != 0:
-        print(f"!! {name}: gb run failed (rc={proc.returncode})", file=sys.stderr)
-        print(proc.stderr[-2000:], file=sys.stderr)
-        return {}
+        return {"_variant": name, "_error": f"rc={proc.returncode}",
+                "_stderr": proc.stderr[-2000:]}
 
-    # Parse the summary JSON from stderr
     m = re.search(r"=== run summary ===\s*(\{.*\})", proc.stderr, re.DOTALL)
     if not m:
-        print(f"!! {name}: no summary in stderr", file=sys.stderr)
-        return {}
+        return {"_variant": name, "_error": "no_summary",
+                "_stderr": proc.stderr[-2000:]}
     summary = json.loads(m.group(1))
     summary["_wall_s"] = wall
     summary["_variant"] = name
@@ -98,16 +102,50 @@ def run_variant(name: str, cfg: dict) -> dict:
 
 
 def main() -> int:
-    rows = []
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--jobs", type=int, default=4,
+                    help="parallel workers (each peaks ~3 GB)")
+    ap.add_argument("--date-start", default=None)
+    ap.add_argument("--date-end", default=None)
+    args = ap.parse_args()
+
+    # Wipe ALL prior stage dirs once up front so workers don't collide.
+    stage_root = ROOT / "data" / "sim_stage"
+    if stage_root.exists():
+        for d in stage_root.glob("*"):
+            if d.is_dir(): shutil.rmtree(d, ignore_errors=True)
+
+    # Build worker tasks. Each variant gets its own cloned config.
+    tasks = []
     for name, path, value in VARIANTS:
-        baseline = load_baseline()
-        cfg = apply_knob(baseline, path, value)
-        print(f"... running {name}", flush=True)
-        s = run_variant(name, cfg)
-        if not s: continue
-        rows.append(s)
+        cfg = load_baseline()
+        if args.date_start: cfg["sim"]["date_start"] = args.date_start
+        if args.date_end:   cfg["sim"]["date_end"]   = args.date_end
+        cfg = apply_knob(cfg, path, value)
+        tasks.append((name, cfg))
+
+    rows = []
+    t_total = time.time()
+    print(f"running {len(tasks)} variants on {args.jobs} workers...", flush=True)
+    with ProcessPoolExecutor(max_workers=args.jobs) as pool:
+        futures = {pool.submit(run_variant, t): t[0] for t in tasks}
+        for fut in as_completed(futures):
+            r = fut.result()
+            tag = r.get("_variant", "?")
+            if "_error" in r:
+                print(f"  !! {tag}: {r['_error']}", flush=True)
+                if r.get("_stderr"):
+                    print(r["_stderr"], file=sys.stderr)
+                continue
+            print(f"  done {tag} in {r['_wall_s']:.0f}s "
+                  f"pnl={r.get('total_pnl_usd', 0):+.2f}", flush=True)
+            rows.append(r)
+    print(f"total wall: {time.time() - t_total:.0f}s")
 
     if not rows: return 1
+    # Sort rows in the original VARIANTS order for readable output.
+    order = {n: i for i, (n, *_) in enumerate(VARIANTS)}
+    rows.sort(key=lambda r: order.get(r["_variant"], 9999))
 
     # Pull market labels from the baseline so per-asset columns align.
     syms = [m["symbol"] for m in load_baseline()["sim"]["markets"]]

@@ -60,6 +60,14 @@ public:
         // when flat + signal warm) and the fee drag dominates.
         // Set to 0 to disable (fire whenever flat + hourly + warm).
         std::int64_t trigger_cooldown_ns = 24LL * 3600 * 1'000'000'000;
+        // Per-market USD-per-leg override. Index 0..kNumMarkets-1 parallels
+        // the CLI --markets order. A value of 0 means "use the scalar
+        // usd_per_leg above". Lets the runner inverse-vol-scale each leg
+        // so dollar volatility per leg is roughly equal across the basket
+        // (smaller $ on DOGE/SOL, larger $ on BTC/ETH). Without this every
+        // leg gets the same dollar size, and a single big DOGE move
+        // dominates portfolio risk vs the lower-vol majors.
+        std::array<double, kNumMarkets> usd_per_leg_per_market{};
     };
 
     static constexpr std::string_view name() noexcept { return "kyle_basket"; }
@@ -467,16 +475,20 @@ private:
             }
 
             // USD sizing: qty_lots = round(usd_per_leg / (price × lot_size)).
-            // Floor at 1 lot — if the leg would be sub-1-lot, skip it (legs
-            // that small are dominated by fees + rounding error).
-            const double qty_d = p_.usd_per_leg / (entry_px_usd * lot);
+            // Per-market override > scalar fallback. Floor at 1 lot — if the
+            // leg would be sub-1-lot, skip it (legs that small are dominated
+            // by fees + rounding error).
+            const double upl = (p_.usd_per_leg_per_market[i] > 0.0)
+                ? p_.usd_per_leg_per_market[i]
+                : p_.usd_per_leg;
+            const double qty_d = upl / (entry_px_usd * lot);
             const std::int64_t qty_lots =
                 static_cast<std::int64_t>(std::llround(qty_d));
             if (qty_lots < 1) {
                 GB_LOG_DEBUG("strategy",
                     "  leg %zu: skip — qty would be %.4f lots (<1) "
                     "px_usd=%.4f lot=%.6f usd_per_leg=%.2f",
-                    i, qty_d, entry_px_usd, lot, p_.usd_per_leg);
+                    i, qty_d, entry_px_usd, lot, upl);
                 continue;
             }
 

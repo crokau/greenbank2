@@ -72,6 +72,10 @@ struct Flags {
     // basket equal-risk legs across BTC/ETH/SOL/XRP/DOGE/BNB regardless of
     // how their per-coin lot sizes differ.
     double      usd_per_leg         = 500.0;
+    // CSV of per-market usd_per_leg, parallel to --markets. Empty = use
+    // the scalar usd_per_leg above for every market. Values of 0 in the
+    // CSV mean "fall back to scalar for that one market".
+    std::string usd_per_leg_csv     = "";
     double      basket_k_sl         = 2.0;
     double      basket_k_tp         = 4.0;
     long long   basket_max_hold_ns  = 24LL * 3600 * 1'000'000'000;
@@ -196,6 +200,7 @@ bool parse_flags(int argc, char** argv, int start, Flags& f) {
         else if (match(a, "--basket-k-tp"))       { auto v = need(a); if (!v) return false; f.basket_k_tp = std::atof(v); }
         else if (match(a, "--basket-max-hold-ns")){ auto v = need(a); if (!v) return false; f.basket_max_hold_ns = std::atoll(v); }
         else if (match(a, "--trigger-cooldown-ns")){ auto v = need(a); if (!v) return false; f.trigger_cooldown_ns = std::atoll(v); }
+        else if (match(a, "--usd-per-leg-csv"))   { auto v = need(a); if (!v) return false; f.usd_per_leg_csv = v; }
         else if (match(a, "--startup-grace-ns"))  { auto v = need(a); if (!v) return false; f.startup_grace_ns = std::atoll(v); }
         else if (match(a, "--seed"))              { auto v = need(a); if (!v) return false; f.seed = std::strtoull(v, nullptr, 10); }
         else if (match(a, "--markets"))           { auto v = need(a); if (!v) return false; f.markets = v; }
@@ -239,7 +244,7 @@ gb::risk::InventoryBand build_inv_band(const Flags& f) {
 // human-readable digest to stderr. The summary is the canonical comparison
 // surface for "with feature X / without feature X" strategy analysis.
 template <class P>
-void write_summary(const P& poms, const Flags& f) {
+void write_summary(P& poms, const Flags& f) {
     const std::string json = poms.summary_json();
     if (!f.summary_out.empty()) {
         if (std::FILE* fp = std::fopen(f.summary_out.c_str(), "wb")) {
@@ -298,6 +303,12 @@ int run_live_kyle(Venue& vn, const Flags& f, gb::AuditLog& audit) {
     sp.k_tp             = f.basket_k_tp;
     sp.max_hold_ns      = f.basket_max_hold_ns;
     sp.trigger_cooldown_ns = f.trigger_cooldown_ns;
+    if (!f.usd_per_leg_csv.empty()) {
+        auto v = split_csv(f.usd_per_leg_csv);
+        for (std::size_t i = 0; i < v.size() && i < sp.usd_per_leg_per_market.size(); ++i) {
+            sp.usd_per_leg_per_market[i] = std::atof(v[i].c_str());
+        }
+    }
     sp.startup_grace_ns = f.startup_grace_ns;
     strategies::KyleBasket strat(sp);
 

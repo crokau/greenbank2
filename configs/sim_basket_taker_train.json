@@ -1,0 +1,49 @@
+{
+  "description": "TRAIN window 2025-11-15 → 2026-02-14 (~v1's frozen-fit period). Taker fees 4.5/4.5 (matches code's market orders), 5-tick spread (realistic per Jane Street critique). Use this to A/B with sim_basket_taker_test on the same params to detect overfit.",
+  "venue": "sim",
+  "strategy": "kyle_basket",
+  "seed": 42,
+  "strategy_params": {
+    "long_thresh": 0.05625,
+    "short_thresh": -0.09886,
+    "usd_per_leg": 250,
+    "k_sl": 2.0,
+    "k_tp": 4.0,
+    "max_hold_ns": 86400000000000,
+    "startup_grace_ns": 1800000000000,
+    "trigger_cooldown_ns": 86400000000000
+  },
+  "risk": {
+    "max_position": 50000000,
+    "max_daily_loss": 1000000000.0,
+    "max_notional_today": 10000000000.0,
+    "max_orders_session": 1000000,
+    "max_order_rate": 100,
+    "max_spread_ticks": 1000000
+  },
+  "starting_balance": { "cash_usd": 100000 },
+  "kill_file": "/tmp/greenbank.kill",
+  "audit_log": "auto",
+  "manifest": "auto",
+  "summary": "auto",
+  "sim": {
+    "tardis_exchange": "binance-futures",
+    "date_start": "2025-11-15",
+    "date_end": "2026-02-14",
+    "raw_dir": "data/raw",
+    "data_dir": "data/canonical",
+    "download_script": "../GreenBank/scripts/download_tardis.sh",
+    "synthesize_book_from_trades": true,
+    "average_book_period_ms": 1000,
+    "average_book_spread_ticks": 5,
+    "direct_canonical": true,
+    "funding": { "rate_8h_default": 0.0001 },
+    "markets": [
+      {"symbol": "BTCUSDT",  "tick": 0.1,   "lot": 0.001, "maker_bps": 4.5, "taker_bps": 4.5, "spread_ticks": 10},
+      {"symbol": "ETHUSDT",  "tick": 0.01,  "lot": 0.001, "maker_bps": 4.5, "taker_bps": 4.5, "spread_ticks": 5},
+      {"symbol": "SOLUSDT",  "tick": 0.001, "lot": 1.0,   "maker_bps": 4.5, "taker_bps": 4.5, "spread_ticks": 3},
+      {"symbol": "XRPUSDT",  "tick": 0.0001,"lot": 0.1,   "maker_bps": 4.5, "taker_bps": 4.5, "spread_ticks": 2},
+      {"symbol": "DOGEUSDT", "tick": 1e-05, "lot": 1.0,   "maker_bps": 4.5, "taker_bps": 4.5, "spread_ticks": 2}
+    ]
+  }
+}
