@@ -250,6 +250,36 @@ public:
             std::snprintf(b2, sizeof(b2), "%lld", static_cast<long long>(inv_[i]));
             out += b2;
         }
+        out += "],\"per_market_pnl\":[";
+        // Per-market dollar PnL = realised (cash_per_mkt - fees + funding)
+        // + unrealised (inv × current mid). Zero markets emit 0 cleanly.
+        for (std::size_t i = 0; i < kMaxMarkets; ++i) {
+            if (i > 0) out += ",";
+            double unreal = 0.0;
+            if (inv_[i] != 0) {
+                auto mid = books_[i].mid_ticks();
+                if (mid) {
+                    const double tick = tick_per_market_[i] > 0.0
+                        ? tick_per_market_[i] : tick_size_default_;
+                    const double lot  = lot_per_market_ [i] > 0.0
+                        ? lot_per_market_ [i] : lot_size_default_;
+                    unreal = static_cast<double>(inv_[i])
+                           * static_cast<double>(mid->v) * tick * lot;
+                }
+            }
+            const double pnl = cash_per_mkt_[i] - fees_per_mkt_[i]
+                             + funding_per_mkt_[i] + unreal;
+            char b3[64];
+            std::snprintf(b3, sizeof(b3), "%.4f", pnl);
+            out += b3;
+        }
+        out += "],\"per_market_fills\":[";
+        for (std::size_t i = 0; i < kMaxMarkets; ++i) {
+            if (i > 0) out += ",";
+            char b4[32];
+            std::snprintf(b4, sizeof(b4), "%zu", fills_per_mkt_[i]);
+            out += b4;
+        }
         out += "]}";
         return out;
     }
@@ -506,11 +536,17 @@ private:
           * static_cast<double>(f.qty.v)   * lot;
         if (f.side == Side::Bid) {
             cash_ -= notional;
-            if (f.mkt.v < kMaxMarkets) inv_[f.mkt.v] += f.qty.v;
+            if (f.mkt.v < kMaxMarkets) {
+                inv_[f.mkt.v] += f.qty.v;
+                cash_per_mkt_[f.mkt.v] -= notional;
+            }
             ++fills_buy_;
         } else {
             cash_ += notional;
-            if (f.mkt.v < kMaxMarkets) inv_[f.mkt.v] -= f.qty.v;
+            if (f.mkt.v < kMaxMarkets) {
+                inv_[f.mkt.v] -= f.qty.v;
+                cash_per_mkt_[f.mkt.v] += notional;
+            }
             ++fills_sell_;
         }
         cash_           -= f.fee_usd;
@@ -518,6 +554,10 @@ private:
         ++fills_total_;
         total_fees_usd_ += f.fee_usd;
         total_notional_traded_ += notional;
+        if (f.mkt.v < kMaxMarkets) {
+            fees_per_mkt_[f.mkt.v] += f.fee_usd;
+            ++fills_per_mkt_[f.mkt.v];
+        }
         recompute_mtm();
         audit_->fill(f);
         GB_LOG_INFO("order",
@@ -582,6 +622,7 @@ private:
         const double payment = position_usd * fnd.rate;     // signed
         cash_                 -= payment;
         total_funding_usd_    -= payment;                    // positive = received
+        funding_per_mkt_[fnd.mkt.v] -= payment;
         recompute_mtm();
         GB_LOG_DEBUG("funding",
             "mkt=%u rate=%.6f inv=%lld px=%lld pos_usd=%.2f payment=%.4f cash=%.2f",
@@ -675,6 +716,14 @@ private:
     double      total_fees_usd_   = 0.0;        // sum of f.fee_usd on every Fill
     double      total_funding_usd_= 0.0;        // signed; positive = received
     double      total_notional_traded_ = 0.0;   // |fills|, in USD
+    // Per-market attribution — the answer to "is this strategy carried by 1-2
+    // assets or broad-based?". cash_per_mkt = (sell_notional - buy_notional)
+    // for that market, MINUS fees on that market, PLUS funding received on it.
+    // Final PnL per market = cash_per_mkt + inv × current_mid (unrealised).
+    std::array<double,        kMaxMarkets>   cash_per_mkt_{};
+    std::array<double,        kMaxMarkets>   fees_per_mkt_{};
+    std::array<double,        kMaxMarkets>   funding_per_mkt_{};
+    std::array<std::size_t,   kMaxMarkets>   fills_per_mkt_{};
     double      mtm_peak_         = 0.0;        // running max
     double      mtm_trough_       = 0.0;        // running min (drawdown floor)
     double      max_drawdown_usd_ = 0.0;        // worst peak-to-trough so far
