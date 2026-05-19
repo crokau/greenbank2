@@ -24,13 +24,16 @@
 #pragma once
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <string>
 #include <string_view>
 #include <tuple>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 #include "../core/action.hpp"
 #include "../core/book.hpp"
@@ -154,6 +157,103 @@ public:
         venue_->run(cb);
     }
 
+    // Compute + return the end-of-run summary stats as a JSON string. Called
+    // from the runner after run() returns. Includes:
+    //   - Wall stats: starting/ending mtm, total PnL ($ and %)
+    //   - Activity: # intents, fills, rejects, baskets-equivalent
+    //   - Friction: total fees, total funding (signed: + = received)
+    //   - Risk: peak mtm, trough mtm, max drawdown, daily Sharpe ratio
+    //   - Hygiene: residual inventory per market (should be ~0 if reconciliation
+    //     is doing its job)
+    //
+    // Designed to be the canonical comparison surface for "with feature X vs
+    // without feature X" strategy analysis.
+    std::string summary_json() const {
+        const double total_pnl_usd = mtm_ - starting_mtm_;
+        const double total_pnl_pct = starting_mtm_ != 0.0
+            ? 100.0 * total_pnl_usd / starting_mtm_ : 0.0;
+        // Daily return Sharpe (annualised). Need ≥2 daily samples; std::sqrt
+        // here is fine — it's a one-shot computation at end of run.
+        double sharpe = 0.0;
+        if (daily_mtm_.size() >= 2) {
+            std::vector<double> rets;
+            rets.reserve(daily_mtm_.size() - 1);
+            for (std::size_t i = 1; i < daily_mtm_.size(); ++i) {
+                const double prev = daily_mtm_[i - 1];
+                if (prev == 0.0) continue;
+                rets.push_back((daily_mtm_[i] - prev) / prev);
+            }
+            if (rets.size() >= 2) {
+                double mean = 0.0;
+                for (double r : rets) mean += r;
+                mean /= static_cast<double>(rets.size());
+                double var = 0.0;
+                for (double r : rets) { const double d = r - mean; var += d * d; }
+                var /= static_cast<double>(rets.size() - 1);
+                if (var > 0.0)
+                    sharpe = mean / std::sqrt(var) * std::sqrt(365.0);
+            }
+        }
+        // Compose JSON. Use printf-style for stability vs an iostream.
+        char buf[4096];
+        int n = std::snprintf(buf, sizeof(buf),
+            "{"
+            "\"starting_mtm\":%.4f,"
+            "\"final_mtm\":%.4f,"
+            "\"total_pnl_usd\":%.4f,"
+            "\"total_pnl_pct\":%.4f,"
+            "\"final_cash\":%.4f,"
+            "\"peak_mtm\":%.4f,"
+            "\"trough_mtm\":%.4f,"
+            "\"max_drawdown_usd\":%.4f,"
+            "\"max_drawdown_pct\":%.4f,"
+            "\"daily_sharpe_ann\":%.4f,"
+            "\"days_sampled\":%zu,"
+            "\"intents\":%zu,"
+            "\"rejects\":%zu,"
+            "\"fills\":%zu,"
+            "\"fills_buy\":%zu,"
+            "\"fills_sell\":%zu,"
+            "\"total_fees_usd\":%.4f,"
+            "\"total_funding_usd\":%.4f,"
+            "\"total_notional_traded_usd\":%.4f,"
+            "\"trades_observed\":%zu,"
+            "\"book_updates_observed\":%zu,"
+            "\"funding_events_observed\":%zu,"
+            "\"residual_inventory\":[",
+            starting_mtm_,
+            mtm_,
+            total_pnl_usd,
+            total_pnl_pct,
+            cash_,
+            mtm_peak_,
+            mtm_trough_,
+            max_drawdown_usd_,
+            starting_mtm_ != 0.0 ? 100.0 * max_drawdown_usd_ / starting_mtm_ : 0.0,
+            sharpe,
+            daily_mtm_.size(),
+            intents_total_,
+            rejects_total_,
+            fills_total_,
+            fills_buy_,
+            fills_sell_,
+            total_fees_usd_,
+            total_funding_usd_,
+            total_notional_traded_,
+            trade_events_,
+            book_events_,
+            funding_events_);
+        std::string out(buf, n);
+        for (std::size_t i = 0; i < kMaxMarkets; ++i) {
+            if (i > 0) out += ",";
+            char b2[64];
+            std::snprintf(b2, sizeof(b2), "%lld", static_cast<long long>(inv_[i]));
+            out += b2;
+        }
+        out += "]}";
+        return out;
+    }
+
     // Public because the venue calls back into us with `on_event(...)`.
     void on_event(const Event& e) {
         // Fast event-ts read: avoids the std::visit in event_ts(). Indices
@@ -174,6 +274,15 @@ public:
         }
         if (first_event_ts_.v == 0 && ts.v != 0) first_event_ts_ = ts;
         last_ts_ = ts;
+
+        // Daily mtm snapshot for Sharpe + DD analysis. One entry per UTC day.
+        // Sampling on every event would balloon the vector; gating by day
+        // change keeps memory under ~3KB per year of sim.
+        const std::int64_t day_idx = ts.v / (86400LL * 1'000'000'000LL);
+        if (day_idx != cur_day_) {
+            if (cur_day_ != -1) daily_mtm_.push_back(mtm_);
+            cur_day_ = day_idx;
+        }
 
         // Update internal state BEFORE the strategy sees it.
         switch (idx) {
@@ -208,7 +317,12 @@ public:
                 break;
             }
             case 3: ++oi_events_; break;       // OpenInterest
-            case 4: ++funding_events_; break;  // Funding
+            case 4: {                            // Funding
+                ++funding_events_;
+                const Funding& fnd = *std::get_if<Funding>(&e);
+                apply_funding(fnd);
+                break;
+            }
             case 5: {                           // MarkPrice
                 const MarkPrice& ev = *std::get_if<MarkPrice>(&e);
                 if (ev.mkt.v < kMaxMarkets) mark_px_ticks_[ev.mkt.v] = ev.price.v;
@@ -273,6 +387,8 @@ public:
         cash_         = cash_usd;
         starting_mtm_ = cash_usd;
         mtm_          = cash_usd;
+        mtm_peak_     = cash_usd;
+        mtm_trough_   = cash_usd;
     }
     void set_starting_position(MarketId m, Lots qty) noexcept {
         if (m.v >= kMaxMarkets) return;
@@ -329,6 +445,7 @@ private:
     }
 
     void handle_intent(const OrderIntent& i) {
+        ++intents_total_;
         auto view = make_view();
         std::string reason;
         std::string_view rejecter;
@@ -349,6 +466,7 @@ private:
         if (!ok) {
             audit_->check_reject(rejecter, i, reason);
             ++rejects_today_;
+            ++rejects_total_;
             GB_LOG_WARN("risk",
                 "REJECT [%.*s]: mkt=%u %s %lld@%lld (cid=%u) — %s",
                 static_cast<int>(rejecter.size()), rejecter.data(),
@@ -389,12 +507,17 @@ private:
         if (f.side == Side::Bid) {
             cash_ -= notional;
             if (f.mkt.v < kMaxMarkets) inv_[f.mkt.v] += f.qty.v;
+            ++fills_buy_;
         } else {
             cash_ += notional;
             if (f.mkt.v < kMaxMarkets) inv_[f.mkt.v] -= f.qty.v;
+            ++fills_sell_;
         }
-        cash_ -= f.fee_usd;
+        cash_           -= f.fee_usd;
         notional_today_ += notional;
+        ++fills_total_;
+        total_fees_usd_ += f.fee_usd;
+        total_notional_traded_ += notional;
         recompute_mtm();
         audit_->fill(f);
         GB_LOG_INFO("order",
@@ -435,6 +558,38 @@ private:
         }, checks_);
     }
 
+    // Apply a Funding payment for `fnd.mkt`. Convention (Binance perp):
+    //   payment = position_usd × rate    (longs pay when rate>0)
+    //   cash -= payment                  (negative payment = received)
+    // Uses mark_price if known, else falls back to current best-mid. If
+    // there's no inventory on this market the event is a no-op.
+    void apply_funding(const Funding& fnd) noexcept {
+        if (fnd.mkt.v >= kMaxMarkets) return;
+        const std::int64_t inv = inv_[fnd.mkt.v];
+        if (inv == 0) return;
+        std::int64_t px_ticks = mark_px_ticks_[fnd.mkt.v];
+        if (px_ticks == 0) {
+            const auto mid = books_[fnd.mkt.v].mid_ticks();
+            if (!mid) return;          // no price reference yet
+            px_ticks = mid->v;
+        }
+        const double tick = tick_per_market_[fnd.mkt.v] > 0.0
+            ? tick_per_market_[fnd.mkt.v] : tick_size_default_;
+        const double lot  = lot_per_market_ [fnd.mkt.v] > 0.0
+            ? lot_per_market_ [fnd.mkt.v] : lot_size_default_;
+        const double position_usd =
+            static_cast<double>(inv) * static_cast<double>(px_ticks) * tick * lot;
+        const double payment = position_usd * fnd.rate;     // signed
+        cash_                 -= payment;
+        total_funding_usd_    -= payment;                    // positive = received
+        recompute_mtm();
+        GB_LOG_DEBUG("funding",
+            "mkt=%u rate=%.6f inv=%lld px=%lld pos_usd=%.2f payment=%.4f cash=%.2f",
+            fnd.mkt.v, fnd.rate,
+            static_cast<long long>(inv), static_cast<long long>(px_ticks),
+            position_usd, payment, cash_);
+    }
+
     void recompute_mtm() noexcept {
         double m = cash_;
         for (std::size_t i = 0; i < kMaxMarkets; ++i) {
@@ -449,6 +604,17 @@ private:
                * static_cast<double>(mid->v) * tick * lot;
         }
         mtm_ = m;
+        // Running peak / drawdown. Initialise both to first observed mtm
+        // when we haven't seen anything yet (covers the no-starting-cash path).
+        if (!mtm_extrema_inited_) {
+            mtm_peak_   = mtm_;
+            mtm_trough_ = mtm_;
+            mtm_extrema_inited_ = true;
+        }
+        if (mtm_ > mtm_peak_)   mtm_peak_   = mtm_;
+        if (mtm_ < mtm_trough_) mtm_trough_ = mtm_;
+        const double dd = mtm_peak_ - mtm_;
+        if (dd > max_drawdown_usd_) max_drawdown_usd_ = dd;
     }
 
     void heartbeat_if_due(TsNs ts) {
@@ -496,6 +662,27 @@ private:
     double      notional_today_ = 0.0;
     bool        warm_logged_    = false;
     bool        audit_heartbeats_disabled_ = false;
+
+    // -------- end-of-run summary metrics -------------------------------------
+    // Accumulated alongside the regular state so generating the summary at
+    // end of run is O(1). For deep strategy A/B (with/without feature X)
+    // these stats are the comparison surface.
+    std::size_t fills_total_      = 0;          // every Fill processed
+    std::size_t fills_buy_        = 0;
+    std::size_t fills_sell_       = 0;
+    std::size_t intents_total_    = 0;          // every OrderIntent seen
+    std::size_t rejects_total_    = 0;          // every reject Ack
+    double      total_fees_usd_   = 0.0;        // sum of f.fee_usd on every Fill
+    double      total_funding_usd_= 0.0;        // signed; positive = received
+    double      total_notional_traded_ = 0.0;   // |fills|, in USD
+    double      mtm_peak_         = 0.0;        // running max
+    double      mtm_trough_       = 0.0;        // running min (drawdown floor)
+    double      max_drawdown_usd_ = 0.0;        // worst peak-to-trough so far
+    bool        mtm_extrema_inited_ = false;    // one-shot init on first mtm sample
+    // Daily mtm samples for Sharpe. Indexed by floor(ts / 1 day); writes
+    // happen on the first event of each new day. ~365 entries for 1y of sim.
+    std::int64_t cur_day_         = -1;
+    std::vector<double> daily_mtm_;
 
     // Default tick/lot used when computing mtm + notional. The runner is
     // expected to set these per the market table; default 1.0/1.0 matches

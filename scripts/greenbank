@@ -140,6 +140,7 @@ def auto_prefix(cfg: dict, kind: str) -> str:
     if kind == "audit":    return f"{base}.audit"
     if kind == "manifest": return f"{base}.params.json"
     if kind == "record":   return str(base)
+    if kind == "summary":  return f"{base}.summary.json"
     raise ConfigError(f"unknown auto kind: {kind}")
 
 
@@ -312,8 +313,13 @@ def gbn_record_count(path: Path) -> int:
 # Canonical record layouts (must match venue/canonical.hpp exactly).
 TRADE_REC_STRUCT = struct.Struct("<qqqqQB7s")     # 48 bytes
 BOOK_REC_STRUCT  = struct.Struct("<qqqqBB6s")     # 40 bytes
+# MetaRec: exch_ts q | recv_ts q | kind B | side B | pad6 | a d | b d |
+#          next_ts q | price_ticks q | reserved8 = 64 bytes
+META_REC_STRUCT  = struct.Struct("<qqBB6sddqq8s")
 SCHEMA_TRADE     = 1
 SCHEMA_BOOK      = 2
+SCHEMA_META      = 3
+META_KIND_FUNDING = 2
 
 
 def synthesize_book_from_trades(trades_path: Path, book_path: Path,
@@ -420,6 +426,58 @@ def synthesize_book_from_trades(trades_path: Path, book_path: Path,
             # Patch record_count in the header in place.
             out.seek(RECORD_COUNT_OFFSET)
             out.write(struct.pack("<Q", count))
+    return count
+
+
+def write_synthetic_funding_meta(out_path: Path, market_idx: int,
+                                   day_start_iso: str, day_end_iso: str,
+                                   rate_8h: float, market_name: str = "") -> int:
+    """Generate a per-day synthetic _funding.gbn meta file: one MetaRec[Funding]
+    at each 8h boundary (00:00, 08:00, 16:00 UTC) for the date range.
+
+    Pragmatic alternative to ingesting Tardis derivative_ticker: rate is
+    constant per call. For deep analysis you'd run the same backtest with
+    different `funding_rate_8h` values, OR layer in a Tardis-derived per-
+    boundary rate later (the MetaRec schema is already future-proof).
+
+    Returns the number of records written.
+    """
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    # Header.
+    hdr = bytearray(GBN_HEADER_SIZE)
+    struct.pack_into("<I", hdr, 0,  GBN_MAGIC)
+    struct.pack_into("<I", hdr, 4,  1)                       # version
+    struct.pack_into("<I", hdr, 8,  SCHEMA_META)             # schema_id
+    struct.pack_into("<I", hdr, 12, META_REC_STRUCT.size)    # record_size
+    # tick_num/den/lot_num/den left 0; not meaningful for meta channel.
+    name = market_name.encode("ascii")[:32]
+    hdr[56:56 + len(name)] = name
+    # Date range.
+    import datetime as _dt
+    start = _dt.datetime.fromisoformat(day_start_iso).replace(tzinfo=_dt.timezone.utc)
+    end   = _dt.datetime.fromisoformat(day_end_iso  ).replace(tzinfo=_dt.timezone.utc)
+    funding_boundaries_h = (0, 8, 16)
+    count = 0
+    with out_path.open("wb") as f:
+        f.write(hdr)
+        d = start
+        while d <= end:
+            for h in funding_boundaries_h:
+                ts = d.replace(hour=h, minute=0, second=0, microsecond=0)
+                ts_ns = int(ts.timestamp() * 1_000_000_000)
+                # Funding MetaRec: kind=2, a=rate_8h, next_ts=ts+8h.
+                next_ts_ns = ts_ns + 8 * 3600 * 1_000_000_000
+                f.write(META_REC_STRUCT.pack(
+                    ts_ns, ts_ns, META_KIND_FUNDING, 0, b'',
+                    rate_8h, 0.0,
+                    next_ts_ns, 0,
+                    b''
+                ))
+                count += 1
+            d = d + _dt.timedelta(days=1)
+        # Patch record_count.
+        f.seek(RECORD_COUNT_OFFSET)
+        f.write(struct.pack("<Q", count))
     return count
 
 
@@ -576,6 +634,31 @@ def ensure_sim_data(cfg: dict, dry_run: bool = False) -> Path:
                                  f"({book_dst.stat().st_size//1024} KB)")
                     per_day_gbn.setdefault((sym, "book"), []).append(book_dst)
 
+    # Synthetic funding: emit per-market meta files at 8h boundaries if
+    # `funding` config block is present. Schema:
+    #   "funding": {"rate_8h_default": 0.0001, "rate_8h": {"BTCUSDT": 0.00012}}
+    # Per-market override falls back to rate_8h_default (or 0.0 if absent).
+    fcfg = sim.get("funding")
+    if fcfg:
+        rate_default = float(fcfg.get("rate_8h_default", 0.0))
+        per_sym_rate = fcfg.get("rate_8h", {}) or {}
+        # Range-wide; one file per market is plenty since rate is flat.
+        for mkt_idx, m in enumerate(markets):
+            sym = m["symbol"]
+            rate = float(per_sym_rate.get(sym, rate_default))
+            if rate == 0.0:
+                continue
+            # End suffix matters: SimVenue globs <dir>/*_meta.gbn (not _funding.gbn).
+            funding_dst = can / sym / f"funding-{sim['date_start']}-{sim['date_end']}-r{rate:.8f}_meta.gbn"
+            if not funding_dst.exists():
+                if not dry_run:
+                    n = write_synthetic_funding_meta(
+                        funding_dst, mkt_idx,
+                        sim["date_start"], sim["date_end"],
+                        rate, sym)
+                    info(f"synth funding: {sym} rate={rate:.6f}/8h → {n} records")
+            per_day_gbn.setdefault((sym, "meta"), []).append(funding_dst)
+
     # Source mode: by default use canonical-direct (symlink staging, no concat).
     # We build a stage dir of SYMLINKS to the per-day canonical files in the
     # configured date range. SimVenue's multi-file MdReader globs the per-market
@@ -595,7 +678,7 @@ def ensure_sim_data(cfg: dict, dry_run: bool = False) -> Path:
             sym = m["symbol"]
             sym_dir = stage_dir / sym
             sym_dir.mkdir(exist_ok=True)
-            for chan in ("trades", "book"):
+            for chan in ("trades", "book", "meta"):
                 for p in per_day_gbn.get((sym, chan), []):
                     dst = sym_dir / p.name
                     if not dst.exists():
@@ -630,8 +713,10 @@ def run_sim(cfg: dict) -> int:
     stage = ensure_sim_data(cfg)
     audit    = render_path(cfg, "audit_log", "audit")
     manifest = render_path(cfg, "manifest",  "manifest")
+    summary  = render_path(cfg, "summary",   "summary")
     cmd = gb_common_flags(cfg, audit, manifest)
-    cmd += ["--venue", "sim", "--source", str(stage)]
+    cmd += ["--venue", "sim", "--source", str(stage),
+            "--summary-out", summary]
     # Backtest doesn't need 1Hz heartbeat audit lines — they dominate
     # write throughput (86k/day × N markets). Disable by default; user can
     # override per-config with `"audit_heartbeats": true` in [sim].
@@ -644,6 +729,14 @@ def run_sim(cfg: dict) -> int:
         "--ticks",   ",".join(str(m["tick"])   for m in markets),
         "--lots",    ",".join(str(m["lot"])    for m in markets),
     ]
+    # Per-market fees (optional). Falls back to MarketSpec defaults (2/4.5 bps)
+    # when not configured. Set per market in the config so cross-tier comparison
+    # is a one-config-change instead of a rebuild.
+    if any("maker_bps" in m or "taker_bps" in m for m in markets):
+        cmd += [
+            "--maker-bps", ",".join(str(float(m.get("maker_bps", 2.0))) for m in markets),
+            "--taker-bps", ",".join(str(float(m.get("taker_bps", 4.5))) for m in markets),
+        ]
     info(f"gb run --venue sim --source {stage}")
     info(f"  audit: {audit}")
     return subprocess.call(cmd)

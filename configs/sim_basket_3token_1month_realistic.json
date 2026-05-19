@@ -1,0 +1,55 @@
+{
+  "description": "1-month BTC+ETH+SOL with realistic fees, perp funding, $100k starting cash. Use as a baseline; A/B against this by toggling features off in derived configs.",
+  "venue": "sim",
+  "strategy": "kyle_basket",
+  "seed": 42,
+  "strategy_params": {
+    "long_thresh": 0.05625,
+    "short_thresh": -0.09886,
+    "usd_per_leg": 250,
+    "k_sl": 2.0,
+    "k_tp": 4.0,
+    "max_hold_ns": 86400000000000,
+    "startup_grace_ns": 1800000000000
+  },
+  "risk": {
+    "max_position": 50000000,
+    "max_daily_loss": 1000000000.0,
+    "max_notional_today": 10000000000.0,
+    "max_orders_session": 1000000,
+    "max_order_rate": 100,
+    "max_spread_ticks": 1000000
+  },
+  "starting_balance": {
+    "cash_usd": 100000
+  },
+  "kill_file": "/tmp/greenbank.kill",
+  "audit_log": "auto",
+  "manifest": "auto",
+  "summary": "auto",
+  "sim": {
+    "tardis_exchange": "binance-futures",
+    "date_start": "2026-04-16",
+    "date_end": "2026-05-15",
+    "raw_dir": "data/raw",
+    "data_dir": "data/canonical",
+    "download_script": "../GreenBank/scripts/download_tardis.sh",
+    "synthesize_book_from_trades": true,
+    "average_book_period_ms": 1000,
+    "average_book_spread_ticks": 1,
+    "direct_canonical": true,
+    "funding": {
+      "rate_8h_default": 0.0001,
+      "rate_8h": {
+        "BTCUSDT":  0.0001,
+        "ETHUSDT":  0.0001,
+        "SOLUSDT":  0.00015
+      }
+    },
+    "markets": [
+      {"symbol": "BTCUSDT", "tick": 0.1,   "lot": 0.001, "maker_bps": 1.8, "taker_bps": 4.5},
+      {"symbol": "ETHUSDT", "tick": 0.01,  "lot": 0.001, "maker_bps": 1.8, "taker_bps": 4.5},
+      {"symbol": "SOLUSDT", "tick": 0.001, "lot": 1.0,   "maker_bps": 1.8, "taker_bps": 4.5}
+    ]
+  }
+}

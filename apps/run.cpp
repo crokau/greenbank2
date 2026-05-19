@@ -47,6 +47,12 @@ struct Flags {
     // Starting balances: cash in USD, positions as CSV "market_idx:lots,…"
     double      starting_cash       = 0.0;
     std::string starting_positions  = "";
+    // Per-market fees in bps, CSVs parallel to --markets. Defaults left to
+    // MarketSpec built-in values (2.0 maker / 4.5 taker = Binance perp non-VIP).
+    std::string maker_bps_csv       = "";
+    std::string taker_bps_csv       = "";
+    // Path for the JSON summary that POMS writes after run completes.
+    std::string summary_out         = "";
 
     // Risk caps.
     long long   max_position        = 1000;
@@ -171,6 +177,9 @@ bool parse_flags(int argc, char** argv, int start, Flags& f) {
         else if (match(a, "--latency-default-sim")) { f.latency_default_sim = true; }
         else if (match(a, "--starting-cash"))       { auto v = need(a); if (!v) return false; f.starting_cash = std::atof(v); }
         else if (match(a, "--starting-positions"))  { auto v = need(a); if (!v) return false; f.starting_positions = v; }
+        else if (match(a, "--maker-bps"))           { auto v = need(a); if (!v) return false; f.maker_bps_csv = v; }
+        else if (match(a, "--taker-bps"))           { auto v = need(a); if (!v) return false; f.taker_bps_csv = v; }
+        else if (match(a, "--summary-out"))         { auto v = need(a); if (!v) return false; f.summary_out = v; }
         else if (match(a, "--max-position"))      { auto v = need(a); if (!v) return false; f.max_position = std::atoll(v); }
         else if (match(a, "--max-daily-loss"))    { auto v = need(a); if (!v) return false; f.max_daily_loss = std::atof(v); }
         else if (match(a, "--max-notional-today")){ auto v = need(a); if (!v) return false; f.max_notional_today = std::atof(v); }
@@ -222,6 +231,23 @@ gb::risk::InventoryBand build_inv_band(const Flags& f) {
                 f.vwap_inv_floor, f.vwap_inv_ceil);
     }
     return ib;
+}
+
+// Write the end-of-run summary stats JSON to --summary-out (if set) plus a
+// human-readable digest to stderr. The summary is the canonical comparison
+// surface for "with feature X / without feature X" strategy analysis.
+template <class P>
+void write_summary(const P& poms, const Flags& f) {
+    const std::string json = poms.summary_json();
+    if (!f.summary_out.empty()) {
+        if (std::FILE* fp = std::fopen(f.summary_out.c_str(), "wb")) {
+            std::fwrite(json.data(), 1, json.size(), fp);
+            std::fputc('\n', fp);
+            std::fclose(fp);
+        }
+    }
+    // Always emit the digest to stderr so backtests print stats by default.
+    std::fprintf(stderr, "\n=== run summary ===\n%s\n", json.c_str());
 }
 
 // Apply the --ticks and --lots CSV flags to every market 0..N-1 in POMS so
@@ -282,6 +308,7 @@ int run_live_kyle(Venue& vn, const Flags& f, gb::AuditLog& audit) {
     );
     apply_market_specs(poms, f);
     poms.run();
+    write_summary(poms, f);
     return 0;
 }
 
@@ -306,6 +333,7 @@ int run_live_vwap(Venue& vn, const Flags& f, gb::AuditLog& audit) {
     );
     apply_market_specs(poms, f);
     poms.run();
+    write_summary(poms, f);
     return 0;
 }
 
@@ -342,9 +370,11 @@ int run_sim(const Flags& f) {
     venue::SimVenue::Config cfg;
     cfg.source_dir = f.source;
     // Number of markets: take from --markets if given, otherwise 6 (basket).
-    auto sym_csv  = split_csv(f.markets);
-    auto tick_csv = split_csv(f.ticks);
-    auto lot_csv  = split_csv(f.lots);
+    auto sym_csv    = split_csv(f.markets);
+    auto tick_csv   = split_csv(f.ticks);
+    auto lot_csv    = split_csv(f.lots);
+    auto maker_csv  = split_csv(f.maker_bps_csv);
+    auto taker_csv  = split_csv(f.taker_bps_csv);
     const std::size_t n_mkt = sym_csv.empty()
         ? strategies::KyleBasket::kNumMarkets
         : sym_csv.size();
@@ -356,6 +386,12 @@ int run_sim(const Flags& f) {
         s.id        = MarketId{i};
         s.tick_size = i < tick_csv.size() ? std::atof(tick_csv[i].c_str()) : 1.0;
         s.lot_size  = i < lot_csv.size()  ? std::atof(lot_csv [i].c_str()) : 1.0;
+        // Per-market fee override (--maker-bps / --taker-bps CSV). Default is
+        // 2.0 / 4.5 bps which matches Binance perp non-VIP. For deep strategy
+        // analysis you usually want to sweep across VIP tiers — config-driven
+        // per-market lets you do this without rebuilding.
+        if (i < maker_csv.size()) s.maker_bps = std::atof(maker_csv[i].c_str());
+        if (i < taker_csv.size()) s.taker_bps = std::atof(taker_csv[i].c_str());
         cfg.market_specs.push_back(s);
     }
     cfg.seed = f.seed;
