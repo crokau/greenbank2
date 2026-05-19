@@ -352,6 +352,24 @@ public:
             std::snprintf(b5, sizeof(b5), "%.4f", daily_mtm_[i]);
             out += b5;
         }
+        // Per-strategy realised PnL (cash - fees) and fill counts. For a
+        // single-strategy run only index 0 is populated; for a portfolio
+        // run, sid maps to the Portfolio sub-strategy slot.
+        out += "],\"per_strategy_pnl\":[";
+        for (std::size_t i = 0; i < kMaxStrategies; ++i) {
+            if (i > 0) out += ",";
+            char b6[64];
+            std::snprintf(b6, sizeof(b6), "%.4f",
+                cash_per_strategy_[i] - fees_per_strategy_[i]);
+            out += b6;
+        }
+        out += "],\"per_strategy_fills\":[";
+        for (std::size_t i = 0; i < kMaxStrategies; ++i) {
+            if (i > 0) out += ",";
+            char b7[32];
+            std::snprintf(b7, sizeof(b7), "%zu", fills_per_strategy_[i]);
+            out += b7;
+        }
         out += "]}";
         return out;
     }
@@ -482,6 +500,19 @@ public:
     // them (the audit is the strategy log, not a liveness signal), and at
     // 1 Hz × N days they dominate write throughput.
     void disable_audit_heartbeats() noexcept { audit_heartbeats_disabled_ = true; }
+
+    // Per-strategy accessors for the Portfolio allocator. Realised PnL only
+    // (cash flows from fills − fees on that strategy's fills). Unrealised
+    // PnL isn't split per-strategy because POMS doesn't know which strategy
+    // owns which inventory once positions overlap (cross-strategy hedging
+    // is a future concern).
+    double realised_pnl_per_strategy(std::size_t sid) const noexcept {
+        if (sid >= kMaxStrategies) return 0.0;
+        return cash_per_strategy_[sid] - fees_per_strategy_[sid];
+    }
+    std::size_t fills_per_strategy(std::size_t sid) const noexcept {
+        return sid < kMaxStrategies ? fills_per_strategy_[sid] : 0;
+    }
 
     // -------- starting balances (called once at construction, before run) ----
     // The runner sets these from config so a backtest can open with non-zero
@@ -633,6 +664,16 @@ private:
         if (f.mkt.v < kMaxMarkets) {
             fees_per_mkt_[f.mkt.v] += f.fee_usd;
             ++fills_per_mkt_[f.mkt.v];
+        }
+        // Per-strategy attribution: decode strategy id from the upper byte
+        // of client_id (see PortfolioEmitter in strategies/portfolio.hpp).
+        // Untagged client_ids (single-strategy runs) have sid=0 and the
+        // attribution still works — strategy 0 sums everything.
+        const std::uint8_t sid = static_cast<std::uint8_t>(f.client_id >> 24);
+        if (sid < kMaxStrategies) {
+            cash_per_strategy_[sid] += (f.side == Side::Bid) ? -notional : +notional;
+            fees_per_strategy_[sid] += f.fee_usd;
+            ++fills_per_strategy_[sid];
         }
         recompute_mtm();
         audit_->fill(f);
@@ -810,6 +851,19 @@ private:
     std::array<double,        kMaxMarkets>   fees_per_mkt_{};
     std::array<double,        kMaxMarkets>   funding_per_mkt_{};
     std::array<std::size_t,   kMaxMarkets>   fills_per_mkt_{};
+    // Per-STRATEGY attribution — used by the Portfolio allocator. Strategy
+    // id is encoded by the PortfolioEmitter in the upper byte of client_id
+    // (see strategies/portfolio.hpp). For single-strategy runs every client_id
+    // has sid=0, so per_strategy_[0] sums everything.
+    static constexpr std::size_t kMaxStrategies = 16;
+    std::array<double,      kMaxStrategies>  cash_per_strategy_{};
+    std::array<double,      kMaxStrategies>  fees_per_strategy_{};
+    std::array<std::size_t, kMaxStrategies>  fills_per_strategy_{};
+    // Realised PnL per strategy = cash + funding − fees. Funding per
+    // strategy isn't tracked yet (Funding events don't carry a client_id
+    // to attribute against) — funding payment goes into the global cash_
+    // bucket. Acceptable approximation for now since most strategies hold
+    // for << 8h and pay near-zero funding.
     double      mtm_peak_         = 0.0;        // running max
     double      mtm_trough_       = 0.0;        // running min (drawdown floor)
     double      max_drawdown_usd_ = 0.0;        // worst peak-to-trough so far

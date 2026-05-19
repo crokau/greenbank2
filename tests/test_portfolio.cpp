@@ -92,4 +92,58 @@ void run_portfolio() {
         GB_REQUIRE_EQ(strategies::PortfolioEmitter<CapEmitter>::inner_cid_of(
                           tagged_oi.client_id), std::uint32_t{42});
     }
+
+    // --- 4. POMS attributes fills back to the right strategy id ---
+    {
+        venue::MockVenue mock;
+        AuditLog audit; audit.open("/dev/null");
+        auto poms = make_poms(mock, strategies::KyleBasket{}, audit,
+            risk::MaxPosition{Lots{1000000}}
+        );
+        // Inject two fills with tagged client_ids: sid=3 buys 10@100,
+        // sid=5 sells 5@200. POMS should attribute correctly.
+        Fill f1;
+        f1.ts = TsNs{1}; f1.mkt = MarketId{0}; f1.oid = OrderId{1};
+        f1.client_id = (3u << 24) | 100u; f1.price = Ticks{100};
+        f1.qty = Lots{10}; f1.side = Side::Bid; f1.maker = false;
+        f1.fee_usd = 0.5;
+        Fill f2;
+        f2.ts = TsNs{2}; f2.mkt = MarketId{0}; f2.oid = OrderId{2};
+        f2.client_id = (5u << 24) | 200u; f2.price = Ticks{200};
+        f2.qty = Lots{5}; f2.side = Side::Ask; f2.maker = false;
+        f2.fee_usd = 0.4;
+        poms.on_event(Event{f1});
+        poms.on_event(Event{f2});
+        // strategy 3: bought, paid notional (price*qty*tick*lot, all defaults
+        // are 1.0 so notional = 100*10 = 1000) → cash_per_strategy[3] = -1000
+        // minus fee 0.5 = realised -1000.5
+        GB_REQUIRE(std::abs(poms.realised_pnl_per_strategy(3) - (-1000.5)) < 1e-6);
+        GB_REQUIRE_EQ(poms.fills_per_strategy(3), 1u);
+        // strategy 5: sold, received 200*5 = 1000 → realised +1000 - 0.4 = 999.6
+        GB_REQUIRE(std::abs(poms.realised_pnl_per_strategy(5) - 999.6) < 1e-6);
+        GB_REQUIRE_EQ(poms.fills_per_strategy(5), 1u);
+        // strategy 0 (default/untagged) saw nothing
+        GB_REQUIRE(std::abs(poms.realised_pnl_per_strategy(0)) < 1e-6);
+    }
+
+    // --- 5. 3-strategy portfolio with REAL strategies compiles + runs ---
+    {
+        venue::MockVenue mock;
+        AuditLog audit; audit.open("/dev/null");
+        auto port = strategies::make_portfolio(
+            100000.0,
+            strategies::EqualWeights<3>{},
+            strategies::KyleBasket{},
+            strategies::MeanRevertBasket{},
+            strategies::FundingCarry{}
+        );
+        auto poms = make_poms(mock, std::move(port), audit,
+            risk::MaxPosition{Lots{1000000}}
+        );
+        // No events → no-op run.
+        poms.run();
+        // Per-strategy fills array exists and is zero.
+        for (std::size_t i = 0; i < 3; ++i)
+            GB_REQUIRE_EQ(poms.fills_per_strategy(i), 0u);
+    }
 }

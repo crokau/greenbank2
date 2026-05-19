@@ -272,25 +272,18 @@ public:
         std::array<double, kNumStrats> w = weight_rule_.compute(metrics_);
         dispatch(ev, out, view, w, std::make_index_sequence<kNumStrats>{});
 
-        // Daily PnL hook (called on Tick events at 24h boundary): roll
-        // each sub-strategy's PnL into its metrics. Real per-strategy PnL
-        // attribution requires POMS to expose realised_pnl_for_strategy(),
-        // which is a follow-up commit. For now we approximate via the
-        // outer mtm and split equally — placeholder.
+        // Daily PnL hook (called on Tick events at 24h boundary): pull
+        // real per-strategy realised PnL from the view (POMS exposes it
+        // via realised_pnl_per_strategy()), diff against last sample, and
+        // roll into the metrics ring. The View MUST forward this accessor;
+        // we use SFINAE to detect support so the Portfolio also compiles
+        // against views that don't (e.g. test mocks) — fallback to
+        // weight-split approximation.
         if (ev.index() == 9 /* Tick */) {
             const TsNs ts = std::get_if<Tick>(&ev)->ts;
             if (ts.v - last_metric_ts_.v >= 86400LL * 1'000'000'000LL) {
-                const double total_mtm = view.mtm();
-                const double daily_total = total_mtm - last_mtm_;
-                last_mtm_ = total_mtm;
                 last_metric_ts_ = ts;
-                // FIXME: split daily_total per-strategy via POMS attribution
-                // once strategy_id-aware per-mkt PnL is exposed. Today we
-                // approximate by weight (so the metric drift is bounded
-                // but not exact).
-                for (std::size_t i = 0; i < kNumStrats; ++i) {
-                    metrics_[i].on_daily_pnl(daily_total * w[i]);
-                }
+                update_metrics(view, w);
             }
         }
     }
@@ -315,12 +308,48 @@ private:
         std::get<I>(strats_).on_event(ev, sub_out, sub_view);
     }
 
+    // SFINAE: detect whether the view exposes realised_pnl_per_strategy.
+    // PomsView in poms.hpp does; MockVenue test views may not.
+    template <class V>
+    static auto has_attribution(int) -> decltype(
+        std::declval<V>().realised_pnl_per_strategy(std::size_t{0}), std::true_type{}) {
+        return {};
+    }
+    template <class V>
+    static std::false_type has_attribution(...) { return {}; }
+
+    template <class View>
+    void update_metrics(const View& view,
+                        const std::array<double, kNumStrats>& w) noexcept {
+        if constexpr (decltype(has_attribution<View>(0))::value) {
+            // Real attribution path — pull realised PnL per strategy id.
+            for (std::size_t i = 0; i < kNumStrats; ++i) {
+                const double cur = view.realised_pnl_per_strategy(i);
+                const double delta = cur - last_per_strat_pnl_[i];
+                last_per_strat_pnl_[i] = cur;
+                metrics_[i].on_daily_pnl(delta);
+            }
+        } else {
+            // Fallback: split global mtm-delta by current weight. Used in
+            // tests where the view doesn't carry per-strategy info.
+            const double total_mtm = view.mtm();
+            const double daily_total = total_mtm - last_mtm_;
+            last_mtm_ = total_mtm;
+            for (std::size_t i = 0; i < kNumStrats; ++i) {
+                metrics_[i].on_daily_pnl(daily_total * w[i]);
+            }
+        }
+    }
+
     double                                       total_cap_;
     WeightRule                                   weight_rule_;
     std::tuple<Strats...>                        strats_;
     std::array<PortfolioMetrics, kNumStrats>     metrics_{};
     TsNs                                         last_metric_ts_{0};
     double                                       last_mtm_ = 0.0;
+    // Per-strategy realised PnL at last daily sample — used to compute
+    // daily deltas without re-walking every fill.
+    std::array<double, kNumStrats>               last_per_strat_pnl_{};
 };
 
 // Factory helper — deduces template types from arguments.
