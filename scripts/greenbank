@@ -202,6 +202,43 @@ def gb_common_flags(cfg: dict, audit: str, manifest: str) -> list[str]:
     ]:
         if key in rk:
             out += [flag, str(rk[key])]
+
+    # Starting balances. Users specify positions in BASE units (e.g. 0.5 BTC,
+    # 10 ETH). The launcher converts to LOTS using each market's lot_size, so
+    # gb run receives an integer-lot CSV "<idx>:<lots>" that the matcher /
+    # POMS can use directly without float division.
+    #
+    # Config:
+    #   "starting_balance": {
+    #     "cash_usd": 100000,
+    #     "positions": {"BTCUSDT": 0.5, "ETHUSDT": 10.0}
+    #   }
+    sb = cfg.get("starting_balance") or {}
+    if sb.get("cash_usd"):
+        out += ["--starting-cash", str(float(sb["cash_usd"]))]
+    pos_map = sb.get("positions") or {}
+    if pos_map:
+        # Find market list — sim mode reads from [sim][markets], live from [live][markets].
+        venue = cfg.get("venue", "")
+        markets = []
+        if venue == "sim":
+            markets = cfg.get("sim", {}).get("markets", [])
+        elif venue in ("hyperliquid", "binance"):
+            markets = cfg.get("live", {}).get("markets", [])
+        sym_to_idx = {m["symbol"]: i for i, m in enumerate(markets)}
+        items = []
+        for sym, base_qty in pos_map.items():
+            if base_qty == 0: continue
+            if sym not in sym_to_idx:
+                die(f"starting_balance.positions: unknown symbol '{sym}' "
+                    f"(not in {venue}.markets)")
+            idx = sym_to_idx[sym]
+            lot_size = float(markets[idx]["lot"])
+            lots = int(round(float(base_qty) / lot_size))
+            items.append(f"{idx}:{lots}")
+        if items:
+            out += ["--starting-positions", ",".join(items)]
+
     return out
 
 

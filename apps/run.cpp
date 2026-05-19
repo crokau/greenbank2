@@ -44,6 +44,9 @@ struct Flags {
     std::string log_spec     = "";        // overrides GB_LOG env if non-empty
     bool        no_heartbeat        = false;  // skip 1Hz heartbeat audit lines
     bool        latency_default_sim = false;  // opt back into 5ms lognormal MD/place/cancel/fill
+    // Starting balances: cash in USD, positions as CSV "market_idx:lots,…"
+    double      starting_cash       = 0.0;
+    std::string starting_positions  = "";
 
     // Risk caps.
     long long   max_position        = 1000;
@@ -166,6 +169,8 @@ bool parse_flags(int argc, char** argv, int start, Flags& f) {
         else if (match(a, "--log"))               { auto v = need(a); if (!v) return false; f.log_spec  = v; }
         else if (match(a, "--no-heartbeat"))      { f.no_heartbeat = true; }
         else if (match(a, "--latency-default-sim")) { f.latency_default_sim = true; }
+        else if (match(a, "--starting-cash"))       { auto v = need(a); if (!v) return false; f.starting_cash = std::atof(v); }
+        else if (match(a, "--starting-positions"))  { auto v = need(a); if (!v) return false; f.starting_positions = v; }
         else if (match(a, "--max-position"))      { auto v = need(a); if (!v) return false; f.max_position = std::atoll(v); }
         else if (match(a, "--max-daily-loss"))    { auto v = need(a); if (!v) return false; f.max_daily_loss = std::atof(v); }
         else if (match(a, "--max-notional-today")){ auto v = need(a); if (!v) return false; f.max_notional_today = std::atof(v); }
@@ -222,7 +227,7 @@ gb::risk::InventoryBand build_inv_band(const Flags& f) {
 // Apply the --ticks and --lots CSV flags to every market 0..N-1 in POMS so
 // strategies + risk checks size in USD correctly. Silently no-ops when the
 // flags are empty (then the global default of 1.0/1.0 is used everywhere).
-// Also propagates the --no-heartbeat flag.
+// Also propagates the --no-heartbeat flag and starting balances.
 template <class P>
 void apply_market_specs(P& poms, const Flags& f) {
     using namespace gb;
@@ -235,6 +240,23 @@ void apply_market_specs(P& poms, const Flags& f) {
                               std::atof(lots [i].c_str()));
     }
     if (f.no_heartbeat) poms.disable_audit_heartbeats();
+    // Starting balances: --starting-cash sets the opening cash; --starting-
+    // positions is a CSV of "lots@market_idx" pairs (already converted from
+    // user-facing base units by the launcher). Both must be applied AFTER
+    // set_market_spec so mtm computations use the right tick/lot.
+    if (f.starting_cash != 0.0) poms.set_starting_cash(f.starting_cash);
+    if (!f.starting_positions.empty()) {
+        auto items = split_csv(f.starting_positions);
+        for (const auto& it : items) {
+            // Format: "<market_idx>:<lots>", e.g. "0:500" = 500 lots on market 0.
+            const auto colon = it.find(':');
+            if (colon == std::string::npos) continue;
+            const std::uint32_t idx = static_cast<std::uint32_t>(
+                std::atoi(it.substr(0, colon).c_str()));
+            const long long qty = std::atoll(it.substr(colon + 1).c_str());
+            poms.set_starting_position(MarketId{idx}, Lots{qty});
+        }
+    }
 }
 
 template <class Venue>

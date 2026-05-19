@@ -263,6 +263,22 @@ public:
     // 1 Hz × N days they dominate write throughput.
     void disable_audit_heartbeats() noexcept { audit_heartbeats_disabled_ = true; }
 
+    // -------- starting balances (called once at construction, before run) ----
+    // The runner sets these from config so a backtest can open with non-zero
+    // cash + non-zero positions, e.g. a portfolio rebalancing strategy that
+    // starts holding 0.5 BTC + 10 ETH + $50k USD. mtm is recomputed on the
+    // first book event that gives the market a mid; until then starting_mtm_
+    // reflects cash only.
+    void set_starting_cash(double cash_usd) noexcept {
+        cash_         = cash_usd;
+        starting_mtm_ = cash_usd;
+        mtm_          = cash_usd;
+    }
+    void set_starting_position(MarketId m, Lots qty) noexcept {
+        if (m.v >= kMaxMarkets) return;
+        inv_[m.v] = qty.v;
+    }
+
 private:
     // ---------- view assembly ------------------------------------------------
     PomsView make_view() const noexcept {
