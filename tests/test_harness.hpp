@@ -50,3 +50,4 @@ void run_two_clock_parity();
 void run_strategy_vwap_sale();
 void run_hl_signer();
 void run_log();
+void run_portfolio();

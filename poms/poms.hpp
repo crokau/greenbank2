@@ -342,6 +342,16 @@ public:
             std::snprintf(b4, sizeof(b4), "%zu", fills_per_mkt_[i]);
             out += b4;
         }
+        // Raw daily mtm samples so the caller can render an equity curve /
+        // daily PnL bars without reverse-engineering them from the audit log.
+        // One entry per UTC day the sim had any event on.
+        out += "],\"daily_mtm\":[";
+        for (std::size_t i = 0; i < daily_mtm_.size(); ++i) {
+            if (i > 0) out += ",";
+            char b5[32];
+            std::snprintf(b5, sizeof(b5), "%.4f", daily_mtm_[i]);
+            out += b5;
+        }
         out += "]}";
         return out;
     }

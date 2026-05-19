@@ -475,9 +475,21 @@ private:
             }
 
             // USD sizing: qty_lots = round(usd_per_leg / (price × lot_size)).
-            // Per-market override > scalar fallback. Floor at 1 lot — if the
-            // leg would be sub-1-lot, skip it (legs that small are dominated
-            // by fees + rounding error).
+            // Per-market override:
+            //   > 0  → use as the per-leg USD for this market
+            //   = 0  → fall back to p_.usd_per_leg (the scalar default)
+            //   < 0  → DO NOT enter this market at all (signal-source-only)
+            //
+            // The < 0 sentinel lets us keep BTC plumbed in for the
+            // large-trade-momentum signal while not actually trading it.
+            // Floor at 1 lot — if the leg would be sub-1-lot, skip it
+            // (legs that small are dominated by fees + rounding error).
+            if (p_.usd_per_leg_per_market[i] < 0.0) {
+                GB_LOG_DEBUG("strategy",
+                    "  leg %zu: skip — usd_per_leg_per_market[%zu]<0 (signal-only)",
+                    i, i);
+                continue;
+            }
             const double upl = (p_.usd_per_leg_per_market[i] > 0.0)
                 ? p_.usd_per_leg_per_market[i]
                 : p_.usd_per_leg;

@@ -115,6 +115,7 @@ add_executable(gb2_tests
     tests/test_strategy_vwap_sale.cpp
     tests/test_hl_signer.cpp
     tests/test_log.cpp
+    tests/test_portfolio.cpp
 )
 target_link_libraries(gb2_tests PRIVATE gb2_core gb2_venue ${SECP256K1_LIB})
 add_test(NAME gb2_unit COMMAND gb2_tests)
