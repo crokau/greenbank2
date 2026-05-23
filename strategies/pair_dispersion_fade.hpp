@@ -142,6 +142,25 @@ public:
         // Sizing.
         double      usd_per_leg   = 500.0;
         bool        beta_hedge    = true;
+        // Vol-scaled sizing: at entry, scale usd_per_leg by
+        //   mult = clip(current_pair_vol_ann / reference_pair_vol_ann,
+        //               0, vol_scaling_cap).
+        // current_pair_vol_ann = max(annualized 24h std of leg-A returns,
+        //                            same for leg-B).
+        // reference = vol_scaling_ref_override if > 0 else running EMA over
+        // ~10-day half-life (no lookahead).
+        // Trades where mult < vol_scaling_floor are skipped (vol-floor
+        // suppression — empirically these are loss-making in low-vol regimes).
+        // Disabled by default (vol_scaling_enabled = false → mult is always
+        // 1.0 and no trades are skipped on this basis).
+        bool        vol_scaling_enabled  = false;
+        double      vol_scaling_floor    = 0.5;
+        double      vol_scaling_cap      = 3.0;
+        // Annualized-vol reference. 0.0 = use the online EMA.
+        double      vol_scaling_ref_override = 0.0;
+        // Warmup bars before vol-scaling becomes active (so the EMA is a
+        // meaningful reference). During warmup, multiplier = 1.0.
+        std::size_t vol_scaling_warmup_min   = 4320;   // 3 days
         // Hold + stale-clear.
         std::int64_t max_hold_ns      = 60LL * 60 * 1'000'000'000;
         std::int64_t startup_grace_ns = 30LL * 60 * 1'000'000'000;
@@ -383,6 +402,71 @@ private:
         // small (30, 60) so this is cheap.
 
         bar_idx_ += 1;
+
+        // Vol-scaled sizing bookkeeping. Update the per-pair vol EMA after
+        // bar_idx_ has been incremented so the std uses the bar just pushed.
+        if (p_.vol_scaling_enabled) {
+            update_pair_vol_();
+        }
+    }
+
+    // Standard deviation of `buf` over the most-recent `W` bars (causal).
+    // Returns 0.0 if we don't have W bars yet. Sample-based (n divisor).
+    double leg_std_(const std::array<double, kHistMins>& buf,
+                     std::size_t W) const noexcept {
+        if (static_cast<std::size_t>(bar_idx_) < W) return 0.0;
+        if (W == 0) return 0.0;
+        double sum = 0.0;
+        double sum_sq = 0.0;
+        for (std::size_t k = 0; k < W; ++k) {
+            const std::size_t idx = static_cast<std::size_t>(
+                (bar_idx_ - 1 - k) % kHistMins);
+            const double r = buf[idx];
+            sum    += r;
+            sum_sq += r * r;
+        }
+        const double n    = static_cast<double>(W);
+        const double mean = sum / n;
+        const double var  = sum_sq / n - mean * mean;
+        return (var > 0.0) ? std::sqrt(var) : 0.0;
+    }
+
+    // Recompute current pair vol (annualized) from last kHistMins bars and
+    // update the EMA. Called from push_bar_ when vol_scaling_enabled.
+    void update_pair_vol_() noexcept {
+        static constexpr double kMinPerYear = 365.0 * 24.0 * 60.0;
+        if (static_cast<std::size_t>(bar_idx_) < kHistMins) return;
+        const double std_a = leg_std_(rA_, kHistMins);
+        const double std_b = leg_std_(rB_, kHistMins);
+        const double pair  = std::max(std_a, std_b) * std::sqrt(kMinPerYear);
+        if (!(pair > 0.0)) return;
+        vol_current_pair_ = pair;
+        // EMA with effective half-life ~ vol_scaling_warmup_min bars
+        // (smoothing time = a few days at 1-min cadence).
+        const double half_life =
+            std::max<std::size_t>(p_.vol_scaling_warmup_min, 60);
+        const double alpha = 1.0 - std::exp(-std::log(2.0) / half_life);
+        if (vol_pair_ema_ <= 0.0) vol_pair_ema_ = pair;
+        else                       vol_pair_ema_ =
+            alpha * pair + (1.0 - alpha) * vol_pair_ema_;
+        ++vol_warmup_count_;
+    }
+
+    // Compute size multiplier for the *next* entry. Returns 1.0 when vol-
+    // scaling is disabled or we don't have a reference yet. Returns 0.0 to
+    // signal "skip this entry" when mult < floor.
+    double vol_size_multiplier_() const noexcept {
+        if (!p_.vol_scaling_enabled)                 return 1.0;
+        if (vol_current_pair_ <= 0.0)                return 1.0;
+        const double ref = (p_.vol_scaling_ref_override > 0.0)
+                            ? p_.vol_scaling_ref_override
+                            : vol_pair_ema_;
+        if (ref <= 0.0)                              return 1.0;
+        if (vol_warmup_count_ < p_.vol_scaling_warmup_min) return 1.0;
+        double mult = vol_current_pair_ / ref;
+        if (mult < p_.vol_scaling_floor)             return 0.0;
+        if (mult > p_.vol_scaling_cap)               mult = p_.vol_scaling_cap;
+        return mult;
     }
 
     // Sliding-window sum of the last `K` bars of buffer `buf` ending at the
@@ -1007,10 +1091,18 @@ private:
         const double pxB_usd = px_B->v * tickB;
         if (!(pxA_usd > 0.0 && pxB_usd > 0.0 && lotA > 0.0 && lotB > 0.0)) return;
 
-        const double notional_A = p_.usd_per_leg;
+        // Vol-scaling: scale notional by current pair vol vs reference.
+        // Multiplier 0.0 means "skip this trade" (vol below floor).
+        const double size_mult = vol_size_multiplier_();
+        if (size_mult <= 0.0) {
+            ++vol_skipped_count_;
+            ++dbg_.reject_qty;
+            return;
+        }
+        const double notional_A = p_.usd_per_leg * size_mult;
         const double notional_B = p_.beta_hedge
-                                  ? p_.usd_per_leg * std::abs(ratio)
-                                  : p_.usd_per_leg;
+                                  ? p_.usd_per_leg * size_mult * std::abs(ratio)
+                                  : p_.usd_per_leg * size_mult;
         const std::int64_t qty_A_lots =
             static_cast<std::int64_t>(std::llround(notional_A / (pxA_usd * lotA)));
         const std::int64_t qty_B_lots =
@@ -1173,6 +1265,17 @@ private:
     double       s_CB_  = 0.0;
     double       s_rA_rB_ = 0.0;     // sum(rA·rB)  for direct β(A|B)
     double       s_rB_rB_ = 0.0;     // sum(rB²)    for direct β(A|B)
+    // Vol-scaled sizing — online EMA of max(annualized 24h vol of leg A,
+    // annualized 24h vol of leg B). Updated each bar push. Used as the
+    // reference when vol_scaling_ref_override == 0.
+    double       vol_pair_ema_      = 0.0;
+    std::size_t  vol_warmup_count_  = 0;
+    // Most-recent computed pair_vol (annualized) — set when push_bar_ has
+    // enough history to compute std over a kHistMins-wide window. Cached so
+    // enter_pair_() can reuse without recomputing.
+    double       vol_current_pair_  = 0.0;
+    // Tracks how many entries we skipped because mult < floor.
+    std::size_t  vol_skipped_count_ = 0;
     // Khandani-Lo realized-PnL self-monitor (ring buffer of bps per trade)
     std::vector<double> regime_buf_;
     std::size_t         regime_head_ = 0;

@@ -219,6 +219,10 @@ def gb_common_flags(cfg: dict, audit: str, manifest: str) -> list[str]:
         ("--pair-lock-cooldown-ns","pair_lock_cooldown_ns"),
         ("--pair-flip-window",    "pair_flip_window"),
         ("--pair-flip-min-bps",   "pair_flip_min_bps"),
+        ("--pair-vol-floor",      "pair_vol_scaling_floor"),
+        ("--pair-vol-cap",        "pair_vol_scaling_cap"),
+        ("--pair-vol-ref",        "pair_vol_scaling_ref_override"),
+        ("--pair-vol-warmup-min", "pair_vol_scaling_warmup_min"),
         ("--pair-max-hold-ns",   "pair_max_hold_ns"),
         ("--pair-trade-log",     "pair_trade_log_csv"),
         ("--pair-label",         "pair_label"),
@@ -234,6 +238,8 @@ def gb_common_flags(cfg: dict, audit: str, manifest: str) -> list[str]:
                 p.parent.mkdir(parents=True, exist_ok=True)
     if sp.get("pair_no_beta_hedge"):
         out += ["--pair-no-beta-hedge"]
+    if sp.get("pair_vol_scaling_enabled"):
+        out += ["--pair-vol-scaling"]
     # Risk
     for flag, key in [
         ("--max-position",        "max_position"),

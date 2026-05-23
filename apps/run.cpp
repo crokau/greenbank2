@@ -119,6 +119,13 @@ struct Flags {
     double      pair_flip_min_bps      = -10.0;
     long long   pair_max_hold_ns    = 60LL * 60 * 1'000'000'000;
     bool        pair_beta_hedge     = true;
+    // Vol-scaled sizing: scale usd_per_leg by max(24h vol leg A, leg B) /
+    // reference, clipped to [floor, cap]. Skip entry below floor.
+    bool        pair_vol_scaling_enabled = false;
+    double      pair_vol_scaling_floor   = 0.5;
+    double      pair_vol_scaling_cap     = 3.0;
+    double      pair_vol_scaling_ref_override = 0.0;
+    long long   pair_vol_scaling_warmup_min   = 4320;   // ~3 days
     std::string pair_trade_log_csv  = "";
     std::string pair_label          = "";
 
@@ -271,6 +278,11 @@ bool parse_flags(int argc, char** argv, int start, Flags& f) {
         else if (match(a, "--pair-flip-min-bps"))     {auto v = need(a); if (!v) return false; f.pair_flip_min_bps     = std::atof(v);  }
         else if (match(a, "--pair-max-hold-ns"))  { auto v = need(a); if (!v) return false; f.pair_max_hold_ns   = std::atoll(v); }
         else if (match(a, "--pair-no-beta-hedge")){ f.pair_beta_hedge = false; }
+        else if (match(a, "--pair-vol-scaling"))  { f.pair_vol_scaling_enabled = true; }
+        else if (match(a, "--pair-vol-floor"))    { auto v = need(a); if (!v) return false; f.pair_vol_scaling_floor = std::atof(v); }
+        else if (match(a, "--pair-vol-cap"))      { auto v = need(a); if (!v) return false; f.pair_vol_scaling_cap   = std::atof(v); }
+        else if (match(a, "--pair-vol-ref"))      { auto v = need(a); if (!v) return false; f.pair_vol_scaling_ref_override = std::atof(v); }
+        else if (match(a, "--pair-vol-warmup-min")) { auto v = need(a); if (!v) return false; f.pair_vol_scaling_warmup_min = std::atoll(v); }
         else if (match(a, "--pair-trade-log"))    { auto v = need(a); if (!v) return false; f.pair_trade_log_csv = v; }
         else if (match(a, "--pair-label"))        { auto v = need(a); if (!v) return false; f.pair_label          = v; }
         else if (match(a, "--seed"))              { auto v = need(a); if (!v) return false; f.seed = std::strtoull(v, nullptr, 10); }
@@ -503,6 +515,11 @@ int run_live_pair(Venue& vn, const Flags& f, gb::AuditLog& audit) {
     sp.flip_min_bps      = f.pair_flip_min_bps;
     sp.usd_per_leg       = f.usd_per_leg;
     sp.beta_hedge        = f.pair_beta_hedge;
+    sp.vol_scaling_enabled       = f.pair_vol_scaling_enabled;
+    sp.vol_scaling_floor         = f.pair_vol_scaling_floor;
+    sp.vol_scaling_cap           = f.pair_vol_scaling_cap;
+    sp.vol_scaling_ref_override  = f.pair_vol_scaling_ref_override;
+    sp.vol_scaling_warmup_min    = static_cast<std::size_t>(f.pair_vol_scaling_warmup_min);
     sp.max_hold_ns       = f.pair_max_hold_ns;
     sp.startup_grace_ns  = f.startup_grace_ns;
     sp.trigger_cooldown_ns = f.trigger_cooldown_ns;
