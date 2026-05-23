@@ -23,7 +23,11 @@
 #include "../poms/manifest.hpp"
 #include "../poms/poms.hpp"
 #include "../poms/risk.hpp"
+#include "../strategies/funding_carry.hpp"
 #include "../strategies/kyle_basket.hpp"
+#include "../strategies/mean_revert_basket.hpp"
+#include "../strategies/pair_dispersion_fade.hpp"
+#include "../strategies/portfolio.hpp"
 #include "../strategies/vwap_sale.hpp"
 #include "../venue/binance_venue.hpp"
 #include "../venue/hl_native_venue.hpp"
@@ -44,6 +48,13 @@ struct Flags {
     std::string log_spec     = "";        // overrides GB_LOG env if non-empty
     bool        no_heartbeat        = false;  // skip 1Hz heartbeat audit lines
     bool        latency_default_sim = false;  // opt back into 5ms lognormal MD/place/cancel/fill
+    // Explicit per-component latency in nanoseconds. -1 = use whatever the
+    // latency-default-sim or zero default would have given. Set ≥ 0 to
+    // override with a constant. Useful to model slow CEX routing (~1-2s).
+    long long   latency_md_ns       = -1;
+    long long   latency_place_ns    = -1;
+    long long   latency_cancel_ns   = -1;
+    long long   latency_fill_ns     = -1;
     // Starting balances: cash in USD, positions as CSV "market_idx:lots,…"
     double      starting_cash       = 0.0;
     std::string starting_positions  = "";
@@ -81,6 +92,35 @@ struct Flags {
     long long   basket_max_hold_ns  = 24LL * 3600 * 1'000'000'000;
     long long   trigger_cooldown_ns = 24LL * 3600 * 1'000'000'000;
     long long   startup_grace_ns    = 30LL * 60 * 1'000'000'000;
+
+    // PairDispersionFade-specific.
+    long long   pair_k_sig          = 30;
+    long long   pair_k_btc          = 60;
+    long long   pair_z_window       = 1440;
+    long long   pair_corr_window    = 1440;
+    double      pair_z_thresh       = 3.0;
+    double      pair_btc_z_thresh   = 1.5;
+    double      pair_corr_max       = 0.74;
+    double      pair_exit_z_thresh  = 0.0;
+    double      pair_entry_z_max    = 0.0;
+    double      pair_stop_z_thresh  = 0.0;
+    long long   pair_regime_window  = 0;
+    double      pair_regime_min_bps = 0.0;
+    long long   pair_regime_stale_ns = 7LL * 24 * 3600 * 1'000'000'000;
+    long long   pair_hold_scale_window = 0;
+    double      pair_hold_scale_lo_bps = -5.0;
+    double      pair_hold_scale_hi_bps = 15.0;
+    double      pair_hold_scale_min    = 0.33;
+    double      pair_hold_scale_max    = 2.0;
+    double      pair_lock_trigger_bps  = 0.0;
+    double      pair_lock_stop_bps     = 20.0;
+    long long   pair_lock_cooldown_ns  = 60LL * 60 * 1'000'000'000;
+    long long   pair_flip_window       = 0;
+    double      pair_flip_min_bps      = -10.0;
+    long long   pair_max_hold_ns    = 60LL * 60 * 1'000'000'000;
+    bool        pair_beta_hedge     = true;
+    std::string pair_trade_log_csv  = "";
+    std::string pair_label          = "";
 
     std::uint64_t seed              = 42;
 
@@ -180,6 +220,10 @@ bool parse_flags(int argc, char** argv, int start, Flags& f) {
         else if (match(a, "--log"))               { auto v = need(a); if (!v) return false; f.log_spec  = v; }
         else if (match(a, "--no-heartbeat"))      { f.no_heartbeat = true; }
         else if (match(a, "--latency-default-sim")) { f.latency_default_sim = true; }
+        else if (match(a, "--latency-md-ns"))     { auto v = need(a); if (!v) return false; f.latency_md_ns     = std::atoll(v); }
+        else if (match(a, "--latency-place-ns"))  { auto v = need(a); if (!v) return false; f.latency_place_ns  = std::atoll(v); }
+        else if (match(a, "--latency-cancel-ns")) { auto v = need(a); if (!v) return false; f.latency_cancel_ns = std::atoll(v); }
+        else if (match(a, "--latency-fill-ns"))   { auto v = need(a); if (!v) return false; f.latency_fill_ns   = std::atoll(v); }
         else if (match(a, "--starting-cash"))       { auto v = need(a); if (!v) return false; f.starting_cash = std::atof(v); }
         else if (match(a, "--starting-positions"))  { auto v = need(a); if (!v) return false; f.starting_positions = v; }
         else if (match(a, "--maker-bps"))           { auto v = need(a); if (!v) return false; f.maker_bps_csv = v; }
@@ -202,6 +246,33 @@ bool parse_flags(int argc, char** argv, int start, Flags& f) {
         else if (match(a, "--trigger-cooldown-ns")){ auto v = need(a); if (!v) return false; f.trigger_cooldown_ns = std::atoll(v); }
         else if (match(a, "--usd-per-leg-csv"))   { auto v = need(a); if (!v) return false; f.usd_per_leg_csv = v; }
         else if (match(a, "--startup-grace-ns"))  { auto v = need(a); if (!v) return false; f.startup_grace_ns = std::atoll(v); }
+        else if (match(a, "--pair-k-sig"))        { auto v = need(a); if (!v) return false; f.pair_k_sig         = std::atoll(v); }
+        else if (match(a, "--pair-k-btc"))        { auto v = need(a); if (!v) return false; f.pair_k_btc         = std::atoll(v); }
+        else if (match(a, "--pair-z-window"))     { auto v = need(a); if (!v) return false; f.pair_z_window      = std::atoll(v); }
+        else if (match(a, "--pair-corr-window"))  { auto v = need(a); if (!v) return false; f.pair_corr_window   = std::atoll(v); }
+        else if (match(a, "--pair-z-thresh"))     { auto v = need(a); if (!v) return false; f.pair_z_thresh      = std::atof(v);  }
+        else if (match(a, "--pair-btc-z-thresh")) { auto v = need(a); if (!v) return false; f.pair_btc_z_thresh  = std::atof(v);  }
+        else if (match(a, "--pair-corr-max"))     { auto v = need(a); if (!v) return false; f.pair_corr_max      = std::atof(v);  }
+        else if (match(a, "--pair-exit-z-thresh")){ auto v = need(a); if (!v) return false; f.pair_exit_z_thresh = std::atof(v);  }
+        else if (match(a, "--pair-entry-z-max"))  { auto v = need(a); if (!v) return false; f.pair_entry_z_max   = std::atof(v);  }
+        else if (match(a, "--pair-stop-z-thresh")){ auto v = need(a); if (!v) return false; f.pair_stop_z_thresh = std::atof(v);  }
+        else if (match(a, "--pair-regime-window")){ auto v = need(a); if (!v) return false; f.pair_regime_window = std::atoll(v); }
+        else if (match(a, "--pair-regime-min-bps")){auto v = need(a); if (!v) return false; f.pair_regime_min_bps= std::atof(v);  }
+        else if (match(a, "--pair-regime-stale-ns")){auto v = need(a); if (!v) return false; f.pair_regime_stale_ns= std::atoll(v); }
+        else if (match(a, "--pair-hold-scale-window")){auto v = need(a); if (!v) return false; f.pair_hold_scale_window= std::atoll(v); }
+        else if (match(a, "--pair-hold-scale-lo-bps")){auto v = need(a); if (!v) return false; f.pair_hold_scale_lo_bps= std::atof(v); }
+        else if (match(a, "--pair-hold-scale-hi-bps")){auto v = need(a); if (!v) return false; f.pair_hold_scale_hi_bps= std::atof(v); }
+        else if (match(a, "--pair-hold-scale-min"))   {auto v = need(a); if (!v) return false; f.pair_hold_scale_min   = std::atof(v); }
+        else if (match(a, "--pair-hold-scale-max"))   {auto v = need(a); if (!v) return false; f.pair_hold_scale_max   = std::atof(v); }
+        else if (match(a, "--pair-lock-trigger-bps")) {auto v = need(a); if (!v) return false; f.pair_lock_trigger_bps = std::atof(v); }
+        else if (match(a, "--pair-lock-stop-bps"))    {auto v = need(a); if (!v) return false; f.pair_lock_stop_bps    = std::atof(v); }
+        else if (match(a, "--pair-lock-cooldown-ns")) {auto v = need(a); if (!v) return false; f.pair_lock_cooldown_ns = std::atoll(v); }
+        else if (match(a, "--pair-flip-window"))      {auto v = need(a); if (!v) return false; f.pair_flip_window      = std::atoll(v); }
+        else if (match(a, "--pair-flip-min-bps"))     {auto v = need(a); if (!v) return false; f.pair_flip_min_bps     = std::atof(v);  }
+        else if (match(a, "--pair-max-hold-ns"))  { auto v = need(a); if (!v) return false; f.pair_max_hold_ns   = std::atoll(v); }
+        else if (match(a, "--pair-no-beta-hedge")){ f.pair_beta_hedge = false; }
+        else if (match(a, "--pair-trade-log"))    { auto v = need(a); if (!v) return false; f.pair_trade_log_csv = v; }
+        else if (match(a, "--pair-label"))        { auto v = need(a); if (!v) return false; f.pair_label          = v; }
         else if (match(a, "--seed"))              { auto v = need(a); if (!v) return false; f.seed = std::strtoull(v, nullptr, 10); }
         else if (match(a, "--markets"))           { auto v = need(a); if (!v) return false; f.markets = v; }
         else if (match(a, "--gateway-bases"))     { auto v = need(a); if (!v) return false; f.gateway_bases = v; }
@@ -351,9 +422,113 @@ int run_live_vwap(Venue& vn, const Flags& f, gb::AuditLog& audit) {
     return 0;
 }
 
+// 3-strategy portfolio: kyle_basket + mean_revert_basket + funding_carry,
+// equal-weighted. Per-strategy params come from f (kyle_basket flags) +
+// defaults for the others — config schema extensions for per-strategy
+// params is a follow-up. Starting capital splits 3-way; each strategy
+// sizes its legs at the same scalar $usd_per_leg (kyle's flag value).
+template <class Venue>
+int run_live_portfolio(Venue& vn, const Flags& f, gb::AuditLog& audit) {
+    using namespace gb;
+    strategies::KyleBasket::Params kp;
+    kp.long_thresh         = f.long_thresh;
+    kp.short_thresh        = f.short_thresh;
+    kp.usd_per_leg         = f.usd_per_leg;
+    kp.k_sl                = f.basket_k_sl;
+    kp.k_tp                = f.basket_k_tp;
+    kp.max_hold_ns         = f.basket_max_hold_ns;
+    kp.trigger_cooldown_ns = f.trigger_cooldown_ns;
+    if (!f.usd_per_leg_csv.empty()) {
+        auto v = split_csv(f.usd_per_leg_csv);
+        for (std::size_t i = 0; i < v.size() && i < kp.usd_per_leg_per_market.size(); ++i)
+            kp.usd_per_leg_per_market[i] = std::atof(v[i].c_str());
+    }
+    kp.startup_grace_ns = f.startup_grace_ns;
+
+    strategies::MeanRevertBasket::Params mp;
+    mp.usd_per_leg = f.usd_per_leg;
+    mp.startup_grace_ns = f.startup_grace_ns;
+
+    strategies::FundingCarry::Params cp;
+    cp.usd_per_leg = f.usd_per_leg;
+    cp.startup_grace_ns = f.startup_grace_ns;
+
+    auto port = strategies::make_portfolio(
+        f.starting_cash > 0 ? f.starting_cash : 100000.0,
+        strategies::EqualWeights<3>{},
+        strategies::KyleBasket{kp},
+        strategies::MeanRevertBasket{mp},
+        strategies::FundingCarry{cp}
+    );
+    auto poms = make_poms(vn, std::move(port), audit,
+        risk::KillSwitch{f.kill_file},
+        risk::MaxPosition{Lots{f.max_position}},
+        risk::MaxOrdersPerSession{static_cast<std::size_t>(f.max_orders_session)},
+        risk::MaxOrderRate{static_cast<std::size_t>(f.max_order_rate)},
+        risk::MaxSpreadTicks{f.max_spread_ticks},
+        build_inv_band(f)
+    );
+    apply_market_specs(poms, f);
+    poms.run();
+    write_summary(poms, f);
+    return 0;
+}
+
+template <class Venue>
+int run_live_pair(Venue& vn, const Flags& f, gb::AuditLog& audit) {
+    using namespace gb;
+    strategies::PairDispersionFade::Params sp;
+    sp.k_sig             = static_cast<std::size_t>(f.pair_k_sig);
+    sp.k_btc             = static_cast<std::size_t>(f.pair_k_btc);
+    sp.z_window          = static_cast<std::size_t>(f.pair_z_window);
+    sp.corr_window       = static_cast<std::size_t>(f.pair_corr_window);
+    sp.z_thresh          = f.pair_z_thresh;
+    sp.btc_z_thresh      = f.pair_btc_z_thresh;
+    sp.corr_max          = f.pair_corr_max;
+    sp.exit_z_thresh     = f.pair_exit_z_thresh;
+    sp.entry_z_max       = f.pair_entry_z_max;
+    sp.stop_z_thresh     = f.pair_stop_z_thresh;
+    sp.regime_window     = static_cast<std::size_t>(f.pair_regime_window);
+    sp.regime_min_bps    = f.pair_regime_min_bps;
+    sp.regime_stale_ns   = f.pair_regime_stale_ns;
+    sp.hold_scale_window = static_cast<std::size_t>(f.pair_hold_scale_window);
+    sp.hold_scale_lo_bps = f.pair_hold_scale_lo_bps;
+    sp.hold_scale_hi_bps = f.pair_hold_scale_hi_bps;
+    sp.hold_scale_min    = f.pair_hold_scale_min;
+    sp.hold_scale_max    = f.pair_hold_scale_max;
+    sp.lock_trigger_bps  = f.pair_lock_trigger_bps;
+    sp.lock_stop_bps     = f.pair_lock_stop_bps;
+    sp.lock_cooldown_ns  = f.pair_lock_cooldown_ns;
+    sp.flip_window       = static_cast<std::size_t>(f.pair_flip_window);
+    sp.flip_min_bps      = f.pair_flip_min_bps;
+    sp.usd_per_leg       = f.usd_per_leg;
+    sp.beta_hedge        = f.pair_beta_hedge;
+    sp.max_hold_ns       = f.pair_max_hold_ns;
+    sp.startup_grace_ns  = f.startup_grace_ns;
+    sp.trigger_cooldown_ns = f.trigger_cooldown_ns;
+    sp.trade_log_csv     = f.pair_trade_log_csv;
+    sp.pair_label        = f.pair_label;
+    strategies::PairDispersionFade strat(std::move(sp));
+
+    auto poms = make_poms(vn, std::move(strat), audit,
+        risk::KillSwitch{f.kill_file},
+        risk::MaxPosition{Lots{f.max_position}},
+        risk::MaxOrdersPerSession{static_cast<std::size_t>(f.max_orders_session)},
+        risk::MaxOrderRate{static_cast<std::size_t>(f.max_order_rate)},
+        risk::MaxSpreadTicks{f.max_spread_ticks},
+        build_inv_band(f)
+    );
+    apply_market_specs(poms, f);
+    poms.run();
+    write_summary(poms, f);
+    return 0;
+}
+
 template <class Venue>
 int run_live(Venue& vn, const Flags& f, gb::AuditLog& audit) {
-    if (f.strategy == "vwap_sale")   return run_live_vwap(vn, f, audit);
+    if (f.strategy == "vwap_sale")             return run_live_vwap(vn, f, audit);
+    if (f.strategy == "portfolio")             return run_live_portfolio(vn, f, audit);
+    if (f.strategy == "pair_dispersion_fade")  return run_live_pair(vn, f, audit);
     return run_live_kyle(vn, f, audit);
 }
 
@@ -414,6 +589,13 @@ int run_sim(const Flags& f) {
     // doesn't change strategy outcomes for the vast majority of backtests.
     // Use `--latency-default-sim` to opt back into the lognormal model.
     if (!f.latency_default_sim) cfg.latency = LatencyModel::zero();
+    // Per-component overrides (constant ns). Any non-negative value replaces
+    // the default model's distribution with a constant. Used to model
+    // realistic CEX routing delays (≈ 1–2s).
+    if (f.latency_md_ns     >= 0) cfg.latency.md     = LatencyDist::constant(f.latency_md_ns);
+    if (f.latency_place_ns  >= 0) cfg.latency.place  = LatencyDist::constant(f.latency_place_ns);
+    if (f.latency_cancel_ns >= 0) cfg.latency.cancel = LatencyDist::constant(f.latency_cancel_ns);
+    if (f.latency_fill_ns   >= 0) cfg.latency.fill   = LatencyDist::constant(f.latency_fill_ns);
     venue::SimVenue sv(std::move(cfg));
 
     return run_live(sv, f, audit);
@@ -577,7 +759,10 @@ int main(int argc, char** argv) {
     // Logging: --log overrides GB_LOG env. Empty → whatever env was.
     if (!f.log_spec.empty()) gb::log::Logger::instance().configure(f.log_spec);
 
-    if (f.strategy != "kyle_basket" && f.strategy != "vwap_sale") {
+    if (f.strategy != "kyle_basket"           &&
+        f.strategy != "vwap_sale"             &&
+        f.strategy != "portfolio"             &&
+        f.strategy != "pair_dispersion_fade") {
         std::fprintf(stderr, "unknown strategy: %s\n", f.strategy.c_str());
         return 2;
     }

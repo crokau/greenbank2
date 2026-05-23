@@ -39,6 +39,7 @@ void run_signal_realized_vol();
 void run_signal_large_trade_momentum();
 void run_poms_risk();
 void run_strategy_kyle_basket();
+void run_strategy_pair_dispersion_fade();
 void run_sim_venue();
 void run_replay_determinism();
 void run_wire();

@@ -165,6 +165,31 @@ preserve `exchange_ts` and `recv_ts` distinctly (non-negotiable #4).
 
 ---
 
+## Cloud workflow — local edits, cloud data
+
+Code edits happen **locally first**, then sync to AWS. Data lives **only**
+in the cloud. The laptop is the source-of-truth for code; the EC2 box is
+the compute + storage layer.
+
+- AWS host: `ec2-35-173-131-12.compute-1.amazonaws.com`, user `ubuntu`,
+  key `~/.ssh/trader1.pem`, code path `~/greenbank2/`.
+- Instance: r7i.2xlarge — 8 vCPU Sapphire Rapids, 61 GB RAM, 2.9 TB disk.
+- One-way rsync, laptop → AWS:
+  ```
+  rsync -az --delete \
+    -e "ssh -i ~/.ssh/trader1.pem" \
+    --exclude=data --exclude=build --exclude=results --exclude=.venv \
+    --exclude=.git --exclude='*.csv' --exclude='*.png' \
+    ~/Documents/GitHub/greenbank2/ \
+    ubuntu@ec2-35-173-131-12.compute-1.amazonaws.com:~/greenbank2/
+  ```
+- **Never reverse-sync code from AWS back to the laptop.** Cloud-only
+  build patches (e.g. gcc-15 fixes) belong in the local CMakeLists.txt.
+- **Never bulk-sync the cloud `data/` or `results/` directories.** To
+  inspect a specific CSV/PNG, scp the single file you want.
+
+---
+
 ## Working with Lachlan
 
 - He's deeply technical. Explain at the level of "queue-position model

@@ -194,6 +194,46 @@ def gb_common_flags(cfg: dict, audit: str, manifest: str) -> list[str]:
     ]:
         if key in sp:
             out += [flag, str(sp[key])]
+    # Strategy (pair_dispersion_fade)
+    for flag, key in [
+        ("--pair-k-sig",         "pair_k_sig"),
+        ("--pair-k-btc",         "pair_k_btc"),
+        ("--pair-z-window",      "pair_z_window"),
+        ("--pair-corr-window",   "pair_corr_window"),
+        ("--pair-z-thresh",      "pair_z_thresh"),
+        ("--pair-btc-z-thresh",  "pair_btc_z_thresh"),
+        ("--pair-corr-max",      "pair_corr_max"),
+        ("--pair-exit-z-thresh", "pair_exit_z_thresh"),
+        ("--pair-entry-z-max",   "pair_entry_z_max"),
+        ("--pair-stop-z-thresh", "pair_stop_z_thresh"),
+        ("--pair-regime-window", "pair_regime_window"),
+        ("--pair-regime-min-bps","pair_regime_min_bps"),
+        ("--pair-regime-stale-ns","pair_regime_stale_ns"),
+        ("--pair-hold-scale-window","pair_hold_scale_window"),
+        ("--pair-hold-scale-lo-bps","pair_hold_scale_lo_bps"),
+        ("--pair-hold-scale-hi-bps","pair_hold_scale_hi_bps"),
+        ("--pair-hold-scale-min", "pair_hold_scale_min"),
+        ("--pair-hold-scale-max", "pair_hold_scale_max"),
+        ("--pair-lock-trigger-bps","pair_lock_trigger_bps"),
+        ("--pair-lock-stop-bps",  "pair_lock_stop_bps"),
+        ("--pair-lock-cooldown-ns","pair_lock_cooldown_ns"),
+        ("--pair-flip-window",    "pair_flip_window"),
+        ("--pair-flip-min-bps",   "pair_flip_min_bps"),
+        ("--pair-max-hold-ns",   "pair_max_hold_ns"),
+        ("--pair-trade-log",     "pair_trade_log_csv"),
+        ("--pair-label",         "pair_label"),
+    ]:
+        if key in sp:
+            out += [flag, str(sp[key])]
+            # mkdir -p the parent dir for any CSV output so gb's fopen
+            # doesn't silently no-op when results/ hasn't been created.
+            if key.endswith("_csv"):
+                p = Path(str(sp[key]))
+                if not p.is_absolute():
+                    p = REPO_ROOT / p
+                p.parent.mkdir(parents=True, exist_ok=True)
+    if sp.get("pair_no_beta_hedge"):
+        out += ["--pair-no-beta-hedge"]
     # Risk
     for flag, key in [
         ("--max-position",        "max_position"),
@@ -554,13 +594,23 @@ def ensure_sim_data(cfg: dict, dry_run: bool = False) -> Path:
     #               OUTPUT_DIR=...
     # Script is itself resumable (skips files that already exist).
     missing = []
+    out_chan_for = {"trades": "trades", "incremental_book_L2": "book"}
     for d in days:
         for m in markets:
             sym = m["symbol"]
             for chan in tardis_channels:
                 p = tardis_raw_path(raw, exch, sym, chan, d)
-                if not p.exists():
-                    missing.append((sym, chan, d, p))
+                if p.exists():
+                    continue
+                # Skip download if canonical already exists for this (sym, day, chan)
+                oc = out_chan_for.get(chan, chan)
+                if (can / sym / f"{d}_{oc}.gbn").exists():
+                    continue
+                missing.append((sym, chan, d, p))
+
+    if missing and os.environ.get("GB_SKIP_DOWNLOAD"):
+        info(f"GB_SKIP_DOWNLOAD set — skipping download of {len(missing)} files")
+        missing = []
 
     if missing and dry_run:
         for sym, chan, d, p in missing:
@@ -569,10 +619,15 @@ def ensure_sim_data(cfg: dict, dry_run: bool = False) -> Path:
         if not dl.exists():
             die(f"download script not found: {dl}  "
                 f"(set sim.download_script in the config)")
-        markets_override = ",".join(f"{exch}|{m['symbol']}" for m in markets)
+        # Only download for symbols where at least one file is actually missing,
+        # not the full configured market list — otherwise the download script
+        # iterates the full date range for every symbol and re-fetches anything
+        # the user/agent has cleaned up to free disk.
+        missing_syms = sorted({m_sym for m_sym, _, _, _ in missing})
+        markets_override = ",".join(f"{exch}|{s}" for s in missing_syms)
         info(f"downloading {len(missing)} missing files via {dl.name} "
              f"({sim['date_start']} → {sim['date_end']}, "
-             f"{len(markets)} symbols × {len(tardis_channels)} channels)")
+             f"{len(missing_syms)} symbols × {len(tardis_channels)} channels)")
         env = os.environ.copy()
         env["MARKETS_OVERRIDE"]    = markets_override
         env["DATA_TYPES_OVERRIDE"] = " ".join(tardis_channels)
@@ -605,10 +660,10 @@ def ensure_sim_data(cfg: dict, dry_run: bool = False) -> Path:
             lot  = float(m["lot"])
             for chan, kind, out_chan in ingest_pairs:
                 src = tardis_raw_path(raw, exch, sym, chan, d)
-                if not src.exists():
+                dst = can / sym / f"{d}_{out_chan}.gbn"
+                if not src.exists() and not dst.exists():
                     info(f"missing raw file (skipped): {src}")
                     continue
-                dst = can / sym / f"{d}_{out_chan}.gbn"
                 if not dst.exists():
                     if dry_run:
                         info(f"would ingest: {src} → {dst}")
@@ -766,6 +821,17 @@ def run_sim(cfg: dict) -> int:
             "--maker-bps", ",".join(str(float(m.get("maker_bps", 2.0))) for m in markets),
             "--taker-bps", ",".join(str(float(m.get("taker_bps", 4.5))) for m in markets),
         ]
+    # Latency overrides (ns) — for modeling realistic exchange routing delays.
+    # Set in config as `sim.latency: { md_ns, place_ns, cancel_ns, fill_ns }`.
+    lat = cfg.get("sim", {}).get("latency", {}) or {}
+    for flag, key in [
+        ("--latency-md-ns",     "md_ns"),
+        ("--latency-place-ns",  "place_ns"),
+        ("--latency-cancel-ns", "cancel_ns"),
+        ("--latency-fill-ns",   "fill_ns"),
+    ]:
+        if key in lat:
+            cmd += [flag, str(int(lat[key]))]
     info(f"gb run --venue sim --source {stage}")
     info(f"  audit: {audit}")
     return subprocess.call(cmd)

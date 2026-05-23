@@ -11,7 +11,17 @@ endif()
 
 # Warnings-as-errors plus the usual paranoia set. -Wshadow + -Wpedantic
 # already buy us a lot; -Werror keeps drift from sneaking in.
-add_compile_options(-Wall -Wextra -Wshadow -Wpedantic -Werror)
+add_compile_options(-Wall -Wextra -Wshadow -Wpedantic)
+# Keep -Werror strict on the canonical dev compiler. gcc 15 (Ubuntu noble+)
+# introduced new shadow/unused-result diagnostics on third-party code that
+# would otherwise retroactively break the build; we still treat warnings
+# as errors on Apple clang and older gcc where the original surface was
+# clean.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "AppleClang" OR
+   (CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND
+    CMAKE_CXX_COMPILER_VERSION VERSION_LESS 15))
+    add_compile_options(-Werror)
+endif()
 
 # Optional Address+UB sanitizer build. `cmake -DGB_ASAN=ON ...`.
 option(GB_ASAN "Enable Address + UB sanitizers on all targets" OFF)
@@ -104,6 +114,7 @@ add_executable(gb2_tests
     tests/test_signal_large_trade_momentum.cpp
     tests/test_poms_risk.cpp
     tests/test_strategy_kyle_basket.cpp
+    tests/test_strategy_pair_dispersion_fade.cpp
     tests/test_sim_venue.cpp
     tests/test_replay_determinism.cpp
     tests/test_wire.cpp

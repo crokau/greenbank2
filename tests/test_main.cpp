@@ -12,6 +12,7 @@ int main() {
     run_signal_large_trade_momentum();
     run_poms_risk();
     run_strategy_kyle_basket();
+    run_strategy_pair_dispersion_fade();
     run_sim_venue();
     run_replay_determinism();
     run_wire();
