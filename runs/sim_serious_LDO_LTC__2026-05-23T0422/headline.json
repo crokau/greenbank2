@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_serious_LDO_LTC__2026-05-23T0422",
+  "config": "Serious-universe pair MR: LDOUSDT vs LTCUSDT. z=5, \u03b2-on-B, 30m hold, latency on, stop=8.0, exit=0.5.",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -9.11,
+  "net_scaled": -182.2,
+  "sharpe": -0.4923,
+  "max_dd": 13.6309,
+  "fills": 284,
+  "days": 717,
+  "trade_rows": 69,
+  "fees": 12.8494,
+  "built_at": "2026-05-23T04:39:19Z"
+}

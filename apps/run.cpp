@@ -2,11 +2,14 @@
 //
 // CLI:
 //   gb run --venue {sim|hyperliquid|binance|mock} --strategy {kyle_basket} [flags]
+//   gb md-collect --markets ... --record-root DIR [flags]
 //   gb dashboard [--prefix PREFIX]
 //   gb compare   --live PREFIX --sim PREFIX
 //
 // Only `sim` is wired end-to-end in v2 today; HL / binance print a guidance
 // message and exit 2 until the live venues land.
+
+int md_collect_main(int argc, char** argv);   // apps/md_collect.cpp
 
 #include <climits>
 #include <cstdio>
@@ -118,6 +121,13 @@ struct Flags {
     long long   pair_flip_window       = 0;
     double      pair_flip_min_bps      = -10.0;
     long long   pair_max_hold_ns    = 60LL * 60 * 1'000'000'000;
+    double      pair_max_loss_usd   = 0.0;
+    double      pair_entry_spread_min_bps = 0.0;
+    double      pair_entry_spread_max_bps = 0.0;
+    bool        pair_skip_saturday  = false;
+    long long   pair_hod_peak_start = -1;
+    long long   pair_hod_peak_end   = -1;
+    double      pair_hod_offpeak_weight = 1.0;
     bool        pair_beta_hedge     = true;
     // Vol-scaled sizing: scale usd_per_leg by max(24h vol leg A, leg B) /
     // reference, clipped to [floor, cap]. Skip entry below floor.
@@ -277,6 +287,13 @@ bool parse_flags(int argc, char** argv, int start, Flags& f) {
         else if (match(a, "--pair-flip-window"))      {auto v = need(a); if (!v) return false; f.pair_flip_window      = std::atoll(v); }
         else if (match(a, "--pair-flip-min-bps"))     {auto v = need(a); if (!v) return false; f.pair_flip_min_bps     = std::atof(v);  }
         else if (match(a, "--pair-max-hold-ns"))  { auto v = need(a); if (!v) return false; f.pair_max_hold_ns   = std::atoll(v); }
+        else if (match(a, "--pair-max-loss-usd")) { auto v = need(a); if (!v) return false; f.pair_max_loss_usd  = std::atof(v);  }
+        else if (match(a, "--pair-entry-spread-min-bps")) { auto v = need(a); if (!v) return false; f.pair_entry_spread_min_bps = std::atof(v); }
+        else if (match(a, "--pair-entry-spread-max-bps")) { auto v = need(a); if (!v) return false; f.pair_entry_spread_max_bps = std::atof(v); }
+        else if (match(a, "--pair-skip-saturday")){ f.pair_skip_saturday = true; }
+        else if (match(a, "--pair-hod-peak-start")){auto v = need(a); if (!v) return false; f.pair_hod_peak_start = std::atoll(v); }
+        else if (match(a, "--pair-hod-peak-end"))  {auto v = need(a); if (!v) return false; f.pair_hod_peak_end   = std::atoll(v); }
+        else if (match(a, "--pair-hod-offpeak-weight")){auto v = need(a); if (!v) return false; f.pair_hod_offpeak_weight = std::atof(v); }
         else if (match(a, "--pair-no-beta-hedge")){ f.pair_beta_hedge = false; }
         else if (match(a, "--pair-vol-scaling"))  { f.pair_vol_scaling_enabled = true; }
         else if (match(a, "--pair-vol-floor"))    { auto v = need(a); if (!v) return false; f.pair_vol_scaling_floor = std::atof(v); }
@@ -521,6 +538,13 @@ int run_live_pair(Venue& vn, const Flags& f, gb::AuditLog& audit) {
     sp.vol_scaling_ref_override  = f.pair_vol_scaling_ref_override;
     sp.vol_scaling_warmup_min    = static_cast<std::size_t>(f.pair_vol_scaling_warmup_min);
     sp.max_hold_ns       = f.pair_max_hold_ns;
+    sp.max_loss_usd      = f.pair_max_loss_usd;
+    sp.entry_spread_min_bps = f.pair_entry_spread_min_bps;
+    sp.entry_spread_max_bps = f.pair_entry_spread_max_bps;
+    sp.skip_saturday     = f.pair_skip_saturday;
+    sp.hod_peak_start_utc= static_cast<int>(f.pair_hod_peak_start);
+    sp.hod_peak_end_utc  = static_cast<int>(f.pair_hod_peak_end);
+    sp.hod_offpeak_weight= f.pair_hod_offpeak_weight;
     sp.startup_grace_ns  = f.startup_grace_ns;
     sp.trigger_cooldown_ns = f.trigger_cooldown_ns;
     sp.trade_log_csv     = f.pair_trade_log_csv;
@@ -768,6 +792,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "use research/scripts/compare_live_sim.py\n");
         return 0;
     }
+    if (sub == "md-collect") return md_collect_main(argc, argv);
     if (sub != "run") { usage(); return 1; }
 
     Flags f;

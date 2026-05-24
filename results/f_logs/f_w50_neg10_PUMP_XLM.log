@@ -1,0 +1,4 @@
+[greenbank] sim data prep: binance-futures 2025-05-15 → 2026-05-15 (366 days × 3 markets, book=SYNTHETIC)
+[greenbank] source: canonical-direct (symlink-staged → 2026-05-22T1104_sim_f_f_w50_neg10_PUMP_XLM, 2199 per-day files in date range)
+[greenbank] gb run --venue sim --source /Users/order66/Documents/GitHub/greenbank2/data/sim_stage/2026-05-22T1104_sim_f_f_w50_neg10_PUMP_XLM
+[greenbank]   audit: /Users/order66/Documents/GitHub/greenbank2/data/results/sim/2026-05-22T1104_sim_f_f_w50_neg10_PUMP_XLM.audit

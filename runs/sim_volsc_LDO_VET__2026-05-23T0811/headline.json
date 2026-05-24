@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_volsc_LDO_VET__2026-05-23T0811",
+  "config": "Serious-universe pair MR: LDOUSDT vs VETUSDT. z=5, \u03b2-on-B, 30m hold, latency on, stop=8.0, exit=0.5. Vol-scaled.",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 2.8584,
+  "net_scaled": 57.168,
+  "sharpe": 0.1542,
+  "max_dd": 25.5708,
+  "fills": 280,
+  "days": 683,
+  "trade_rows": 69,
+  "fees": 15.3926,
+  "built_at": "2026-05-23T08:21:49Z"
+}

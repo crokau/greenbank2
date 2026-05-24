@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trade Labeler</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: #0e1116; color: #d6dae0; }
+  header { padding: 12px 18px; display: flex; gap: 18px; align-items: center; border-bottom: 1px solid #1f2530; }
+  header h1 { font-size: 14px; margin: 0; letter-spacing: 0.4px; color: #8aa1c1; text-transform: uppercase; }
+  select, button { background: #161b22; color: #d6dae0; border: 1px solid #2a323d; border-radius: 4px; padding: 5px 10px; font: inherit; }
+  button:hover { background: #1f2530; cursor: pointer; }
+  #card { padding: 16px 24px; }
+  #meta { display: grid; grid-template-columns: repeat(7, max-content); gap: 18px 28px; padding-bottom: 14px; border-bottom: 1px solid #1f2530; margin-bottom: 12px; }
+  .kv { display: flex; flex-direction: column; gap: 2px; }
+  .kv .k { font-size: 10px; color: #6e7d92; text-transform: uppercase; letter-spacing: 0.5px; }
+  .kv .v { font-size: 14px; color: #e6ebf2; }
+  .pos { color: #58d68d; }
+  .neg { color: #ec7676; }
+  .side-long { color: #58d68d; font-weight: bold; }
+  .side-short { color: #ec7676; font-weight: bold; }
+  #chart { height: 560px; }
+  footer { position: fixed; bottom: 0; left: 0; right: 0; display: flex; justify-content: space-between; padding: 10px 22px; background: #0e1116; border-top: 1px solid #1f2530; font-size: 12px; color: #8aa1c1; }
+  .pill { padding: 2px 8px; border-radius: 10px; background: #1b222c; }
+  #toast { position: fixed; top: 56px; right: 24px; padding: 10px 16px; border-radius: 4px; font-size: 13px; opacity: 0; transition: opacity 0.18s; pointer-events: none; }
+  #toast.good { background: #1c3a26; border: 1px solid #58d68d; color: #58d68d; opacity: 1; }
+  #toast.bad  { background: #3a1c1c; border: 1px solid #ec7676; color: #ec7676; opacity: 1; }
+  #toast.skip { background: #2a2a1c; border: 1px solid #d6cf6c; color: #d6cf6c; opacity: 1; }
+  #empty { padding: 60px; text-align: center; color: #6e7d92; }
+  #empty button { margin-top: 14px; padding: 10px 20px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Trade Labeler</h1>
+  <select id="assetSel"></select>
+  <button id="discoverBtn">Discover trades</button>
+  <span id="discoverStatus" style="color:#6e7d92; font-size:12px;"></span>
+  <span style="flex:1"></span>
+  <span class="pill" id="counts">—</span>
+</header>
+
+<div id="card">
+  <div id="meta"></div>
+  <div id="chart"></div>
+  <div id="empty" style="display:none;">
+    <div id="emptyMsg">No trades available for this asset yet.</div>
+    <button onclick="runDiscovery()">Run discovery</button>
+  </div>
+</div>
+
+<footer>
+  <span>← <b>bad</b>   |   → <b>good</b>   |   ↓ <b>skip</b>   |   <b>U</b> undo last</span>
+  <span id="progress">—</span>
+</footer>
+
+<div id="toast"></div>
+
+<script>
+let currentAsset = null;
+let currentIdx = null;
+let working = false;
+
+async function loadAssets() {
+  const r = await fetch('/api/assets');
+  const assets = await r.json();
+  const sel = document.getElementById('assetSel');
+  sel.innerHTML = '';
+  assets.forEach(a => {
+    const opt = document.createElement('option');
+    opt.value = a.asset;
+    const tag = a.ready ? `${a.labeled}/${a.trades}` : 'no data';
+    opt.textContent = `${a.asset}  (${tag})`;
+    sel.appendChild(opt);
+  });
+  const saved = localStorage.getItem('labeler_asset');
+  if (saved && assets.find(a => a.asset === saved)) sel.value = saved;
+  currentAsset = sel.value;
+  return assets;
+}
+
+function showToast(kind) {
+  const t = document.getElementById('toast');
+  t.className = kind;
+  t.textContent = kind.toUpperCase();
+  clearTimeout(showToast._h);
+  showToast._h = setTimeout(() => { t.className = ''; }, 350);
+}
+
+function fmt(n, d = 6) {
+  if (n === undefined || n === null) return '—';
+  if (Math.abs(n) >= 1) return n.toFixed(d).replace(/\.?0+$/, '');
+  return n.toPrecision(d);
+}
+
+function renderMeta(payload) {
+  const t = payload.trade;
+  const sideCls = t.side === 'long' ? 'side-long' : 'side-short';
+  const pnlCls = t.pnl_pct >= 0 ? 'pos' : 'neg';
+  const meta = document.getElementById('meta');
+  meta.innerHTML = `
+    <div class="kv"><span class="k">Asset</span><span class="v">${payload.asset}</span></div>
+    <div class="kv"><span class="k">Side</span><span class="v ${sideCls}">${t.side.toUpperCase()}</span></div>
+    <div class="kv"><span class="k">Entry</span><span class="v">${t.entry_ts.replace('T',' ').slice(0,16)}<br><small>${fmt(t.entry_px)}</small></span></div>
+    <div class="kv"><span class="k">Exit</span><span class="v">${t.exit_ts.replace('T',' ').slice(0,16)}<br><small>${fmt(t.exit_px)}</small></span></div>
+    <div class="kv"><span class="k">PnL %</span><span class="v ${pnlCls}">${t.pnl_pct.toFixed(2)}%</span></div>
+    <div class="kv"><span class="k">Duration</span><span class="v">${t.duration_min} min</span></div>
+    <div class="kv"><span class="k">Candidate</span><span class="v">${payload.idx + 1} / ${payload.total}</span></div>
+  `;
+}
+
+function renderChart(payload) {
+  const b = payload.bars;
+  const trade = payload.trade;
+  const candles = {
+    x: b.ts, open: b.open, high: b.high, low: b.low, close: b.close,
+    type: 'candlestick',
+    increasing: { line: { color: '#58d68d' }, fillcolor: '#58d68d' },
+    decreasing: { line: { color: '#ec7676' }, fillcolor: '#ec7676' },
+    name: '',
+    xaxis: 'x', yaxis: 'y',
+    showlegend: false,
+  };
+  const vol = {
+    x: b.ts, y: b.volume, type: 'bar',
+    marker: { color: '#3b4250' },
+    xaxis: 'x', yaxis: 'y2',
+    showlegend: false,
+    name: 'vol',
+  };
+  const entry_ms = Date.parse(trade.entry_ts);
+  const exit_ms = Date.parse(trade.exit_ts);
+  const sideColor = trade.side === 'long' ? '#58d68d' : '#ec7676';
+  const entryMark = {
+    x: [entry_ms], y: [trade.entry_px], mode: 'markers+text',
+    marker: { symbol: trade.side === 'long' ? 'triangle-up' : 'triangle-down', color: sideColor, size: 16, line: { color: '#fff', width: 1 } },
+    text: ['ENTRY'], textposition: 'top center', textfont: { color: sideColor, size: 11 },
+    xaxis: 'x', yaxis: 'y', showlegend: false, name: '',
+  };
+  const exitMark = {
+    x: [exit_ms], y: [trade.exit_px], mode: 'markers+text',
+    marker: { symbol: 'x', color: '#f0d050', size: 14, line: { color: '#fff', width: 1 } },
+    text: ['EXIT'], textposition: 'top center', textfont: { color: '#f0d050', size: 11 },
+    xaxis: 'x', yaxis: 'y', showlegend: false, name: '',
+  };
+  const segment = {
+    x: [entry_ms, exit_ms],
+    y: [trade.entry_px, trade.exit_px],
+    mode: 'lines', line: { color: sideColor, width: 2, dash: 'dot' },
+    xaxis: 'x', yaxis: 'y', showlegend: false, name: '',
+  };
+  const layout = {
+    margin: { l: 60, r: 30, t: 20, b: 40 },
+    paper_bgcolor: '#0e1116', plot_bgcolor: '#0e1116',
+    font: { color: '#d6dae0' },
+    xaxis: { rangeslider: { visible: false }, gridcolor: '#1f2530', domain: [0, 1] },
+    yaxis: { gridcolor: '#1f2530', title: 'price', domain: [0.25, 1] },
+    yaxis2: { gridcolor: '#1f2530', title: 'vol', domain: [0, 0.18] },
+    shapes: [
+      { type: 'line', xref: 'x', yref: 'paper', x0: entry_ms, x1: entry_ms, y0: 0, y1: 1, line: { color: sideColor, width: 1, dash: 'dot' } },
+      { type: 'line', xref: 'x', yref: 'paper', x0: exit_ms, x1: exit_ms, y0: 0, y1: 1, line: { color: '#f0d050', width: 1, dash: 'dot' } },
+    ],
+  };
+  Plotly.react('chart', [candles, vol, segment, entryMark, exitMark], layout, { displayModeBar: false, responsive: true });
+}
+
+async function loadNext() {
+  if (working) return;
+  working = true;
+  try {
+    while (true) {
+      const r = await fetch('/api/next/' + currentAsset);
+      const p = await r.json();
+      if (p.done) {
+        document.getElementById('chart').style.display = 'none';
+        document.getElementById('meta').innerHTML = '';
+        const empty = document.getElementById('empty');
+        empty.style.display = 'block';
+        document.getElementById('emptyMsg').textContent =
+          p.reason || `All ${p.total ?? 0} candidates labeled — switch assets or run discovery.`;
+        currentIdx = null;
+        updateProgress(0, 0);
+        return;
+      }
+      if (p.skip) { continue; }
+      document.getElementById('empty').style.display = 'none';
+      document.getElementById('chart').style.display = 'block';
+      currentIdx = p.idx;
+      renderMeta(p);
+      renderChart(p);
+      updateProgress(p.progress, p.total);
+      return;
+    }
+  } finally {
+    working = false;
+  }
+}
+
+function updateProgress(progress, total) {
+  document.getElementById('progress').textContent = `labeled ${progress} / ${total}`;
+  refreshCounts();
+}
+
+async function refreshCounts() {
+  const r = await fetch('/api/assets');
+  const assets = await r.json();
+  const me = assets.find(a => a.asset === currentAsset);
+  if (me) {
+    document.getElementById('counts').textContent =
+      `${me.asset} • good ${me.counts.good}  bad ${me.counts.bad}  skip ${me.counts.skip}`;
+  }
+}
+
+async function sendLabel(label) {
+  if (currentIdx === null) return;
+  showToast(label);
+  await fetch('/api/label', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ asset: currentAsset, idx: currentIdx, label }),
+  });
+  await loadNext();
+}
+
+async function undo() {
+  const r = await fetch('/api/undo/' + currentAsset, { method: 'POST' });
+  const j = await r.json();
+  if (j.ok) await loadNext();
+}
+
+async function runDiscovery() {
+  document.getElementById('discoverStatus').textContent = 'running…';
+  await fetch('/api/discover/' + currentAsset, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ min_move_pct: 1.5, min_pnl_pct: 1.5, max_trades: 500 }),
+  });
+  const poll = async () => {
+    const r = await fetch('/api/status/' + currentAsset);
+    const s = await r.json();
+    document.getElementById('discoverStatus').textContent = JSON.stringify(s);
+    if (s.state === 'running') setTimeout(poll, 2000);
+    else {
+      await loadAssets();
+      document.getElementById('assetSel').value = currentAsset;
+      await loadNext();
+    }
+  };
+  poll();
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'SELECT') return;
+  if (e.key === 'ArrowLeft') { e.preventDefault(); sendLabel('bad'); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); sendLabel('good'); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); sendLabel('skip'); }
+  else if (e.key.toLowerCase() === 'u') { e.preventDefault(); undo(); }
+});
+
+document.getElementById('assetSel').addEventListener('change', async (e) => {
+  currentAsset = e.target.value;
+  localStorage.setItem('labeler_asset', currentAsset);
+  await loadNext();
+});
+
+document.getElementById('discoverBtn').addEventListener('click', runDiscovery);
+
+(async () => {
+  await loadAssets();
+  await loadNext();
+})();
+</script>
+</body>
+</html>

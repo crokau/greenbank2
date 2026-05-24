@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_volsc_DASH_ZEC__2026-05-23T0756",
+  "config": "Serious-universe pair MR: DASHUSDT vs ZECUSDT. z=5, \u03b2-on-B, 30m hold, latency on, stop=8.0, exit=0.5. Vol-scaled.",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 65.0663,
+  "net_scaled": 1301.326,
+  "sharpe": 1.604,
+  "max_dd": 9.3239,
+  "fills": 280,
+  "days": 767,
+  "trade_rows": 65,
+  "fees": 9.4259,
+  "built_at": "2026-05-23T08:11:12Z"
+}

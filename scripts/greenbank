@@ -224,6 +224,12 @@ def gb_common_flags(cfg: dict, audit: str, manifest: str) -> list[str]:
         ("--pair-vol-ref",        "pair_vol_scaling_ref_override"),
         ("--pair-vol-warmup-min", "pair_vol_scaling_warmup_min"),
         ("--pair-max-hold-ns",   "pair_max_hold_ns"),
+        ("--pair-max-loss-usd",  "pair_max_loss_usd"),
+        ("--pair-entry-spread-min-bps", "pair_entry_spread_min_bps"),
+        ("--pair-entry-spread-max-bps", "pair_entry_spread_max_bps"),
+        ("--pair-hod-peak-start", "pair_hod_peak_start_utc"),
+        ("--pair-hod-peak-end",   "pair_hod_peak_end_utc"),
+        ("--pair-hod-offpeak-weight", "pair_hod_offpeak_weight"),
         ("--pair-trade-log",     "pair_trade_log_csv"),
         ("--pair-label",         "pair_label"),
     ]:
@@ -240,6 +246,8 @@ def gb_common_flags(cfg: dict, audit: str, manifest: str) -> list[str]:
         out += ["--pair-no-beta-hedge"]
     if sp.get("pair_vol_scaling_enabled"):
         out += ["--pair-vol-scaling"]
+    if sp.get("pair_skip_saturday"):
+        out += ["--pair-skip-saturday"]
     # Risk
     for flag, key in [
         ("--max-position",        "max_position"),

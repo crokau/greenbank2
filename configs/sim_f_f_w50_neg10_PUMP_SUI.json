@@ -1,0 +1,86 @@
+{
+  "description": "polarity flip: window=50 min=-10 bps",
+  "venue": "sim",
+  "strategy": "pair_dispersion_fade",
+  "seed": 42,
+  "strategy_params": {
+    "usd_per_leg": 100,
+    "pair_k_sig": 30,
+    "pair_k_btc": 60,
+    "pair_z_window": 1440,
+    "pair_corr_window": 1440,
+    "pair_z_thresh": 5.0,
+    "pair_btc_z_thresh": 0.0,
+    "pair_corr_max": 1.0,
+    "pair_max_hold_ns": 1800000000000,
+    "startup_grace_ns": 1800000000000,
+    "trigger_cooldown_ns": 0,
+    "pair_trade_log_csv": "results/f_f_w50_neg10_PUMP_SUI.csv",
+    "pair_label": "PUMP_SUI",
+    "pair_exit_z_thresh": 0.5,
+    "pair_entry_z_max": 0.0,
+    "pair_stop_z_thresh": 8.0,
+    "pair_flip_window": 50,
+    "pair_flip_min_bps": -10
+  },
+  "risk": {
+    "max_position": 50000000,
+    "max_daily_loss": 1000000000.0,
+    "max_notional_today": 10000000000.0,
+    "max_orders_session": 1000000,
+    "max_order_rate": 100,
+    "max_spread_ticks": 1000000,
+    "price_dev_bps": 500
+  },
+  "starting_balance": {
+    "cash_usd": 100000
+  },
+  "kill_file": "/tmp/greenbank.kill",
+  "audit_log": "auto",
+  "manifest": "auto",
+  "summary": "auto",
+  "sim": {
+    "tardis_exchange": "binance-futures",
+    "date_start": "2025-05-15",
+    "date_end": "2026-05-15",
+    "raw_dir": "data/raw",
+    "data_dir": "data/canonical",
+    "download_script": "../GreenBank/scripts/download_tardis.sh",
+    "synthesize_book_from_trades": true,
+    "average_book_period_ms": 1000,
+    "average_book_spread_ticks": 2,
+    "direct_canonical": true,
+    "funding": {
+      "rate_8h_default": 0.0001
+    },
+    "latency": {
+      "md_ns": 100000000,
+      "place_ns": 1500000000,
+      "cancel_ns": 1500000000,
+      "fill_ns": 500000000
+    },
+    "markets": [
+      {
+        "symbol": "BTCUSDT",
+        "tick": 0.1,
+        "lot": 0.001,
+        "maker_bps": 1.8,
+        "taker_bps": 4.5
+      },
+      {
+        "symbol": "PUMPUSDT",
+        "tick": 1e-06,
+        "lot": 1.0,
+        "maker_bps": 1.8,
+        "taker_bps": 4.5
+      },
+      {
+        "symbol": "SUIUSDT",
+        "tick": 0.0001,
+        "lot": 0.1,
+        "maker_bps": 1.8,
+        "taker_bps": 4.5
+      }
+    ]
+  }
+}

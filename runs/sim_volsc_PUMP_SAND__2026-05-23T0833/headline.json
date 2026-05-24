@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_volsc_PUMP_SAND__2026-05-23T0833",
+  "config": "Top-8 quarterly survivor pair spread MR: PUMPUSDT vs SANDUSDT. z>=5, beta-hedged, 30m hold, latency on.  [+stop-loss z=8.0 (Python parity)]. Vol-scaled.",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 29.9059,
+  "net_scaled": 598.1179999999999,
+  "sharpe": 0.8338,
+  "max_dd": 8.6641,
+  "fills": 304,
+  "days": 705,
+  "trade_rows": 69,
+  "fees": 13.5173,
+  "built_at": "2026-05-23T08:44:23Z"
+}

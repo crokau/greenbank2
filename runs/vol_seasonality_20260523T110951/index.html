@@ -1,0 +1,119 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>Vol seasonality — when does vol happen</title>
+<style>
+body { font-family: -apple-system,Helvetica,Arial,sans-serif; max-width: 1400px;
+        margin: 20px auto; padding: 0 20px; color: #222; }
+img { max-width: 100%; border: 1px solid #eee; margin: 8px 0; }
+section { margin: 28px 0; }
+section h2 { border-bottom: 2px solid #1f77b4; padding-bottom: 4px; }
+ul { line-height: 1.6; }
+a.back { display: inline-block; padding: 6px 12px; background: #f0f0f0;
+          border-radius: 4px; text-decoration: none; color: #333; }
+.meta { color: #666; margin-bottom: 16px; }
+.callout { background: #fff7e6; border-left: 4px solid #f0ad4e;
+            padding: 12px 16px; margin: 12px 0; }
+</style></head><body>
+<a class="back" href="../index.html">← all runs</a>
+<h1>When does vol happen? — seasonality analysis</h1>
+<div class="meta">13 symbols, 366 days. RV from 1-min log
+returns. Each symbol normalized to its own annual median = 1.0 before
+aggregation, so a high-vol coin (PUMP) and a low-vol coin (BTC) contribute
+equally to the basket-level pattern.</div>
+
+<section>
+<h2>Headline conclusions</h2>
+<ul><li><b>Hottest hours (UTC):</b> 14:00 (1.45×), 15:00 (1.35×), 16:00 (1.28×), 13:00 (1.22×).</li><li><b>Coolest hours (UTC):</b> 05:00 (0.87×), 23:00 (0.87×), 11:00 (0.86×), 04:00 (0.86×).</li><li><b>Diurnal swing:</b> 69% range between peak hour and trough hour — vol concentrates noticeably during US-overlap and macro-data hours.</li><li><b>Highest-vol weekdays:</b> Mon (1.10×), Tue (1.06×). <b>Lowest:</b> Sun (0.87×), Sat (0.77×).</li><li><b>Weekend effect:</b> Sat/Sun median is 0.82× vs weekday median 1.06× — crypto's 24/7 trading does NOT mute the weekend vol drop seen in equities, it just shifts the floor up.</li><li><b>Highest-vol days of month:</b> day-22 (1.13×), day-17 (1.11×), day-16 (1.11×), day-13 (1.10×), day-11 (1.10×). These cluster around options expiry (25-28) and month-end (~30/31).</li><li><b>Lowest-vol days of month:</b> day-6 (0.92×), day-26 (0.92×), day-28 (0.89×), day-27 (0.89×), day-30 (0.88×).</li><li><b>Practical implication for the pair-MR strategy:</b> z=5 dispersion events are MORE LIKELY during peak vol hours (top-3 hours) and around month-end + options-expiry windows. The vol-scaled basket naturally sizes up here, but adding an explicit time filter (e.g., trade only hours 14-13 UTC) could improve fill quality and reduce noise trades.</li></ul>
+</section>
+
+<section>
+<h2>Hourly pattern — basket median across all symbols × days</h2>
+<img src="hod_basket.png">
+<p>X-axis is UTC hour. Y-axis is realized vol normalized to each symbol's
+own median (so 1.2 means "20% higher vol than this symbol typically delivers").</p>
+</section>
+
+<section>
+<h2>Hourly heatmap — per symbol</h2>
+<img src="hod_heatmap.png">
+<p>Red cells = elevated vol hours for that symbol; green = quiet hours.
+Each row is one symbol, columns are 24 UTC hours.</p>
+</section>
+
+<section>
+<h2>Day of week</h2>
+<img src="dow.png">
+</section>
+
+<section>
+<h2>Day of month</h2>
+<img src="dom.png">
+</section>
+
+<section>
+<h2>Numbers behind the conclusions</h2>
+<pre>hod (sorted high→low, normalized RV)
+hod
+14    1.454
+15    1.348
+16    1.284
+13    1.223
+17    1.161
+18    1.089
+0     1.059
+1     1.051
+19    1.033
+20    1.006
+2     0.986
+12    0.985
+22    0.950
+21    0.947
+8     0.944
+9     0.931
+3     0.900
+7     0.888
+10    0.880
+6     0.875
+5     0.867
+23    0.867
+11    0.864
+4     0.862
+
+dow (Mon=0 ... Sun=6)
+dow
+0    1.096
+1    1.056
+4    1.052
+2    1.048
+3    1.040
+6    0.871
+5    0.768
+
+dom (top 10)
+dom
+22    1.126
+17    1.112
+16    1.106
+13    1.105
+11    1.095
+15    1.061
+19    1.055
+18    1.047
+10    1.044
+5     1.038
+
+dom (bottom 10)
+dom
+24    0.960
+7     0.948
+4     0.947
+29    0.945
+8     0.945
+6     0.925
+26    0.918
+28    0.895
+27    0.889
+30    0.880
+</pre>
+</section>
+</body></html>

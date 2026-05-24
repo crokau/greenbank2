@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_ab_v1_stop_PUMP_SAND__2026-05-23T0453",
+  "config": "Top-8 quarterly survivor pair spread MR: PUMPUSDT vs SANDUSDT. z>=5, beta-hedged, 30m hold, latency on.  [+stop-loss z=8.0 (Python parity)]",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 8.1667,
+  "net_scaled": 163.334,
+  "sharpe": 0.3098,
+  "max_dd": 10.6319,
+  "fills": 304,
+  "days": 705,
+  "trade_rows": 69,
+  "fees": 11.0209,
+  "built_at": "2026-05-23T05:04:51Z"
+}

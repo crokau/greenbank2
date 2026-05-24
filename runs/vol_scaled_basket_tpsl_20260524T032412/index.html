@@ -1,0 +1,64 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>Vol-scaled basket — with ±10% TP/SL</title>
+<style>
+body { font-family: -apple-system,Helvetica,Arial,sans-serif; max-width: 1400px;
+        margin: 20px auto; padding: 0 20px; color: #222; }
+img { max-width: 100%; border: 1px solid #eee; margin: 8px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { border: 1px solid #e0e0e0; padding: 6px 10px; text-align: right;
+        font-feature-settings: 'tnum'; }
+th:first-child, td:first-child { text-align: left; }
+th { background: #f0f0f0; }
+.pos { color: #2ca02c; }
+.neg { color: #d62728; }
+a.back { display: inline-block; padding: 6px 12px; background: #f0f0f0;
+          border-radius: 4px; text-decoration: none; color: #333; }
+section { margin: 28px 0; }
+section h2 { border-bottom: 2px solid #1f77b4; padding-bottom: 4px; }
+.summary { background: #eef; padding: 10px 16px; border-radius: 4px; }
+</style></head><body>
+<a class="back" href="../index.html">← all runs</a>
+<h1>Vol-scaled basket × ±10% TP/SL</h1>
+<div class="summary">
+9 pairs · 635/646 trades kept after vol-floor.<br>
+Without TP/SL: <b class="pos">$+3,916.87</b> (Sh +1.46)<br>
+With TP/SL:    <b class="pos">$+4,481.78</b> (Sh +1.74)<br>
+Δ NET: <b class="pos">$+564.91</b>
+&nbsp;|&nbsp; Δ Sharpe: <b>+0.28</b>
+</div>
+
+<section>
+<h2>Basket equity</h2>
+<img src="basket_equity.png">
+</section>
+
+<section>
+<h2>Per-trade PnL distribution + TP/SL fire lines</h2>
+<img src="bps_distribution.png">
+</section>
+
+<section>
+<h2>Per-pair detail</h2>
+<table><thead><tr>
+<th>pair</th><th>trades</th><th>kept</th><th>TP fired</th><th>SL fired</th>
+<th>baseline equal-size NET</th><th>vol-scaled NET</th><th>vol-scaled + TP/SL</th><th>Δ vs volsc</th>
+</tr></thead><tbody><tr><td>DASH_ZEC</td><td>70</td><td>67</td><td>0.0</td><td>0.0</td><td class="pos">$+908.52</td><td class="pos">$+2,746.34</td><td class="pos">$+2,746.34</td><td class="pos">$+0.00</td></tr><tr><td>PUMP_SUI</td><td>82</td><td>80</td><td>1.0</td><td>1.0</td><td class="pos">$+214.31</td><td class="pos">$+699.45</td><td class="pos">$+591.31</td><td class="neg">$-108.14</td></tr><tr><td>PUMP_VET</td><td>80</td><td>80</td><td>0.0</td><td>0.0</td><td class="pos">$+149.29</td><td class="pos">$+588.13</td><td class="pos">$+588.13</td><td class="pos">$+0.00</td></tr><tr><td>PUMP_SAND</td><td>76</td><td>75</td><td>0.0</td><td>0.0</td><td class="pos">$+163.36</td><td class="pos">$+527.51</td><td class="pos">$+527.51</td><td class="pos">$+0.00</td></tr><tr><td>PUMP_XLM</td><td>75</td><td>71</td><td>0.0</td><td>1.0</td><td class="pos">$+59.88</td><td class="pos">$+323.89</td><td class="pos">$+475.04</td><td class="pos">$+151.15</td></tr><tr><td>1000BONK_XRP</td><td>54</td><td>54</td><td>0.0</td><td>1.0</td><td class="neg">$-92.09</td><td class="neg">$-169.07</td><td class="pos">$+64.40</td><td class="pos">$+233.47</td></tr><tr><td>LDO_VET</td><td>71</td><td>71</td><td>0.0</td><td>0.0</td><td class="pos">$+106.41</td><td class="pos">$+45.44</td><td class="pos">$+45.44</td><td class="pos">$+0.00</td></tr><tr><td>1000BONK_AVAX</td><td>67</td><td>66</td><td>0.0</td><td>1.0</td><td class="neg">$-334.58</td><td class="neg">$-478.14</td><td class="neg">$-189.70</td><td class="pos">$+288.44</td></tr><tr><td>LDO_LTC</td><td>71</td><td>71</td><td>0.0</td><td>0.0</td><td class="neg">$-182.10</td><td class="neg">$-366.69</td><td class="neg">$-366.69</td><td class="pos">$+0.00</td></tr></tbody></table>
+</section>
+
+<section>
+<h2>Method notes</h2>
+<p>The TP/SL is applied as a hard ±10% (= ±1000 bps) clip on
+each trade's per-trade NET in bps of leg-A notional. We cannot reconstruct intra-trade
+prices from the CSV, so this is the strict <em>upper bound</em> on what a real TP/SL
+would deliver:</p>
+<ul>
+  <li>A real TP would have exited at +X% as soon as the spread move touched +X% — possibly
+    earlier than the CSV's exit, freeing capital for the next trade. We don't capture that.</li>
+  <li>A real SL would have closed at -X% sooner — capturing slightly less than the clipped
+    -X% (slippage past stop). We're slightly optimistic on the SL side too.</li>
+</ul>
+<p>For a true backtest, add <code>--pair-tpsl-bps</code> to the strategy and re-run gb. The
+post-hoc here is a fast sanity check on the magnitude.</p>
+</section>
+</body></html>

@@ -98,6 +98,15 @@ public:
         // Upper z-cap on entry: skip entries when |z| exceeds this (genuine
         // breakouts are unlikely to mean-revert in 30 min). 0.0 = disabled.
         double      entry_z_max   = 0.0;
+        // Absolute spread-move filter, complementing the z-score gate:
+        //   trigger requires |δ_now × 1e4| in [entry_spread_min_bps,
+        //   entry_spread_max_bps]
+        // Z = δ / σ. In low-vol regimes σ is small, so a tiny absolute move
+        // can still produce z=5 — but the move isn't worth trading after
+        // ~18 bps of round-trip fees. The min floor filters these out; the
+        // max ceiling skips genuine breakouts. 0.0 = that side disabled.
+        double      entry_spread_min_bps = 0.0;
+        double      entry_spread_max_bps = 0.0;
         // Stop-loss on z escalation: exit when z moves further against us
         // beyond this threshold. Matches Python `stop_thresh=8.0`. 0.0 = off.
         double      stop_z_thresh = 0.0;
@@ -131,6 +140,26 @@ public:
         double       lock_trigger_bps  = 0.0;
         double       lock_stop_bps     = 20.0;   // giveback from peak
         std::int64_t lock_cooldown_ns  = 60LL * 60 * 1'000'000'000;  // 1h
+        // Skip entries on Saturday (UTC). Empirically Saturday is the
+        // quietest day (~0.77× of weekday median vol), so the strategy's z=5
+        // events on Saturday are likelier to be noise than real dislocation.
+        bool        skip_saturday = false;
+        // Hour-of-day sizing weight. If both peak_start and peak_end are
+        // ≥ 0, entries in [peak_start, peak_end] UTC get a multiplier of
+        // 1.0; entries outside that window get hod_offpeak_weight (≤ 1.0).
+        // This is multiplied onto whatever vol-scaling produces — so it
+        // can only REDUCE size, never amplify.
+        // -1 = disabled (multiplier always 1.0).
+        int         hod_peak_start_utc   = -1;
+        int         hod_peak_end_utc     = -1;   // inclusive
+        double      hod_offpeak_weight   = 1.0;
+        // Hard per-trade USD loss cap. If running NET PnL (USD, including
+        // fees-to-date) drops below -max_loss_usd while a position is open,
+        // flatten both legs reduce-only immediately. 0 = disabled.
+        // This caps tail risk independent of the z-based stop_z_thresh,
+        // and is denominated in *base* USD (baseline usd_per_leg = $100),
+        // so it tightens automatically when vol-scaling sizes up.
+        double      max_loss_usd  = 0.0;
         // Polarity flip: when rolling N-trade avg PnL (bps) on the CURRENT
         // polarity drops below `flip_min_bps`, multiply trade direction by
         // −1 and reset the flip buffer. This converts the strategy from
@@ -185,7 +214,14 @@ public:
     static constexpr std::string_view name() noexcept { return "pair_dispersion_fade"; }
 
     PairDispersionFade() = default;
-    explicit PairDispersionFade(Params p) : p_(std::move(p)) {}
+    explicit PairDispersionFade(Params p) : p_(std::move(p)) {
+        // Ring-buffer reads use `(bar_idx_ - 1 - k) % kHistMins`. If
+        // z_window > kHistMins or corr_window > kHistMins, the modulo wraps
+        // and we read overwritten history. Clamp at construction so a
+        // misconfigured JSON can't silently corrupt the signal.
+        if (p_.z_window    > kHistMins) p_.z_window    = kHistMins;
+        if (p_.corr_window > kHistMins) p_.corr_window = kHistMins;
+    }
 
     Params&       params() noexcept       { return p_; }
     const Params& params() const noexcept { return p_; }
@@ -615,6 +651,11 @@ private:
             b.pos = b.intended;
             // Capture entry fill for the diagnostic CSV.
             if (cur_rec_.in_use) {
+                // Stamp the entry timestamp from the *first* entry fill so
+                // CSV hold-time is fill-to-fill, symmetric with exit_ts_ns.
+                if (cur_rec_.entry_ts_ns == 0) {
+                    cur_rec_.entry_ts_ns = f.ts.v;
+                }
                 if (f.mkt.v == kLegA) {
                     cur_rec_.entry_px_a_ticks = f.price.v;
                     cur_rec_.fee_a_usd       += f.fee_usd;
@@ -823,7 +864,8 @@ private:
     // open round-trip using book mid prices. Returns NaN if not both legs
     // are fully entered yet.
     template <class View>
-    double running_pnl_bps_(const View& view) const noexcept {
+    double running_pnl_bps_(const View& view,
+                             double* out_net_usd = nullptr) const noexcept {
         if (!cur_rec_.in_use) return std::numeric_limits<double>::quiet_NaN();
         if (!cur_rec_.entry_a_filled || !cur_rec_.entry_b_filled)
             return std::numeric_limits<double>::quiet_NaN();
@@ -847,6 +889,7 @@ private:
             static_cast<double>(cur_rec_.qty_b.v) * cur_rec_.lot_b;
         const double net_usd = a_pnl_usd + b_pnl_usd
                               - cur_rec_.fee_a_usd - cur_rec_.fee_b_usd;
+        if (out_net_usd) *out_net_usd = net_usd;
         const double notional_a_usd =
             cur_rec_.entry_px_a_ticks * tickA *
             static_cast<double>(cur_rec_.qty_a.v) * cur_rec_.lot_a;
@@ -874,6 +917,18 @@ private:
     template <ActionEmitter E, class View>
     void check_brackets_(TsNs now, E& out, const View& view) noexcept {
         clear_stale_pending_(now, out, view);
+        // Hard per-trade USD loss cap (checked before trailing/z-based exits
+        // so it triggers on the same book update that breached). Caps tail
+        // risk independent of z dynamics — fires whenever realized + unrealized
+        // PnL has dropped below -max_loss_usd while both legs are in.
+        if (p_.max_loss_usd > 0.0 && any_open_()) {
+            double net_usd = 0.0;
+            const double rb = running_pnl_bps_(view, &net_usd);
+            if (std::isfinite(rb) && net_usd <= -p_.max_loss_usd) {
+                flatten_both_(now, out);
+                return;
+            }
+        }
         // Trailing stop: track peak running PnL; once peak reaches
         // lock_trigger_bps, arm. If running PnL drops `lock_stop_bps`
         // below the peak (giveback), flatten and set per-pair cooldown.
@@ -1056,10 +1111,35 @@ private:
             return;
         }
         if (cooldown_active) return;
+
+        // Time-of-day / day-of-week gates.
+        // Compute once here so HoD weighting and Saturday skip share state.
+        int utc_hour = 0, utc_wday = 0;
+        {
+            const std::time_t t_sec = static_cast<std::time_t>(now.v / 1'000'000'000LL);
+            std::tm tm_utc{};
+            gmtime_r(&t_sec, &tm_utc);
+            utc_hour = tm_utc.tm_hour;
+            utc_wday = tm_utc.tm_wday;   // 0 = Sun, 6 = Sat
+        }
+        if (p_.skip_saturday && utc_wday == 6) {
+            ++dbg_.reject_qty; return;
+        }
+
         if (std::abs(z)  < p_.z_thresh)     { ++dbg_.reject_z;    return; }
         // Upper z-cap: skip entries on extreme-tail z (likely breakouts, not
         // reversions). When entry_z_max=0 (default) the gate is off.
         if (p_.entry_z_max > 0.0 && std::abs(z) > p_.entry_z_max) {
+            ++dbg_.reject_z; return;
+        }
+        // Absolute spread-move bounds: the z-score is relative to recent
+        // σ, but tiny absolute moves don't pay fees regardless of z.
+        // Skip entries when |δ_now| is below the floor or above the ceiling.
+        const double abs_delta_bps = std::abs(delta_now) * 1e4;
+        if (p_.entry_spread_min_bps > 0.0 && abs_delta_bps < p_.entry_spread_min_bps) {
+            ++dbg_.reject_z; return;
+        }
+        if (p_.entry_spread_max_bps > 0.0 && abs_delta_bps > p_.entry_spread_max_bps) {
             ++dbg_.reject_z; return;
         }
         if (std::abs(bz) < p_.btc_z_thresh) { ++dbg_.reject_bz;   return; }
@@ -1093,12 +1173,22 @@ private:
 
         // Vol-scaling: scale notional by current pair vol vs reference.
         // Multiplier 0.0 means "skip this trade" (vol below floor).
-        const double size_mult = vol_size_multiplier_();
-        if (size_mult <= 0.0) {
+        const double vol_mult = vol_size_multiplier_();
+        if (vol_mult <= 0.0) {
             ++vol_skipped_count_;
             ++dbg_.reject_qty;
             return;
         }
+        // Hour-of-day weight: ≤ 1.0, multiplies onto vol_mult. Peak window
+        // gets 1.0, off-peak gets hod_offpeak_weight. Disabled if either
+        // bound is < 0.
+        double hod_weight = 1.0;
+        if (p_.hod_peak_start_utc >= 0 && p_.hod_peak_end_utc >= 0) {
+            const bool in_peak = (utc_hour >= p_.hod_peak_start_utc &&
+                                  utc_hour <= p_.hod_peak_end_utc);
+            hod_weight = in_peak ? 1.0 : p_.hod_offpeak_weight;
+        }
+        const double size_mult  = vol_mult * hod_weight;
         const double notional_A = p_.usd_per_leg * size_mult;
         const double notional_B = p_.beta_hedge
                                   ? p_.usd_per_leg * size_mult * std::abs(ratio)
@@ -1160,7 +1250,11 @@ private:
             cur_rec_.in_use     = true;
             lock_armed_         = false;        // reset trailing-lock per trade
             lock_peak_bps_      = -1e18;
-            cur_rec_.entry_ts_ns = now.v;
+            // entry_ts_ns is populated from the FIRST entry fill in on_fill().
+            // Leaving it 0 here ensures the CSV's hold-time
+            // (exit_ts_ns - entry_ts_ns) measures fill-to-fill, symmetric
+            // with exit_ts_ns (which is set on the second exit fill).
+            cur_rec_.entry_ts_ns = 0;
             cur_rec_.z          = z;
             cur_rec_.bz         = bz;
             cur_rec_.corr       = rho;
@@ -1174,6 +1268,12 @@ private:
             cur_rec_.tick_b     = tickB;
             cur_rec_.lot_a      = lotA;
             cur_rec_.lot_b      = lotB;
+            // Defensive: stamp the *trigger-time* book quote as a fallback
+            // so the CSV never has 0 entry prices even if a fill is lost in
+            // a future state-machine change. The real fill price overwrites
+            // these in on_fill.
+            cur_rec_.entry_px_a_ticks = px_A->v;
+            cur_rec_.entry_px_b_ticks = px_B->v;
         }
 
         emit_market_(MarketId{kLegA}, now, sideA, brA.qty, brA.entry_cid, false, out);

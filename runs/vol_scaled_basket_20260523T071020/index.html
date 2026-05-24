@@ -1,0 +1,75 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>Vol-scaled basket — two-fold sizing</title>
+<style>
+body { font-family: -apple-system,Helvetica,Arial,sans-serif; max-width: 1400px;
+        margin: 20px auto; padding: 0 20px; color: #222; }
+img { max-width: 100%; border: 1px solid #eee; margin: 8px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { border: 1px solid #e0e0e0; padding: 6px 10px; text-align: right;
+        font-feature-settings: 'tnum'; }
+th:first-child, td:first-child { text-align: left; }
+th { background: #f0f0f0; }
+.pos { color: #2ca02c; }
+.neg { color: #d62728; }
+a.back { display: inline-block; padding: 6px 12px; background: #f0f0f0;
+          border-radius: 4px; text-decoration: none; color: #333; }
+section { margin: 28px 0; }
+section h2 { border-bottom: 2px solid #1f77b4; padding-bottom: 4px; }
+.summary { background: #eef; padding: 10px 16px; border-radius: 4px;
+            margin: 10px 0; font-size: 14px; }
+.summary b { font-size: 16px; }
+</style></head><body>
+<a class="back" href="../index.html">← all runs</a>
+<h1>Two-fold vol-scaled basket</h1>
+<div class="summary">
+9 pairs · 646 total trades ·
+kept after vol-floor: <b>635</b><br>
+Baseline NET: <b class="pos">$+993.00</b>
+(Sharpe +0.57) &nbsp;→&nbsp;
+Vol-scaled NET: <b class="pos">$+3,916.87</b>
+(Sharpe +1.46)<br>
+Δ NET: <b class="pos">
+$+2,923.87</b>
+&nbsp;|&nbsp; Δ Sharpe: <b>+0.90</b>
+</div>
+
+<section>
+<h2>Basket equity</h2>
+<img src="basket_equity.png">
+<p>Gray = equal-size baseline. Blue = vol-scaled. Green/red shading shows
+where the vol-scaled curve is above/below baseline.</p>
+</section>
+
+<section>
+<h2>Per-pair contribution</h2>
+<img src="per_pair.png">
+<table>
+<thead><tr>
+<th>pair</th><th>trades</th><th>kept</th><th>winrate</th>
+<th>baseline NET</th><th>vol-scaled NET</th><th>Δ</th><th>avg mult</th>
+</tr></thead>
+<tbody><tr><td>DASH_ZEC</td><td>70</td><td>67</td><td>63%</td><td class="pos">$+908.52</td><td class="pos">$+2,746.34</td><td class="pos">$+1,837.82</td><td>1.64×</td></tr><tr><td>PUMP_SUI</td><td>82</td><td>80</td><td>55%</td><td class="pos">$+214.31</td><td class="pos">$+699.45</td><td class="pos">$+485.14</td><td>1.16×</td></tr><tr><td>PUMP_VET</td><td>80</td><td>80</td><td>50%</td><td class="pos">$+149.29</td><td class="pos">$+588.13</td><td class="pos">$+438.84</td><td>1.15×</td></tr><tr><td>PUMP_SAND</td><td>76</td><td>75</td><td>53%</td><td class="pos">$+163.36</td><td class="pos">$+527.51</td><td class="pos">$+364.15</td><td>1.15×</td></tr><tr><td>PUMP_XLM</td><td>75</td><td>71</td><td>55%</td><td class="pos">$+59.88</td><td class="pos">$+323.89</td><td class="pos">$+264.01</td><td>1.13×</td></tr><tr><td>LDO_VET</td><td>71</td><td>71</td><td>58%</td><td class="pos">$+106.41</td><td class="pos">$+45.44</td><td class="neg">$-60.97</td><td>1.03×</td></tr><tr><td>1000BONK_XRP</td><td>54</td><td>54</td><td>59%</td><td class="neg">$-92.09</td><td class="neg">$-169.07</td><td class="neg">$-76.98</td><td>1.07×</td></tr><tr><td>LDO_LTC</td><td>71</td><td>71</td><td>52%</td><td class="neg">$-182.09</td><td class="neg">$-366.69</td><td class="neg">$-184.60</td><td>1.05×</td></tr><tr><td>1000BONK_AVAX</td><td>67</td><td>66</td><td>54%</td><td class="neg">$-334.58</td><td class="neg">$-478.14</td><td class="neg">$-143.56</td><td>1.03×</td></tr></tbody></table>
+</section>
+
+<section>
+<h2>Size multiplier distribution</h2>
+<img src="multipliers.png">
+<p>1.0× = baseline size. Right tail (2-3×) = high-conviction trades.
+The vol floor (skip if own_factor &lt; 0.5) drops the
+left tail entirely.</p>
+</section>
+
+<section>
+<h2>Sizing rule</h2>
+<pre>
+pair_vol(P, day)        = max(daily_RV[A], daily_RV[B])
+own_factor(P, day)      = clip(pair_vol / median(pair_vol of P), 0, 3.0)
+relative_factor(P, day) = clip(pair_vol / mean(pair_vol of all pairs that day),
+                                0.5, 2.0)
+
+skip if own_factor &lt; 0.5
+size_mult = own_factor × relative_factor
+</pre>
+</section>
+</body></html>

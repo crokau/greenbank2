@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_best_PUMP_VET__2026-05-24T0303",
+  "config": "volsc+cap+SkipSat+HoD(13-17,off=0.5)+abs(min=0,max=0)",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 106.8581,
+  "net_scaled": 2137.162,
+  "sharpe": 0.7382,
+  "max_dd": 59.8498,
+  "fills": 304,
+  "days": 703,
+  "trade_rows": 65,
+  "fees": 9.3742,
+  "built_at": "2026-05-24T03:14:57Z"
+}

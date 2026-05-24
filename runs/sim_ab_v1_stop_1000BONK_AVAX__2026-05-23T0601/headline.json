@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_ab_v1_stop_1000BONK_AVAX__2026-05-23T0601",
+  "config": "Top-8 quarterly survivor pair spread MR: 1000BONKUSDT vs AVAXUSDT. z>=5, beta-hedged, 30m hold, latency on.  [+stop-loss z=8.0 (Python parity)]",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -16.7298,
+  "net_scaled": -334.596,
+  "sharpe": -0.564,
+  "max_dd": 19.0721,
+  "fills": 268,
+  "days": 737,
+  "trade_rows": 64,
+  "fees": 12.044,
+  "built_at": "2026-05-23T06:14:00Z"
+}

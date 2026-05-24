@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_ab_v1_stop_1000BONK_XRP__2026-05-23T0547",
+  "config": "Top-8 quarterly survivor pair spread MR: 1000BONKUSDT vs XRPUSDT. z>=5, beta-hedged, 30m hold, latency on.  [+stop-loss z=8.0 (Python parity)]",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -4.6083,
+  "net_scaled": -92.166,
+  "sharpe": -0.2144,
+  "max_dd": 16.6956,
+  "fills": 216,
+  "days": 803,
+  "trade_rows": 52,
+  "fees": 10.7299,
+  "built_at": "2026-05-23T05:58:44Z"
+}

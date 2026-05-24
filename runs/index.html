@@ -1,0 +1,108 @@
+<!doctype html>
+<html><head>
+<meta charset="utf-8">
+<title>greenbank2 — backtest runs</title>
+<style>
+body { font-family: -apple-system,Helvetica,Arial,sans-serif; max-width: 1400px;
+        margin: 20px auto; padding: 0 20px; color: #222; }
+h1 { margin-bottom: 4px; }
+.meta { color: #666; margin-bottom: 16px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { border: 1px solid #e0e0e0; padding: 6px 10px; text-align: right;
+        font-feature-settings: 'tnum'; cursor: pointer; }
+th:first-child, td:first-child { text-align: left; cursor: default; }
+th { background: #f0f0f0; user-select: none; }
+th.sorted-asc::after { content: ' ▲'; }
+th.sorted-desc::after { content: ' ▼'; }
+tr:hover { background: #fafafa; }
+.pos { color: #2ca02c; }
+.neg { color: #d62728; }
+a { color: #1f77b4; text-decoration: none; }
+a:hover { text-decoration: underline; }
+.summary { background: #eef; padding: 10px 16px; border-radius: 4px;
+            margin: 10px 0; font-size: 13px; }
+</style>
+</head><body>
+<h1>greenbank2 backtest runs</h1>
+<div class="meta">refreshed 2026-05-24T05:04:09Z · 31 run(s)</div>
+<div class="summary">
+total runs: 31 · total fills: 10,100 · combined NET @ scale:
+<b class="pos">$+39,508</b>
+</div>
+
+<h2>All runs</h2>
+<table id="runs">
+<thead><tr>
+<th>run_id</th>
+<th>strategy / pair</th>
+<th>scale</th>
+<th>net ($)</th>
+<th>net @ scale ($)</th>
+<th>Sharpe</th>
+<th>max DD ($)</th>
+<th>fills</th>
+<th>days</th>
+<th>fees</th>
+<th>built</th>
+</tr></thead>
+<tbody>
+<tr><td><a href="DASH_ZEC_local_baseline/index.html">DASH_ZEC_local_baseline</a></td><td>pair_dispersion_fade / Serious-universe pair MR: DASHUSDT vs ZECUSDT. z=5, β-on-B, 30m hold, latency on, stop=8.0, exit=0.5.</td><td data-v="20">20×</td><td data-v="45.4479" class="pos">$+45.45</td><td data-v="908.958" class="pos">$+909</td><td data-v="1.7401" class="pos">+1.74</td><td data-v="6.8159">$7</td><td data-v="280">280</td><td data-v="765">765</td><td data-v="8.2492">$8</td><td>2026-05-23T03:07:33Z</td></tr>
+<tr><td><a href="sim_ab_v1_stop_1000BONK_AVAX__2026-05-23T0601/index.html">sim_ab_v1_stop_1000BONK_AVAX__2026-05-23T0601</a></td><td>pair_dispersion_fade / Top-8 quarterly survivor pair spread MR: 1000BONKUSDT vs AVAXUSDT. z>=5, beta-hedged, 30m hold, latency on.  [+stop-loss z=8.0 (Python parity)]</td><td data-v="20">20×</td><td data-v="-16.7298" class="neg">$-16.73</td><td data-v="-334.596" class="neg">$-335</td><td data-v="-0.564" class="neg">-0.56</td><td data-v="19.0721">$19</td><td data-v="268">268</td><td data-v="737">737</td><td data-v="12.044">$12</td><td>2026-05-23T06:14:00Z</td></tr>
+<tr><td><a href="sim_ab_v1_stop_1000BONK_XRP__2026-05-23T0547/index.html">sim_ab_v1_stop_1000BONK_XRP__2026-05-23T0547</a></td><td>pair_dispersion_fade / Top-8 quarterly survivor pair spread MR: 1000BONKUSDT vs XRPUSDT. z>=5, beta-hedged, 30m hold, latency on.  [+stop-loss z=8.0 (Python parity)]</td><td data-v="20">20×</td><td data-v="-4.6083" class="neg">$-4.61</td><td data-v="-92.166" class="neg">$-92</td><td data-v="-0.2144" class="neg">-0.21</td><td data-v="16.6956">$17</td><td data-v="216">216</td><td data-v="803">803</td><td data-v="10.7299">$11</td><td>2026-05-23T05:58:44Z</td></tr>
+<tr><td><a href="sim_ab_v1_stop_PUMP_SAND__2026-05-23T0453/index.html">sim_ab_v1_stop_PUMP_SAND__2026-05-23T0453</a></td><td>pair_dispersion_fade / Top-8 quarterly survivor pair spread MR: PUMPUSDT vs SANDUSDT. z>=5, beta-hedged, 30m hold, latency on.  [+stop-loss z=8.0 (Python parity)]</td><td data-v="20">20×</td><td data-v="8.1667" class="pos">$+8.17</td><td data-v="163.334" class="pos">$+163</td><td data-v="0.3098" class="pos">+0.31</td><td data-v="10.6319">$11</td><td data-v="304">304</td><td data-v="705">705</td><td data-v="11.0209">$11</td><td>2026-05-23T05:04:51Z</td></tr>
+<tr><td><a href="sim_ab_v1_stop_PUMP_SUI__2026-05-23T0524/index.html">sim_ab_v1_stop_PUMP_SUI__2026-05-23T0524</a></td><td>pair_dispersion_fade / Top-8 quarterly survivor pair spread MR: PUMPUSDT vs SUIUSDT. z>=5, beta-hedged, 30m hold, latency on.  [+stop-loss z=8.0 (Python parity)]</td><td data-v="20">20×</td><td data-v="10.7081" class="pos">$+10.71</td><td data-v="214.162" class="pos">$+214</td><td data-v="0.3879" class="pos">+0.39</td><td data-v="12.2058">$12</td><td data-v="328">328</td><td data-v="737">737</td><td data-v="11.1105">$11</td><td>2026-05-23T05:36:06Z</td></tr>
+<tr><td><a href="sim_ab_v1_stop_PUMP_VET__2026-05-23T0441/index.html">sim_ab_v1_stop_PUMP_VET__2026-05-23T0441</a></td><td>pair_dispersion_fade / Top-8 quarterly survivor pair spread MR: PUMPUSDT vs VETUSDT. z>=5, beta-hedged, 30m hold, latency on.  [+stop-loss z=8.0 (Python parity)]</td><td data-v="20">20×</td><td data-v="7.4584" class="pos">$+7.46</td><td data-v="149.168" class="pos">$+149</td><td data-v="0.2817" class="pos">+0.28</td><td data-v="10.0401">$10</td><td data-v="320">320</td><td data-v="703">703</td><td data-v="11.6215">$12</td><td>2026-05-23T04:51:55Z</td></tr>
+<tr><td><a href="sim_ab_v1_stop_PUMP_XLM__2026-05-23T0507/index.html">sim_ab_v1_stop_PUMP_XLM__2026-05-23T0507</a></td><td>pair_dispersion_fade / Top-8 quarterly survivor pair spread MR: PUMPUSDT vs XLMUSDT. z>=5, beta-hedged, 30m hold, latency on.  [+stop-loss z=8.0 (Python parity)]</td><td data-v="20">20×</td><td data-v="2.9878" class="pos">$+2.99</td><td data-v="59.756" class="pos">$+60</td><td data-v="0.0875" class="pos">+0.09</td><td data-v="17.1922">$17</td><td data-v="300">300</td><td data-v="731">731</td><td data-v="10.8763">$11</td><td>2026-05-23T05:18:56Z</td></tr>
+<tr><td><a href="sim_best_DASH_ZEC__2026-05-24T0223/index.html">sim_best_DASH_ZEC__2026-05-24T0223</a></td><td>pair_dispersion_fade / volsc+cap+SkipSat+HoD(13-17,off=0.5)+abs(min=0,max=0)</td><td data-v="20">20×</td><td data-v="34.5005" class="pos">$+34.50</td><td data-v="690.01" class="pos">$+690</td><td data-v="1.547" class="pos">+1.55</td><td data-v="4.7072">$5</td><td data-v="244">244</td><td data-v="767">767</td><td data-v="5.1749">$5</td><td>2026-05-24T02:52:54Z</td></tr>
+<tr><td><a href="sim_best_LDO_VET__2026-05-24T0252/index.html">sim_best_LDO_VET__2026-05-24T0252</a></td><td>pair_dispersion_fade / volsc+cap+SkipSat+HoD(13-17,off=0.5)+abs(min=0,max=0)</td><td data-v="20">20×</td><td data-v="138.3933" class="pos">$+138.39</td><td data-v="2767.866" class="pos">$+2,768</td><td data-v="0.7748" class="pos">+0.77</td><td data-v="29.8276">$30</td><td data-v="280">280</td><td data-v="683">683</td><td data-v="11.0192">$11</td><td>2026-05-24T03:03:51Z</td></tr>
+<tr><td><a href="sim_best_PUMP_VET__2026-05-24T0303/index.html">sim_best_PUMP_VET__2026-05-24T0303</a></td><td>pair_dispersion_fade / volsc+cap+SkipSat+HoD(13-17,off=0.5)+abs(min=0,max=0)</td><td data-v="20">20×</td><td data-v="106.8581" class="pos">$+106.86</td><td data-v="2137.162" class="pos">$+2,137</td><td data-v="0.7382" class="pos">+0.74</td><td data-v="59.8498">$60</td><td data-v="304">304</td><td data-v="703">703</td><td data-v="9.3742">$9</td><td>2026-05-24T03:14:57Z</td></tr>
+<tr><td><a href="sim_serious_DASH_ZEC__2026-05-23T0427/index.html">sim_serious_DASH_ZEC__2026-05-23T0427</a></td><td>pair_dispersion_fade / Serious-universe pair MR: DASHUSDT vs ZECUSDT. z=5, β-on-B, 30m hold, latency on, stop=8.0, exit=0.5.</td><td data-v="20">20×</td><td data-v="45.4408" class="pos">$+45.44</td><td data-v="908.816" class="pos">$+909</td><td data-v="1.7375" class="pos">+1.74</td><td data-v="6.8159">$7</td><td data-v="280">280</td><td data-v="767">767</td><td data-v="8.2495">$8</td><td>2026-05-23T04:39:19Z</td></tr>
+<tr><td><a href="sim_serious_LDO_LTC__2026-05-23T0422/index.html">sim_serious_LDO_LTC__2026-05-23T0422</a></td><td>pair_dispersion_fade / Serious-universe pair MR: LDOUSDT vs LTCUSDT. z=5, β-on-B, 30m hold, latency on, stop=8.0, exit=0.5.</td><td data-v="20">20×</td><td data-v="-9.11" class="neg">$-9.11</td><td data-v="-182.2" class="neg">$-182</td><td data-v="-0.4923" class="neg">-0.49</td><td data-v="13.6309">$14</td><td data-v="284">284</td><td data-v="717">717</td><td data-v="12.8494">$13</td><td>2026-05-23T04:39:19Z</td></tr>
+<tr><td><a href="sim_serious_LDO_VET__2026-05-23T0427/index.html">sim_serious_LDO_VET__2026-05-23T0427</a></td><td>pair_dispersion_fade / Serious-universe pair MR: LDOUSDT vs VETUSDT. z=5, β-on-B, 30m hold, latency on, stop=8.0, exit=0.5.</td><td data-v="20">20×</td><td data-v="5.3192" class="pos">$+5.32</td><td data-v="106.38400000000001" class="pos">$+106</td><td data-v="0.3757" class="pos">+0.38</td><td data-v="11.1113">$11</td><td data-v="284">284</td><td data-v="683">683</td><td data-v="13.1571">$13</td><td>2026-05-23T04:39:19Z</td></tr>
+<tr><td><a href="sim_volsc_DASH_ZEC__2026-05-23T0756/index.html">sim_volsc_DASH_ZEC__2026-05-23T0756</a></td><td>pair_dispersion_fade / Serious-universe pair MR: DASHUSDT vs ZECUSDT. z=5, β-on-B, 30m hold, latency on, stop=8.0, exit=0.5. Vol-scaled.</td><td data-v="20">20×</td><td data-v="65.0663" class="pos">$+65.07</td><td data-v="1301.326" class="pos">$+1,301</td><td data-v="1.604" class="pos">+1.60</td><td data-v="9.3239">$9</td><td data-v="280">280</td><td data-v="767">767</td><td data-v="9.4259">$9</td><td>2026-05-23T08:11:12Z</td></tr>
+<tr><td><a href="sim_volsc_LDO_VET__2026-05-23T0811/index.html">sim_volsc_LDO_VET__2026-05-23T0811</a></td><td>pair_dispersion_fade / Serious-universe pair MR: LDOUSDT vs VETUSDT. z=5, β-on-B, 30m hold, latency on, stop=8.0, exit=0.5. Vol-scaled.</td><td data-v="20">20×</td><td data-v="2.8584" class="pos">$+2.86</td><td data-v="57.168" class="pos">$+57</td><td data-v="0.1542" class="pos">+0.15</td><td data-v="25.5708">$26</td><td data-v="280">280</td><td data-v="683">683</td><td data-v="15.3926">$15</td><td>2026-05-23T08:21:49Z</td></tr>
+<tr><td><a href="sim_volsc_PUMP_SAND__2026-05-23T0833/index.html">sim_volsc_PUMP_SAND__2026-05-23T0833</a></td><td>pair_dispersion_fade / Top-8 quarterly survivor pair spread MR: PUMPUSDT vs SANDUSDT. z>=5, beta-hedged, 30m hold, latency on.  [+stop-loss z=8.0 (Python parity)]. Vol-scaled.</td><td data-v="20">20×</td><td data-v="29.9059" class="pos">$+29.91</td><td data-v="598.1179999999999" class="pos">$+598</td><td data-v="0.8338" class="pos">+0.83</td><td data-v="8.6641">$9</td><td data-v="304">304</td><td data-v="705">705</td><td data-v="13.5173">$14</td><td>2026-05-23T08:44:23Z</td></tr>
+<tr><td><a href="sim_volsc_PUMP_SUI__2026-05-23T0856/index.html">sim_volsc_PUMP_SUI__2026-05-23T0856</a></td><td>pair_dispersion_fade / Top-8 quarterly survivor pair spread MR: PUMPUSDT vs SUIUSDT. z>=5, beta-hedged, 30m hold, latency on.  [+stop-loss z=8.0 (Python parity)]. Vol-scaled.</td><td data-v="20">20×</td><td data-v="46.5338" class="pos">$+46.53</td><td data-v="930.6759999999999" class="pos">$+931</td><td data-v="0.8926" class="pos">+0.89</td><td data-v="15.2521">$15</td><td data-v="328">328</td><td data-v="737">737</td><td data-v="13.2053">$13</td><td>2026-05-23T09:10:08Z</td></tr>
+<tr><td><a href="sim_volsc_PUMP_VET__2026-05-23T0821/index.html">sim_volsc_PUMP_VET__2026-05-23T0821</a></td><td>pair_dispersion_fade / Top-8 quarterly survivor pair spread MR: PUMPUSDT vs VETUSDT. z>=5, beta-hedged, 30m hold, latency on.  [+stop-loss z=8.0 (Python parity)]. Vol-scaled.</td><td data-v="20">20×</td><td data-v="29.6401" class="pos">$+29.64</td><td data-v="592.802" class="pos">$+593</td><td data-v="0.8018" class="pos">+0.80</td><td data-v="10.3953">$10</td><td data-v="320">320</td><td data-v="703">703</td><td data-v="14.1877">$14</td><td>2026-05-23T08:33:00Z</td></tr>
+<tr><td><a href="sim_volsc_PUMP_XLM__2026-05-23T0844/index.html">sim_volsc_PUMP_XLM__2026-05-23T0844</a></td><td>pair_dispersion_fade / Top-8 quarterly survivor pair spread MR: PUMPUSDT vs XLMUSDT. z>=5, beta-hedged, 30m hold, latency on.  [+stop-loss z=8.0 (Python parity)]. Vol-scaled.</td><td data-v="20">20×</td><td data-v="17.0335" class="pos">$+17.03</td><td data-v="340.67" class="pos">$+341</td><td data-v="0.4279" class="pos">+0.43</td><td data-v="21.3738">$21</td><td data-v="300">300</td><td data-v="731">731</td><td data-v="13.4888">$13</td><td>2026-05-23T08:56:24Z</td></tr>
+<tr><td><a href="sim_volsccap_DASH_ZEC__2026-05-23T0952/index.html">sim_volsccap_DASH_ZEC__2026-05-23T0952</a></td><td>pair_dispersion_fade / Serious-universe pair MR: DASHUSDT vs ZECUSDT. z=5, β-on-B, 30m hold, latency on, stop=8.0, exit=0.5. Vol-scaled. Max-loss $13.34.</td><td data-v="20">20×</td><td data-v="54.5927" class="pos">$+54.59</td><td data-v="1091.854" class="pos">$+1,092</td><td data-v="1.426" class="pos">+1.43</td><td data-v="27.1186">$27</td><td data-v="288">288</td><td data-v="767">767</td><td data-v="9.8396">$10</td><td>2026-05-23T11:21:11Z</td></tr>
+<tr><td><a href="sim_volsccap_LDO_VET__2026-05-23T1007/index.html">sim_volsccap_LDO_VET__2026-05-23T1007</a></td><td>pair_dispersion_fade / Serious-universe pair MR: LDOUSDT vs VETUSDT. z=5, β-on-B, 30m hold, latency on, stop=8.0, exit=0.5. Vol-scaled. Max-loss $13.34.</td><td data-v="20">20×</td><td data-v="259.7073" class="pos">$+259.71</td><td data-v="5194.146" class="pos">$+5,194</td><td data-v="0.7631" class="pos">+0.76</td><td data-v="48.0057">$48</td><td data-v="292">292</td><td data-v="683">683</td><td data-v="17.1334">$17</td><td>2026-05-23T10:18:27Z</td></tr>
+<tr><td><a href="sim_volsccap_PUMP_SAND__2026-05-23T1029/index.html">sim_volsccap_PUMP_SAND__2026-05-23T1029</a></td><td>pair_dispersion_fade / Top-8 quarterly survivor pair spread MR: PUMPUSDT vs SANDUSDT. z>=5, beta-hedged, 30m hold, latency on.  [+stop-loss z=8.0 (Python parity)]. Vol-scaled. Max-loss $13.34.</td><td data-v="20">20×</td><td data-v="118.7926" class="pos">$+118.79</td><td data-v="2375.852" class="pos">$+2,376</td><td data-v="0.8045" class="pos">+0.80</td><td data-v="72.5126">$73</td><td data-v="320">320</td><td data-v="705">705</td><td data-v="15.469">$15</td><td>2026-05-23T10:40:30Z</td></tr>
+<tr><td><a href="sim_volsccap_PUMP_SUI__2026-05-23T1052/index.html">sim_volsccap_PUMP_SUI__2026-05-23T1052</a></td><td>pair_dispersion_fade / Top-8 quarterly survivor pair spread MR: PUMPUSDT vs SUIUSDT. z>=5, beta-hedged, 30m hold, latency on.  [+stop-loss z=8.0 (Python parity)]. Vol-scaled. Max-loss $13.34.</td><td data-v="20">20×</td><td data-v="10.5303" class="pos">$+10.53</td><td data-v="210.606" class="pos">$+211</td><td data-v="0.3137" class="pos">+0.31</td><td data-v="77.1746">$77</td><td data-v="352">352</td><td data-v="737">737</td><td data-v="15.84">$16</td><td>2026-05-23T11:06:03Z</td></tr>
+<tr><td><a href="sim_volsccap_PUMP_VET__2026-05-23T1018/index.html">sim_volsccap_PUMP_VET__2026-05-23T1018</a></td><td>pair_dispersion_fade / Top-8 quarterly survivor pair spread MR: PUMPUSDT vs VETUSDT. z>=5, beta-hedged, 30m hold, latency on.  [+stop-loss z=8.0 (Python parity)]. Vol-scaled. Max-loss $13.34.</td><td data-v="20">20×</td><td data-v="288.384" class="pos">$+288.38</td><td data-v="5767.68" class="pos">$+5,768</td><td data-v="0.7616" class="pos">+0.76</td><td data-v="51.9684">$52</td><td data-v="344">344</td><td data-v="703">703</td><td data-v="17.0222">$17</td><td>2026-05-23T10:29:22Z</td></tr>
+<tr><td><a href="sim_volsccap_PUMP_XLM__2026-05-23T1040/index.html">sim_volsccap_PUMP_XLM__2026-05-23T1040</a></td><td>pair_dispersion_fade / Top-8 quarterly survivor pair spread MR: PUMPUSDT vs XLMUSDT. z>=5, beta-hedged, 30m hold, latency on.  [+stop-loss z=8.0 (Python parity)]. Vol-scaled. Max-loss $13.34.</td><td data-v="20">20×</td><td data-v="212.1645" class="pos">$+212.16</td><td data-v="4243.29" class="pos">$+4,243</td><td data-v="0.8236" class="pos">+0.82</td><td data-v="53.7373">$54</td><td data-v="320">320</td><td data-v="731">731</td><td data-v="15.8403">$16</td><td>2026-05-23T10:52:23Z</td></tr>
+<tr><td><a href="vol_overlay_ZEC_DASHZEC_20260523T070309/index.html">vol_overlay_ZEC_DASHZEC_20260523T070309</a></td><td>analysis / ZECUSDT RV overlay × DASH_ZEC strategy</td><td data-v="20">20×</td><td data-v="45.42600300000001" class="pos">$+45.43</td><td data-v="908.5200600000002" class="pos">$+909</td><td data-v="0" class="pos">+0.00</td><td data-v="0">$0</td><td data-v="140">140</td><td data-v="366">366</td><td data-v="8.249537">$8</td><td>2026-05-23T07:03:46Z</td></tr>
+<tr><td><a href="vol_scaled_basket_20260523T071020/index.html">vol_scaled_basket_20260523T071020</a></td><td>analysis / two-fold vol-scaled basket</td><td data-v="20">20×</td><td data-v="49.64995060000001" class="pos">$+49.65</td><td data-v="3916.8689271782705" class="pos">$+3,917</td><td data-v="1.4629909121950164" class="pos">+1.46</td><td data-v="-1491.4806153097068">$-1,491</td><td data-v="1270">1,270</td><td data-v="363">363</td><td data-v="0">$0</td><td>2026-05-23T07:28:37Z</td></tr>
+<tr><td><a href="vol_scaled_basket_tpsl_20260524T032412/index.html">vol_scaled_basket_tpsl_20260524T032412</a></td><td>analysis / vol-scaled basket + ±10% TP/SL (post-hoc)</td><td data-v="20">20×</td><td data-v="66.01359876000001" class="pos">$+66.01</td><td data-v="4481.776827923382" class="pos">$+4,482</td><td data-v="1.7415026197588228" class="pos">+1.74</td><td data-v="-1491.4806153097068">$-1,491</td><td data-v="1270">1,270</td><td data-v="363">363</td><td data-v="0">$0</td><td>2026-05-24T03:46:04Z</td></tr>
+<tr><td><a href="vol_seasonality_20260523T110951/index.html">vol_seasonality_20260523T110951</a></td><td>analysis / vol seasonality — HoD / DoW / DoM</td><td data-v="1">1×</td><td data-v="0" class="pos">$+0.00</td><td data-v="0" class="pos">$+0</td><td data-v="0" class="pos">+0.00</td><td data-v="0">$0</td><td data-v="0">0</td><td data-v="0">0</td><td data-v="0">$0</td><td>2026-05-23T11:36:25Z</td></tr>
+<tr><td><a href="vol_seasonality_v2_20260524T013436/index.html">vol_seasonality_v2_20260524T013436</a></td><td>analysis / vol seasonality — HoD / DoW / DoM</td><td data-v="1">1×</td><td data-v="0" class="pos">$+0.00</td><td data-v="0" class="pos">$+0</td><td data-v="0" class="pos">+0.00</td><td data-v="0">$0</td><td data-v="0">0</td><td data-v="0">0</td><td data-v="0">$0</td><td>2026-05-24T02:17:37Z</td></tr>
+<tr><td><a href="vol_study_20260523T062928/index.html">vol_study_20260523T062928</a></td><td>analysis / vol study — RV + forward-RV</td><td data-v="1">1×</td><td data-v="0" class="pos">$+0.00</td><td data-v="0" class="pos">$+0</td><td data-v="0" class="pos">+0.00</td><td data-v="0">$0</td><td data-v="0">0</td><td data-v="17">17</td><td data-v="0">$0</td><td>2026-05-23T06:29:28Z</td></tr>
+</tbody></table>
+
+<script>
+const tbl = document.getElementById('runs');
+const ths = tbl.tHead.rows[0].cells;
+for (let i = 1; i < ths.length; i++) {
+    ths[i].addEventListener('click', () => sortBy(i));
+}
+function sortBy(col) {
+    const tb   = tbl.tBodies[0];
+    const rows = Array.from(tb.rows);
+    const asc  = !(ths[col].classList.contains('sorted-asc'));
+    rows.sort((a, b) => {
+        const va = parse(a.cells[col].dataset.v || a.cells[col].innerText);
+        const vb = parse(b.cells[col].dataset.v || b.cells[col].innerText);
+        return asc ? (va > vb ? 1 : -1) : (va < vb ? 1 : -1);
+    });
+    rows.forEach(r => tb.appendChild(r));
+    for (const th of ths) th.classList.remove('sorted-asc', 'sorted-desc');
+    ths[col].classList.add(asc ? 'sorted-asc' : 'sorted-desc');
+}
+function parse(s) {
+    const n = parseFloat(s.replace(/[^0-9.eE+-]/g, ''));
+    return isNaN(n) ? s : n;
+}
+// initial sort: Sharpe desc
+sortBy(5); sortBy(5);
+</script>
+</body></html>

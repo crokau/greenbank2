@@ -44,9 +44,14 @@ namespace gb::venue::hlnative {
 
 namespace {
 
+// Wall-clock nanoseconds since the Unix epoch. Used for both recv_ts
+// (so it's directly comparable to Tardis `local_timestamp`) and for
+// exchange_ts on HL frames that don't carry their own timestamp (the
+// activeAssetCtx channel — funding / OI / mark — has no `time` field).
 std::int64_t now_ns() noexcept {
     using namespace std::chrono;
-    return duration_cast<nanoseconds>(steady_clock::now().time_since_epoch()).count();
+    return duration_cast<nanoseconds>(
+        system_clock::now().time_since_epoch()).count();
 }
 
 double parse_d(const mj::Value& v, double dflt = 0.0) noexcept {
@@ -192,10 +197,14 @@ void MdClient::dispatch_frame(const std::string& json) {
         if (!levels.is_array() || levels.size() < 2) return;
 
         // First frame for this coin: emit a full BookSnapshot, prime mirror.
+        // BookSnapshot has a single `ts` field which the Recorder copies into
+        // both exchange_ts_ns and recv_ts_ns. Use HL's `time` (exch) so the
+        // snapshot's exchange_ts matches what Tardis publishes for the same
+        // frame — recv_ts is best-effort cross-source anyway.
         if (!impl_) impl_ = std::make_unique<Impl>();
         if (!impl_->primed_[coin]) {
             BookSnapshot snap;
-            snap.ts = recv;
+            snap.ts = exch;
             snap.mkt = m->id;
             auto load_side = [&](int side_idx, std::vector<gb::Level>& out,
                                   Impl::SideMirror& mirror) {

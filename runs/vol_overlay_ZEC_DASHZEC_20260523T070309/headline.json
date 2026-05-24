@@ -1,0 +1,15 @@
+{
+  "run_id": "vol_overlay_ZEC_DASHZEC_20260523T070309",
+  "config": "ZECUSDT RV overlay \u00d7 DASH_ZEC strategy",
+  "strategy": "analysis",
+  "scale": 20,
+  "net_usd": 45.42600300000001,
+  "net_scaled": 908.5200600000002,
+  "sharpe": 0,
+  "max_dd": 0,
+  "fills": 140,
+  "days": 366,
+  "trade_rows": 70,
+  "fees": 8.249537,
+  "built_at": "2026-05-23T07:03:46Z"
+}

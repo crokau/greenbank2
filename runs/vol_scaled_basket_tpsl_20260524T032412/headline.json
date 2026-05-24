@@ -1,0 +1,15 @@
+{
+  "run_id": "vol_scaled_basket_tpsl_20260524T032412",
+  "config": "vol-scaled basket + \u00b110% TP/SL (post-hoc)",
+  "strategy": "analysis",
+  "scale": 20,
+  "net_usd": 66.01359876000001,
+  "net_scaled": 4481.776827923382,
+  "sharpe": 1.7415026197588228,
+  "max_dd": -1491.4806153097068,
+  "fills": 1270,
+  "days": 363,
+  "trade_rows": 635,
+  "fees": 0,
+  "built_at": "2026-05-24T03:46:04Z"
+}

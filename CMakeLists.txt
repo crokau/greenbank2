@@ -87,7 +87,7 @@ if(CURL_LIB)
 endif()
 
 # The one binary.
-add_executable(gb apps/run.cpp)
+add_executable(gb apps/run.cpp apps/md_collect.cpp)
 target_link_libraries(gb PRIVATE gb2_core gb2_venue)
 
 # Tardis CSV.gz -> canonical .gbn. Output schema is byte-identical to what

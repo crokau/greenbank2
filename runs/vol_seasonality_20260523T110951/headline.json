@@ -1,0 +1,15 @@
+{
+  "run_id": "vol_seasonality_20260523T110951",
+  "config": "vol seasonality \u2014 HoD / DoW / DoM",
+  "strategy": "analysis",
+  "scale": 1,
+  "net_usd": 0,
+  "net_scaled": 0,
+  "sharpe": 0,
+  "max_dd": 0,
+  "fills": 0,
+  "days": 0,
+  "trade_rows": 13,
+  "fees": 0,
+  "built_at": "2026-05-23T11:36:25Z"
+}

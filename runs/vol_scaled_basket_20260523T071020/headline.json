@@ -1,0 +1,15 @@
+{
+  "run_id": "vol_scaled_basket_20260523T071020",
+  "config": "two-fold vol-scaled basket",
+  "strategy": "analysis",
+  "scale": 20,
+  "net_usd": 49.64995060000001,
+  "net_scaled": 3916.8689271782705,
+  "sharpe": 1.4629909121950164,
+  "max_dd": -1491.4806153097068,
+  "fills": 1270,
+  "days": 363,
+  "trade_rows": 635,
+  "fees": 0,
+  "built_at": "2026-05-23T07:28:37Z"
+}

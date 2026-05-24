@@ -1,0 +1,27 @@
+[Unit]
+Description=greenbank2 HL market-data collector
+Documentation=https://github.com/lachlan/greenbank2
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/greenbank2
+EnvironmentFile=-/home/ubuntu/greenbank2/deploy/aws/mdcollect.env
+ExecStart=/home/ubuntu/greenbank2/build/default/gb md-collect \
+    --markets BTC,ETH,SOL,XRP,DOGE,BNB,LTC \
+    --ticks   0.1,0.01,0.0001,0.000001,0.000001,0.001,0.0001 \
+    --lots    0.00001,0.0001,0.01,1,1,0.001,0.01 \
+    --record-root /home/ubuntu/greenbank2-data/hl
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+LimitNOFILE=65536
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=gb-mdcollect
+
+[Install]
+WantedBy=multi-user.target

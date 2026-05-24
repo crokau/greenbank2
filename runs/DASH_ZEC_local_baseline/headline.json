@@ -1,0 +1,15 @@
+{
+  "run_id": "DASH_ZEC_local_baseline",
+  "config": "Serious-universe pair MR: DASHUSDT vs ZECUSDT. z=5, \u03b2-on-B, 30m hold, latency on, stop=8.0, exit=0.5.",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 45.4479,
+  "net_scaled": 908.958,
+  "sharpe": 1.7401,
+  "max_dd": 6.8159,
+  "fills": 280,
+  "days": 765,
+  "trade_rows": 65,
+  "fees": 8.2492,
+  "built_at": "2026-05-23T03:07:33Z"
+}

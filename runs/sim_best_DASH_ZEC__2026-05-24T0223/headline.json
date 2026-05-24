@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_best_DASH_ZEC__2026-05-24T0223",
+  "config": "volsc+cap+SkipSat+HoD(13-17,off=0.5)+abs(min=0,max=0)",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 34.5005,
+  "net_scaled": 690.01,
+  "sharpe": 1.547,
+  "max_dd": 4.7072,
+  "fills": 244,
+  "days": 767,
+  "trade_rows": 56,
+  "fees": 5.1749,
+  "built_at": "2026-05-24T02:52:54Z"
+}

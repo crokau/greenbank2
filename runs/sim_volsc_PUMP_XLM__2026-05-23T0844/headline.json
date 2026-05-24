@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_volsc_PUMP_XLM__2026-05-23T0844",
+  "config": "Top-8 quarterly survivor pair spread MR: PUMPUSDT vs XLMUSDT. z>=5, beta-hedged, 30m hold, latency on.  [+stop-loss z=8.0 (Python parity)]. Vol-scaled.",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 17.0335,
+  "net_scaled": 340.67,
+  "sharpe": 0.4279,
+  "max_dd": 21.3738,
+  "fills": 300,
+  "days": 731,
+  "trade_rows": 65,
+  "fees": 13.4888,
+  "built_at": "2026-05-23T08:56:24Z"
+}

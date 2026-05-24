@@ -1,0 +1,45 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>Vol study — RV & IV-from-our-data</title>
+<style>
+body { font-family: -apple-system,Helvetica,Arial,sans-serif; max-width: 1400px;
+        margin: 20px auto; padding: 0 20px; color: #222; }
+img { max-width: 100%; border: 1px solid #eee; margin: 8px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { border: 1px solid #e0e0e0; padding: 6px 10px; text-align: right;
+        font-feature-settings: 'tnum'; }
+th:first-child, td:first-child { text-align: left; }
+th { background: #f0f0f0; }
+.meta { color: #666; margin-bottom: 16px; }
+section { margin: 28px 0; }
+section h2 { border-bottom: 2px solid #1f77b4; padding-bottom: 4px; }
+a.back { display: inline-block; padding: 6px 12px; background: #f0f0f0;
+          border-radius: 4px; text-decoration: none; color: #333; }
+</style></head><body>
+<a class="back" href="../index.html">← all runs</a>
+<h1>Volatility study</h1>
+<div class="meta">started 2026-05-23T06:29:28Z · 17 symbols ·
+Realized vol from 1-min log returns. "IV-from-our-data" = same window shifted
+forward (model-free proxy since these names have no options).</div>
+
+<section>
+<h2>Combined — all symbols overlaid</h2>
+<img src="vol_combined_hourly.png">
+<img src="vol_combined_daily.png">
+</section>
+
+<section>
+<h2>Per-symbol stats</h2>
+<table><thead><tr>
+<th>symbol</th><th>1-min bars</th>
+<th>hourly RV median</th><th>hourly RV p95</th>
+<th>daily RV median</th><th>daily RV p95</th>
+<th>charts</th></tr></thead>
+<tbody><tr><td>1000BONKUSDT</td><td>527,040</td><td>85%</td><td>196%</td><td>97%</td><td>178%</td><td><a href="vol_1000BONKUSDT_hourly.png">hourly</a> · <a href="vol_1000BONKUSDT_daily.png">daily</a></td></tr><tr><td>AVAXUSDT</td><td>527,040</td><td>61%</td><td>130%</td><td>71%</td><td>112%</td><td><a href="vol_AVAXUSDT_hourly.png">hourly</a> · <a href="vol_AVAXUSDT_daily.png">daily</a></td></tr><tr><td>BNBUSDT</td><td>1,440</td><td>44%</td><td>54%</td><td>47%</td><td>47%</td><td><a href="vol_BNBUSDT_hourly.png">hourly</a> · <a href="vol_BNBUSDT_daily.png">daily</a></td></tr><tr><td>BTCUSDT</td><td>527,040</td><td>32%</td><td>79%</td><td>38%</td><td>68%</td><td><a href="vol_BTCUSDT_hourly.png">hourly</a> · <a href="vol_BTCUSDT_daily.png">daily</a></td></tr><tr><td>DASHUSDT</td><td>527,040</td><td>83%</td><td>286%</td><td>90%</td><td>286%</td><td><a href="vol_DASHUSDT_hourly.png">hourly</a> · <a href="vol_DASHUSDT_daily.png">daily</a></td></tr><tr><td>DOGEUSDT</td><td>1,440</td><td>69%</td><td>87%</td><td>73%</td><td>73%</td><td><a href="vol_DOGEUSDT_hourly.png">hourly</a> · <a href="vol_DOGEUSDT_daily.png">daily</a></td></tr><tr><td>ETHUSDT</td><td>1,440</td><td>36%</td><td>54%</td><td>45%</td><td>45%</td><td><a href="vol_ETHUSDT_hourly.png">hourly</a> · <a href="vol_ETHUSDT_daily.png">daily</a></td></tr><tr><td>LDOUSDT</td><td>527,040</td><td>79%</td><td>175%</td><td>90%</td><td>166%</td><td><a href="vol_LDOUSDT_hourly.png">hourly</a> · <a href="vol_LDOUSDT_daily.png">daily</a></td></tr><tr><td>LTCUSDT</td><td>527,040</td><td>51%</td><td>121%</td><td>58%</td><td>116%</td><td><a href="vol_LTCUSDT_hourly.png">hourly</a> · <a href="vol_LTCUSDT_daily.png">daily</a></td></tr><tr><td>PUMPUSDT</td><td>527,040</td><td>111%</td><td>254%</td><td>128%</td><td>247%</td><td><a href="vol_PUMPUSDT_hourly.png">hourly</a> · <a href="vol_PUMPUSDT_daily.png">daily</a></td></tr><tr><td>SANDUSDT</td><td>527,040</td><td>66%</td><td>150%</td><td>75%</td><td>136%</td><td><a href="vol_SANDUSDT_hourly.png">hourly</a> · <a href="vol_SANDUSDT_daily.png">daily</a></td></tr><tr><td>SOLUSDT</td><td>1,440</td><td>49%</td><td>68%</td><td>56%</td><td>56%</td><td><a href="vol_SOLUSDT_hourly.png">hourly</a> · <a href="vol_SOLUSDT_daily.png">daily</a></td></tr><tr><td>SUIUSDT</td><td>527,040</td><td>70%</td><td>151%</td><td>82%</td><td>133%</td><td><a href="vol_SUIUSDT_hourly.png">hourly</a> · <a href="vol_SUIUSDT_daily.png">daily</a></td></tr><tr><td>VETUSDT</td><td>527,040</td><td>63%</td><td>137%</td><td>72%</td><td>125%</td><td><a href="vol_VETUSDT_hourly.png">hourly</a> · <a href="vol_VETUSDT_daily.png">daily</a></td></tr><tr><td>XLMUSDT</td><td>527,040</td><td>57%</td><td>134%</td><td>65%</td><td>127%</td><td><a href="vol_XLMUSDT_hourly.png">hourly</a> · <a href="vol_XLMUSDT_daily.png">daily</a></td></tr><tr><td>XRPUSDT</td><td>527,040</td><td>50%</td><td>124%</td><td>59%</td><td>112%</td><td><a href="vol_XRPUSDT_hourly.png">hourly</a> · <a href="vol_XRPUSDT_daily.png">daily</a></td></tr><tr><td>ZECUSDT</td><td>527,040</td><td>95%</td><td>289%</td><td>104%</td><td>283%</td><td><a href="vol_ZECUSDT_hourly.png">hourly</a> · <a href="vol_ZECUSDT_daily.png">daily</a></td></tr></tbody></table>
+</section>
+
+<section>
+<h2>Per-symbol charts</h2>
+<h3>1000BONKUSDT</h3><img src="vol_1000BONKUSDT_hourly.png"><img src="vol_1000BONKUSDT_daily.png"><h3>AVAXUSDT</h3><img src="vol_AVAXUSDT_hourly.png"><img src="vol_AVAXUSDT_daily.png"><h3>BNBUSDT</h3><img src="vol_BNBUSDT_hourly.png"><img src="vol_BNBUSDT_daily.png"><h3>BTCUSDT</h3><img src="vol_BTCUSDT_hourly.png"><img src="vol_BTCUSDT_daily.png"><h3>DASHUSDT</h3><img src="vol_DASHUSDT_hourly.png"><img src="vol_DASHUSDT_daily.png"><h3>DOGEUSDT</h3><img src="vol_DOGEUSDT_hourly.png"><img src="vol_DOGEUSDT_daily.png"><h3>ETHUSDT</h3><img src="vol_ETHUSDT_hourly.png"><img src="vol_ETHUSDT_daily.png"><h3>LDOUSDT</h3><img src="vol_LDOUSDT_hourly.png"><img src="vol_LDOUSDT_daily.png"><h3>LTCUSDT</h3><img src="vol_LTCUSDT_hourly.png"><img src="vol_LTCUSDT_daily.png"><h3>PUMPUSDT</h3><img src="vol_PUMPUSDT_hourly.png"><img src="vol_PUMPUSDT_daily.png"><h3>SANDUSDT</h3><img src="vol_SANDUSDT_hourly.png"><img src="vol_SANDUSDT_daily.png"><h3>SOLUSDT</h3><img src="vol_SOLUSDT_hourly.png"><img src="vol_SOLUSDT_daily.png"><h3>SUIUSDT</h3><img src="vol_SUIUSDT_hourly.png"><img src="vol_SUIUSDT_daily.png"><h3>VETUSDT</h3><img src="vol_VETUSDT_hourly.png"><img src="vol_VETUSDT_daily.png"><h3>XLMUSDT</h3><img src="vol_XLMUSDT_hourly.png"><img src="vol_XLMUSDT_daily.png"><h3>XRPUSDT</h3><img src="vol_XRPUSDT_hourly.png"><img src="vol_XRPUSDT_daily.png"><h3>ZECUSDT</h3><img src="vol_ZECUSDT_hourly.png"><img src="vol_ZECUSDT_daily.png">
+</section>
+</body></html>

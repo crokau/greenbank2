@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_best_LDO_VET__2026-05-24T0252",
+  "config": "volsc+cap+SkipSat+HoD(13-17,off=0.5)+abs(min=0,max=0)",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 138.3933,
+  "net_scaled": 2767.866,
+  "sharpe": 0.7748,
+  "max_dd": 29.8276,
+  "fills": 280,
+  "days": 683,
+  "trade_rows": 67,
+  "fees": 11.0192,
+  "built_at": "2026-05-24T03:03:51Z"
+}

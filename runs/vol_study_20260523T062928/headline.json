@@ -1,0 +1,15 @@
+{
+  "run_id": "vol_study_20260523T062928",
+  "config": "vol study \u2014 RV + forward-RV",
+  "strategy": "analysis",
+  "scale": 1,
+  "net_usd": 0,
+  "net_scaled": 0,
+  "sharpe": 0,
+  "max_dd": 0,
+  "fills": 0,
+  "days": 17,
+  "trade_rows": 6857280,
+  "fees": 0,
+  "built_at": "2026-05-23T06:29:28Z"
+}

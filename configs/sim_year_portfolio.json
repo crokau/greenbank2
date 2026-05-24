@@ -1,0 +1,47 @@
+{
+  "description": "3-strategy portfolio (kyle_basket + mean_revert_basket + funding_carry) on the same year window as sim_year_dogesol_baseline. Equal-weight allocator, $100k cap. All three strategies get the same market list — kyle uses BTC for signal+SOL/DOGE for trades (per usd_per_leg_per_market); mean_revert + funding_carry trade all 3 freely. Goal: smoother equity curve than kyle alone.",
+  "venue": "sim",
+  "strategy": "portfolio",
+  "seed": 42,
+  "strategy_params": {
+    "long_thresh": 0.05625,
+    "short_thresh": -0.09886,
+    "usd_per_leg": 10000,
+    "usd_per_leg_per_market": [-1, 10000, 10000, -1, -1, -1],
+    "k_sl": 2.0,
+    "k_tp": 4.0,
+    "max_hold_ns": 86400000000000,
+    "startup_grace_ns": 1800000000000,
+    "trigger_cooldown_ns": 86400000000000
+  },
+  "risk": {
+    "max_position": 50000000,
+    "max_daily_loss": 1000000000.0,
+    "max_notional_today": 10000000000.0,
+    "max_orders_session": 1000000,
+    "max_order_rate": 100,
+    "max_spread_ticks": 1000000
+  },
+  "starting_balance": { "cash_usd": 100000 },
+  "kill_file": "/tmp/greenbank.kill",
+  "audit_log": "auto",
+  "manifest": "auto",
+  "summary": "auto",
+  "sim": {
+    "tardis_exchange": "binance-futures",
+    "date_start": "2025-05-15",
+    "date_end": "2026-05-15",
+    "raw_dir": "data/raw",
+    "data_dir": "data/canonical",
+    "download_script": "../GreenBank/scripts/download_tardis.sh",
+    "synthesize_book_from_trades": true,
+    "average_book_period_ms": 1000,
+    "direct_canonical": true,
+    "funding": { "rate_8h_default": 0.0001 },
+    "markets": [
+      {"symbol": "BTCUSDT",  "tick": 0.1,   "lot": 0.001, "maker_bps": 4.5, "taker_bps": 4.5, "spread_ticks": 10},
+      {"symbol": "SOLUSDT",  "tick": 0.001, "lot": 1.0,   "maker_bps": 4.5, "taker_bps": 4.5, "spread_ticks": 3},
+      {"symbol": "DOGEUSDT", "tick": 1e-05, "lot": 1.0,   "maker_bps": 4.5, "taker_bps": 4.5, "spread_ticks": 2}
+    ]
+  }
+}
