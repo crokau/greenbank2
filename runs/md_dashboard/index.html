@@ -1,0 +1,78 @@
+<!doctype html>
+<html><head>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="5">
+<title>md-collect — live dashboard</title>
+<style>
+body { font-family: -apple-system,Helvetica,Arial,sans-serif; max-width: 1400px;
+        margin: 20px auto; padding: 0 20px; color: #222; }
+h1 { margin-bottom: 4px; }
+.meta { color: #666; margin-bottom: 16px; font-size: 14px; }
+.summary { background: #eef; padding: 12px 18px; border-radius: 4px;
+            font-size: 14px; margin: 10px 0 20px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px;
+        font-feature-settings: 'tnum'; }
+th, td { border: 1px solid #e0e0e0; padding: 8px 10px; text-align: right; }
+th:first-child, td:first-child { text-align: left; }
+th { background: #f0f0f0; }
+.fresh { color: #2ca02c; font-weight: 600; }
+.ok    { color: #1f77b4; }
+.stale { color: #f0ad4e; }
+.dead  { color: #d62728; font-weight: 600; }
+.pos   { color: #2ca02c; }
+.neg   { color: #d62728; }
+.status-dot { display: inline-block; width: 12px; height: 12px;
+              border-radius: 50%; vertical-align: middle; margin-right: 6px; }
+.status-dot.fresh { background: #2ca02c; box-shadow: 0 0 6px #2ca02c; }
+.status-dot.ok    { background: #1f77b4; }
+.status-dot.stale { background: #f0ad4e; }
+.status-dot.dead  { background: #d62728; }
+a.back { display: inline-block; padding: 6px 12px; background: #f0f0f0;
+          border-radius: 4px; text-decoration: none; color: #333; }
+.refresh-note { float: right; color: #888; font-size: 12px; }
+</style>
+</head><body>
+<a class="back" href="../index.html">← all runs</a>
+<span class="refresh-note">page auto-refreshes every 5s · rendered 05:14:30 UTC</span>
+<h1><span class="status-dot fresh"></span>md-collect — live dashboard</h1>
+<div class="meta">venue: <b>hyperliquid</b> · session: <code>032119</code> ·
+uptime: <b>1h 53m</b> · 7 markets</div>
+
+<div class="summary">
+<b>Status:</b> freshest stream 0.3s old &nbsp;|&nbsp;
+<b>Total on disk:</b> 35.1 MB &nbsp;|&nbsp;
+<b>Trades in latest files:</b> 19,296
+</div>
+
+<table>
+<thead><tr>
+<th>symbol</th>
+<th>last event</th>
+<th>last trade (UTC)</th>
+<th>last px</th>
+<th>last qty</th>
+<th>aggressor</th>
+<th>total bytes</th>
+<th>trades</th>
+<th>book</th>
+<th>meta</th>
+<th>throughput</th>
+</tr></thead>
+<tbody>
+<tr><td><b>BTC</b></td><td class="fresh">0.8s ago</td><td>05:14:17.890 UTC</td><td>$76,692.000000</td><td>0.0002</td><td class="pos">↑BID</td><td>7.9 MB</td><td>522.6 KB</td><td>6.2 MB</td><td>1.2 MB</td><td>135.4 KB/s</td></tr>
+<tr><td><b>ETH</b></td><td class="fresh">0.3s ago</td><td>05:14:14.900 UTC</td><td>$2,118.000000</td><td>0.1150</td><td class="neg">↓ASK</td><td>7.1 MB</td><td>183.1 KB</td><td>5.7 MB</td><td>1.2 MB</td><td>121.7 KB/s</td></tr>
+<tr><td><b>SOL</b></td><td class="fresh">0.3s ago</td><td>05:14:17.485 UTC</td><td>$85.803000</td><td>0.1300</td><td class="pos">↑BID</td><td>6.4 MB</td><td>113.5 KB</td><td>5.1 MB</td><td>1.2 MB</td><td>109.0 KB/s</td></tr>
+<tr><td><b>XRP</b></td><td class="fresh">4.1s ago</td><td>05:13:54.005 UTC</td><td>$1.359000</td><td>16.0000</td><td class="neg">↓ASK</td><td>3.6 MB</td><td>28.1 KB</td><td>2.4 MB</td><td>1.2 MB</td><td>61.8 KB/s</td></tr>
+<tr><td><b>DOGE</b></td><td class="ok">11s ago</td><td>05:13:58.344 UTC</td><td>$0.102910</td><td>6,618.0000</td><td class="pos">↑BID</td><td>3.6 MB</td><td>26.3 KB</td><td>2.4 MB</td><td>1.2 MB</td><td>61.3 KB/s</td></tr>
+<tr><td><b>BNB</b></td><td class="ok">11s ago</td><td>05:13:58.545 UTC</td><td>$655.430000</td><td>0.4330</td><td class="pos">↑BID</td><td>3.1 MB</td><td>17.2 KB</td><td>1.9 MB</td><td>1.2 MB</td><td>53.0 KB/s</td></tr>
+<tr><td><b>LTC</b></td><td class="ok">11s ago</td><td>05:14:12.690 UTC</td><td>$53.323000</td><td>2.1000</td><td class="neg">↓ASK</td><td>3.3 MB</td><td>14.5 KB</td><td>2.1 MB</td><td>1.2 MB</td><td>56.1 KB/s</td></tr>
+</tbody>
+</table>
+
+<p style="color:#888;font-size:12px;margin-top:30px">
+freshness: <span class="fresh">●</span> &lt;5s &nbsp;
+<span class="ok">●</span> 5-30s &nbsp;
+<span class="stale">●</span> 30s-5m &nbsp;
+<span class="dead">●</span> &gt;5m
+</p>
+</body></html>

@@ -1,0 +1,15 @@
+{
+  "run_id": "md_dashboard",
+  "config": "md-collect live dashboard (auto-refresh)",
+  "strategy": "live",
+  "scale": 0,
+  "net_usd": 0,
+  "net_scaled": 0,
+  "sharpe": 0,
+  "max_dd": 0,
+  "fills": 0,
+  "days": 0,
+  "trade_rows": 19296,
+  "fees": 0,
+  "built_at": "2026-05-24T05:14:30+00:00"
+}
