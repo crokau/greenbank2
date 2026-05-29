@@ -51,6 +51,8 @@ public:
         std::string                 priv_hex;     // 0x-prefixed 32-byte hex
         std::string                 addr_hex;     // 0x-prefixed wallet hex
         bool                        is_mainnet = true;
+        bool                        no_trade   = false;  // paper mode: never POST orders
+        bool                        post_only  = false;  // limit orders use ALO not GTC
         std::optional<std::string>  record_to;
         std::int64_t                heartbeat_ns = 1'000'000'000LL;   // 1 Hz
     };

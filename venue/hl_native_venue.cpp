@@ -42,6 +42,8 @@ HyperliquidNativeVenue::HyperliquidNativeVenue(Config cfg) : cfg_(std::move(cfg)
     oe_cfg.priv_hex   = cfg_.priv_hex;
     oe_cfg.addr_hex   = cfg_.addr_hex;
     oe_cfg.is_mainnet = cfg_.is_mainnet;
+    oe_cfg.no_trade   = cfg_.no_trade;
+    oe_cfg.post_only  = cfg_.post_only;
     for (const auto& m : cfg_.markets) {
         oe_cfg.markets.push_back(
             OeMarket{m.id, m.symbol, m.asset_idx, m.sz_decimals,

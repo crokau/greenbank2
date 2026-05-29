@@ -18,6 +18,7 @@
 #include <memory>
 #include <string>
 #include <thread>
+#include <unordered_set>
 #include <vector>
 
 #include "../core/action.hpp"
@@ -50,6 +51,8 @@ public:
         std::string             priv_hex;        // 0x-prefixed 32-byte hex
         std::string             addr_hex;        // 0x-prefixed 20-byte wallet hex
         bool                    is_mainnet = true;   // source="a" if true, "b" if testnet
+        bool                    no_trade   = false;  // paper mode: sign+log, never POST, never fill
+        bool                    post_only  = false;  // limit orders use ALO (post-only) not GTC
         std::vector<OeMarket>   markets;
         Sink                    sink;
     };
@@ -86,6 +89,8 @@ private:
     std::array<std::uint8_t, 32>        priv_{};
     std::array<std::uint8_t, 20>        addr_{};
     std::atomic<std::uint64_t>          next_cloid_{1};
+    std::atomic<std::uint64_t>          no_trade_oid_{1};   // synthetic oids in paper mode
+    std::unordered_set<std::uint64_t>   seen_fill_tids_;    // dedup fills across userEvents/userFills (WS thread only)
 };
 
 } // namespace gb::venue::hlnative

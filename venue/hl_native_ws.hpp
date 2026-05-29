@@ -65,6 +65,8 @@ private:
     std::unique_ptr<TlsConn>      tls_;
     std::atomic<bool>             connected_{false};
     std::string                   err_;
+    bool                          timed_out_ = false;             // last read hit the socket recv timeout
+    bool                          frame_boundary_timeout_ = false; // idle timeout AT a frame boundary (safe to keepalive)
 };
 
 } // namespace gb::venue::ws

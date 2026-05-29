@@ -20,6 +20,11 @@ int md_collect_main(int argc, char** argv);   // apps/md_collect.cpp
 #include <string_view>
 #include <vector>
 
+#include <atomic>
+#include <chrono>
+#include <csignal>
+#include <thread>
+
 #include "../core/log.hpp"
 #include "../core/types.hpp"
 #include "../poms/audit.hpp"
@@ -32,6 +37,7 @@ int md_collect_main(int argc, char** argv);   // apps/md_collect.cpp
 #include "../strategies/pair_dispersion_fade.hpp"
 #include "../strategies/portfolio.hpp"
 #include "../strategies/vwap_sale.hpp"
+#include "../strategies/volume_generator.hpp"
 #include "../venue/binance_venue.hpp"
 #include "../venue/hl_native_venue.hpp"
 #include "../venue/hl_venue.hpp"
@@ -120,8 +126,14 @@ struct Flags {
     long long   pair_lock_cooldown_ns  = 60LL * 60 * 1'000'000'000;
     long long   pair_flip_window       = 0;
     double      pair_flip_min_bps      = -10.0;
+    long long   pair_lean_window_bars  = 0;
+    long long   pair_lean_min_align    = -2;
+    long long   pair_lean_mode_size    = 0;
+    bool        pair_lean_force_bull_a = false;
+    bool        pair_lean_force_bull_b = false;
     long long   pair_max_hold_ns    = 60LL * 60 * 1'000'000'000;
     double      pair_max_loss_usd   = 0.0;
+    double      pair_max_gain_usd   = 0.0;
     double      pair_entry_spread_min_bps = 0.0;
     double      pair_entry_spread_max_bps = 0.0;
     bool        pair_skip_saturday  = false;
@@ -151,6 +163,40 @@ struct Flags {
     long long   vwap_inv_ceil      = LLONG_MAX / 2;
     bool        vwap_inv_band_set  = false;
 
+    // volume_generator-specific (when --strategy volume_generator). Defaults
+    // mirror VolumeGenerator::Params; the tuner overrides via these flags.
+    long long   vg_fv_halflife_ns    = 1'000'000'000;
+    long long   vg_trend_halflife_ns = 600LL * 1'000'000'000;
+    double      vg_theta_fade        = 0.0;
+    double      vg_theta_trend       = 0.0;
+    long long   vg_band_delta_ticks  = 1;
+    long long   vg_grid_spacing_ticks= 1;
+    long long   vg_grid_levels       = 3;
+    double      vg_base_qty_lots      = 1.0;
+    double      vg_participation_cap  = 0.10;
+    long long   vg_flow_halflife_ns   = 60LL * 1'000'000'000;
+    double      vg_sigma_warn_bps      = 0.0;
+    double      vg_sigma_max_bps       = 0.0;
+    double      vg_dd_warn_frac        = 0.0;
+    double      vg_dd_max_frac         = 0.0;
+    long long   vg_max_inventory_lots  = 1000;
+    long long   vg_requote_period_ns   = 1'000'000'000;
+    long long   vg_min_trades_per_mkt  = 50;
+    bool        vg_session_filter      = false;
+    long long   vg_session_start_hr    = 10;
+    long long   vg_session_end_hr      = 18;
+    bool        vg_weekdays_only       = false;
+    long long   vg_quote_hour_mask     = 0;
+    long long   vg_skip_dow_mask       = 0;
+    long long   vg_fill_cooldown_ns    = 0;
+    double      vg_inv_skew            = 0.0;
+    double      vg_inv_size_gain       = 0.0;
+    double      vg_trend_pull_bps      = 0.0;
+    double      vg_trend_one_sided_bps = 0.0;
+    bool        vg_hold_quotes         = false;
+    double      vg_ofi_blend           = 0.0;
+    double      vg_ofi_pull            = 0.0;
+
     // Live-venue flags (Python-gateway path).
     std::string markets        = "";       // comma-separated symbols
     std::string gateway_bases  = "";       // comma-separated prefixes (per market)
@@ -165,6 +211,8 @@ struct Flags {
     std::string native_priv_env     = "GB_HL_PRIVATE_KEY";
     std::string native_addr_env     = "GB_HL_WALLET_ADDRESS";
     bool        native_testnet      = false;
+    bool        native_no_trade     = false;   // paper mode: sign+log, never POST
+    bool        native_post_only    = false;   // limit orders use ALO (post-only)
 };
 
 inline std::vector<std::string> split_csv(std::string_view s) {
@@ -286,8 +334,14 @@ bool parse_flags(int argc, char** argv, int start, Flags& f) {
         else if (match(a, "--pair-lock-cooldown-ns")) {auto v = need(a); if (!v) return false; f.pair_lock_cooldown_ns = std::atoll(v); }
         else if (match(a, "--pair-flip-window"))      {auto v = need(a); if (!v) return false; f.pair_flip_window      = std::atoll(v); }
         else if (match(a, "--pair-flip-min-bps"))     {auto v = need(a); if (!v) return false; f.pair_flip_min_bps     = std::atof(v);  }
+        else if (match(a, "--pair-lean-window-bars")) {auto v = need(a); if (!v) return false; f.pair_lean_window_bars = std::atoll(v); }
+        else if (match(a, "--pair-lean-min-align"))   {auto v = need(a); if (!v) return false; f.pair_lean_min_align   = std::atoll(v); }
+        else if (match(a, "--pair-lean-mode-size"))   {auto v = need(a); if (!v) return false; f.pair_lean_mode_size   = std::atoll(v); }
+        else if (match(a, "--pair-lean-force-bull-a")){ f.pair_lean_force_bull_a = true; }
+        else if (match(a, "--pair-lean-force-bull-b")){ f.pair_lean_force_bull_b = true; }
         else if (match(a, "--pair-max-hold-ns"))  { auto v = need(a); if (!v) return false; f.pair_max_hold_ns   = std::atoll(v); }
         else if (match(a, "--pair-max-loss-usd")) { auto v = need(a); if (!v) return false; f.pair_max_loss_usd  = std::atof(v);  }
+        else if (match(a, "--pair-max-gain-usd")) { auto v = need(a); if (!v) return false; f.pair_max_gain_usd  = std::atof(v);  }
         else if (match(a, "--pair-entry-spread-min-bps")) { auto v = need(a); if (!v) return false; f.pair_entry_spread_min_bps = std::atof(v); }
         else if (match(a, "--pair-entry-spread-max-bps")) { auto v = need(a); if (!v) return false; f.pair_entry_spread_max_bps = std::atof(v); }
         else if (match(a, "--pair-skip-saturday")){ f.pair_skip_saturday = true; }
@@ -316,6 +370,37 @@ bool parse_flags(int argc, char** argv, int start, Flags& f) {
         else if (match(a, "--vwap-mkt-idx"))      { auto v = need(a); if (!v) return false; f.vwap_mkt_idx     = std::atoll(v); }
         else if (match(a, "--inv-floor"))         { auto v = need(a); if (!v) return false; f.vwap_inv_floor   = std::atoll(v); f.vwap_inv_band_set = true; }
         else if (match(a, "--inv-ceil"))          { auto v = need(a); if (!v) return false; f.vwap_inv_ceil    = std::atoll(v); f.vwap_inv_band_set = true; }
+        else if (match(a, "--vg-fv-halflife-ns"))   { auto v = need(a); if (!v) return false; f.vg_fv_halflife_ns    = std::atoll(v); }
+        else if (match(a, "--vg-trend-halflife-ns")){ auto v = need(a); if (!v) return false; f.vg_trend_halflife_ns = std::atoll(v); }
+        else if (match(a, "--vg-theta-fade"))       { auto v = need(a); if (!v) return false; f.vg_theta_fade        = std::atof(v); }
+        else if (match(a, "--vg-theta-trend"))      { auto v = need(a); if (!v) return false; f.vg_theta_trend       = std::atof(v); }
+        else if (match(a, "--vg-band-delta-ticks")) { auto v = need(a); if (!v) return false; f.vg_band_delta_ticks  = std::atoll(v); }
+        else if (match(a, "--vg-grid-spacing-ticks")){auto v = need(a); if (!v) return false; f.vg_grid_spacing_ticks= std::atoll(v); }
+        else if (match(a, "--vg-grid-levels"))      { auto v = need(a); if (!v) return false; f.vg_grid_levels       = std::atoll(v); }
+        else if (match(a, "--vg-base-qty-lots"))    { auto v = need(a); if (!v) return false; f.vg_base_qty_lots     = std::atof(v); }
+        else if (match(a, "--vg-participation-cap")){ auto v = need(a); if (!v) return false; f.vg_participation_cap = std::atof(v); }
+        else if (match(a, "--vg-flow-halflife-ns")) { auto v = need(a); if (!v) return false; f.vg_flow_halflife_ns  = std::atoll(v); }
+        else if (match(a, "--vg-sigma-warn-bps"))   { auto v = need(a); if (!v) return false; f.vg_sigma_warn_bps    = std::atof(v); }
+        else if (match(a, "--vg-sigma-max-bps"))    { auto v = need(a); if (!v) return false; f.vg_sigma_max_bps     = std::atof(v); }
+        else if (match(a, "--vg-dd-warn-frac"))     { auto v = need(a); if (!v) return false; f.vg_dd_warn_frac      = std::atof(v); }
+        else if (match(a, "--vg-dd-max-frac"))      { auto v = need(a); if (!v) return false; f.vg_dd_max_frac       = std::atof(v); }
+        else if (match(a, "--vg-max-inventory-lots")){auto v = need(a); if (!v) return false; f.vg_max_inventory_lots= std::atoll(v); }
+        else if (match(a, "--vg-requote-period-ns")){ auto v = need(a); if (!v) return false; f.vg_requote_period_ns = std::atoll(v); }
+        else if (match(a, "--vg-min-trades-per-mkt")){auto v = need(a); if (!v) return false; f.vg_min_trades_per_mkt= std::atoll(v); }
+        else if (match(a, "--vg-session-filter"))   { f.vg_session_filter = true; }
+        else if (match(a, "--vg-session-start-hr")) { auto v = need(a); if (!v) return false; f.vg_session_start_hr  = std::atoll(v); }
+        else if (match(a, "--vg-session-end-hr"))   { auto v = need(a); if (!v) return false; f.vg_session_end_hr    = std::atoll(v); }
+        else if (match(a, "--vg-weekdays-only"))    { f.vg_weekdays_only = true; }
+        else if (match(a, "--vg-quote-hour-mask"))  { auto v = need(a); if (!v) return false; f.vg_quote_hour_mask = std::atoll(v); }
+        else if (match(a, "--vg-skip-dow-mask"))    { auto v = need(a); if (!v) return false; f.vg_skip_dow_mask   = std::atoll(v); }
+        else if (match(a, "--vg-fill-cooldown-ns")) { auto v = need(a); if (!v) return false; f.vg_fill_cooldown_ns  = std::atoll(v); }
+        else if (match(a, "--vg-inv-skew"))         { auto v = need(a); if (!v) return false; f.vg_inv_skew          = std::atof(v); }
+        else if (match(a, "--vg-inv-size-gain"))    { auto v = need(a); if (!v) return false; f.vg_inv_size_gain     = std::atof(v); }
+        else if (match(a, "--vg-trend-pull-bps"))   { auto v = need(a); if (!v) return false; f.vg_trend_pull_bps    = std::atof(v); }
+        else if (match(a, "--vg-trend-one-sided-bps")){auto v = need(a); if (!v) return false; f.vg_trend_one_sided_bps = std::atof(v); }
+        else if (match(a, "--vg-hold-quotes"))      { f.vg_hold_quotes = true; }
+        else if (match(a, "--vg-ofi-blend"))        { auto v = need(a); if (!v) return false; f.vg_ofi_blend = std::atof(v); }
+        else if (match(a, "--vg-ofi-pull"))         { auto v = need(a); if (!v) return false; f.vg_ofi_pull  = std::atof(v); }
         // Native HL
         else if (match(a, "--native-asset-idxs")) { auto v = need(a); if (!v) return false; f.native_asset_idxs  = v; }
         else if (match(a, "--native-sz-decimals")){ auto v = need(a); if (!v) return false; f.native_sz_decimals = v; }
@@ -323,6 +408,8 @@ bool parse_flags(int argc, char** argv, int start, Flags& f) {
         else if (match(a, "--native-priv-env"))   { auto v = need(a); if (!v) return false; f.native_priv_env    = v; }
         else if (match(a, "--native-addr-env"))   { auto v = need(a); if (!v) return false; f.native_addr_env    = v; }
         else if (match(a, "--native-testnet"))    { f.native_testnet = true; }
+        else if (match(a, "--native-no-trade"))   { f.native_no_trade = true; }
+        else if (match(a, "--native-post-only"))  { f.native_post_only = true; }
         else if (match(a, "--help") || match(a, "-h")) { usage(); std::exit(0); }
         else { std::fprintf(stderr, "unknown flag: %s\n", argv[i]); return false; }
     }
@@ -451,6 +538,59 @@ int run_live_vwap(Venue& vn, const Flags& f, gb::AuditLog& audit) {
     return 0;
 }
 
+template <class Venue>
+int run_live_volgen(Venue& vn, const Flags& f, gb::AuditLog& audit) {
+    using namespace gb;
+    strategies::VolumeGenerator::Params sp;
+    const std::size_t n_mkt = split_csv(f.markets).size();
+    sp.n_markets          = n_mkt ? n_mkt : 1;
+    sp.fv_halflife_ns     = f.vg_fv_halflife_ns;
+    sp.trend_halflife_ns  = f.vg_trend_halflife_ns;
+    sp.theta_fade         = f.vg_theta_fade;
+    sp.theta_trend        = f.vg_theta_trend;
+    sp.band_delta_ticks   = f.vg_band_delta_ticks;
+    sp.grid_spacing_ticks = f.vg_grid_spacing_ticks;
+    sp.grid_levels        = static_cast<std::size_t>(f.vg_grid_levels);
+    sp.base_qty_lots      = f.vg_base_qty_lots;
+    sp.participation_cap  = f.vg_participation_cap;
+    sp.flow_halflife_ns   = f.vg_flow_halflife_ns;
+    sp.sigma_warn_bps     = f.vg_sigma_warn_bps;
+    sp.sigma_max_bps      = f.vg_sigma_max_bps;
+    sp.dd_warn_frac       = f.vg_dd_warn_frac;
+    sp.dd_max_frac        = f.vg_dd_max_frac;
+    sp.max_inventory_lots = f.vg_max_inventory_lots;
+    sp.requote_period_ns  = f.vg_requote_period_ns;
+    sp.startup_grace_ns   = f.startup_grace_ns;
+    sp.min_trades_per_mkt = static_cast<std::size_t>(f.vg_min_trades_per_mkt);
+    sp.session_filter     = f.vg_session_filter;
+    sp.session_start_sec  = static_cast<int>(f.vg_session_start_hr * 3600);
+    sp.session_end_sec    = static_cast<int>(f.vg_session_end_hr * 3600);
+    sp.weekdays_only      = f.vg_weekdays_only;
+    sp.quote_hour_mask    = static_cast<std::uint32_t>(f.vg_quote_hour_mask);
+    sp.skip_dow_mask      = static_cast<std::uint8_t>(f.vg_skip_dow_mask);
+    sp.fill_cooldown_ns   = f.vg_fill_cooldown_ns;
+    sp.inv_skew           = f.vg_inv_skew;
+    sp.inv_size_gain      = f.vg_inv_size_gain;
+    sp.trend_pull_bps     = f.vg_trend_pull_bps;
+    sp.trend_one_sided_bps = f.vg_trend_one_sided_bps;
+    sp.hold_quotes        = f.vg_hold_quotes;
+    sp.ofi_blend          = f.vg_ofi_blend;
+    sp.ofi_pull           = f.vg_ofi_pull;
+    strategies::VolumeGenerator strat(sp);
+
+    auto poms = make_poms(vn, std::move(strat), audit,
+        risk::KillSwitch{f.kill_file},
+        risk::MaxPosition{Lots{f.max_position}},
+        risk::MaxOrdersPerSession{static_cast<std::size_t>(f.max_orders_session)},
+        risk::MaxOrderRate{static_cast<std::size_t>(f.max_order_rate)},
+        build_inv_band(f)
+    );
+    apply_market_specs(poms, f);
+    poms.run();
+    write_summary(poms, f);
+    return 0;
+}
+
 // 3-strategy portfolio: kyle_basket + mean_revert_basket + funding_carry,
 // equal-weighted. Per-strategy params come from f (kyle_basket flags) +
 // defaults for the others — config schema extensions for per-strategy
@@ -530,6 +670,11 @@ int run_live_pair(Venue& vn, const Flags& f, gb::AuditLog& audit) {
     sp.lock_cooldown_ns  = f.pair_lock_cooldown_ns;
     sp.flip_window       = static_cast<std::size_t>(f.pair_flip_window);
     sp.flip_min_bps      = f.pair_flip_min_bps;
+    sp.lean_window_bars  = static_cast<std::size_t>(f.pair_lean_window_bars);
+    sp.lean_min_align    = static_cast<int>(f.pair_lean_min_align);
+    sp.lean_mode_size    = static_cast<int>(f.pair_lean_mode_size);
+    sp.lean_force_bull_a = f.pair_lean_force_bull_a;
+    sp.lean_force_bull_b = f.pair_lean_force_bull_b;
     sp.usd_per_leg       = f.usd_per_leg;
     sp.beta_hedge        = f.pair_beta_hedge;
     sp.vol_scaling_enabled       = f.pair_vol_scaling_enabled;
@@ -539,6 +684,7 @@ int run_live_pair(Venue& vn, const Flags& f, gb::AuditLog& audit) {
     sp.vol_scaling_warmup_min    = static_cast<std::size_t>(f.pair_vol_scaling_warmup_min);
     sp.max_hold_ns       = f.pair_max_hold_ns;
     sp.max_loss_usd      = f.pair_max_loss_usd;
+    sp.max_gain_usd      = f.pair_max_gain_usd;
     sp.entry_spread_min_bps = f.pair_entry_spread_min_bps;
     sp.entry_spread_max_bps = f.pair_entry_spread_max_bps;
     sp.skip_saturday     = f.pair_skip_saturday;
@@ -568,6 +714,7 @@ int run_live_pair(Venue& vn, const Flags& f, gb::AuditLog& audit) {
 template <class Venue>
 int run_live(Venue& vn, const Flags& f, gb::AuditLog& audit) {
     if (f.strategy == "vwap_sale")             return run_live_vwap(vn, f, audit);
+    if (f.strategy == "volume_generator")      return run_live_volgen(vn, f, audit);
     if (f.strategy == "portfolio")             return run_live_portfolio(vn, f, audit);
     if (f.strategy == "pair_dispersion_fade")  return run_live_pair(vn, f, audit);
     return run_live_kyle(vn, f, audit);
@@ -683,6 +830,9 @@ int run_hyperliquid(const Flags& f) {
     }
 }
 
+std::atomic<bool> g_native_stop{false};
+void native_on_signal(int) noexcept { g_native_stop.store(true); }
+
 int run_hyperliquid_native(const Flags& f) {
     using namespace gb;
 
@@ -719,6 +869,8 @@ int run_hyperliquid_native(const Flags& f) {
     cfg.priv_hex     = priv;
     cfg.addr_hex     = addr;
     cfg.is_mainnet   = !f.native_testnet;
+    cfg.no_trade     = f.native_no_trade;
+    cfg.post_only    = f.native_post_only;
     cfg.heartbeat_ns = f.heartbeat_ms * 1'000'000LL;
     if (!f.record_to.empty()) cfg.record_to = f.record_to;
     for (std::size_t i = 0; i < syms.size(); ++i) {
@@ -735,7 +887,23 @@ int run_hyperliquid_native(const Flags& f) {
 
     try {
         venue::hlnative::HyperliquidNativeVenue vn(std::move(cfg));
-        return run_live(vn, f, audit);
+        // Graceful shutdown: SIGINT/SIGTERM only sets an atomic (async-signal-
+        // safe); a watcher thread calls shutdown() so the dispatch loop drains,
+        // the Recorder patches its header, and write_summary() runs. Without
+        // this, a kill leaves recordings unreadable (record_count=0) and no
+        // summary — `gb md-collect` has this; `gb run` previously did not.
+        g_native_stop.store(false);
+        std::signal(SIGINT,  native_on_signal);
+        std::signal(SIGTERM, native_on_signal);
+        std::thread watcher([&vn] {
+            using namespace std::chrono_literals;
+            while (!g_native_stop.load()) std::this_thread::sleep_for(200ms);
+            vn.shutdown();
+        });
+        const int rc = run_live(vn, f, audit);
+        g_native_stop.store(true);
+        if (watcher.joinable()) watcher.join();
+        return rc;
     } catch (const std::exception& e) {
         std::fprintf(stderr, "hyperliquid_native failed to start: %s\n", e.what());
         return 1;
@@ -803,6 +971,7 @@ int main(int argc, char** argv) {
 
     if (f.strategy != "kyle_basket"           &&
         f.strategy != "vwap_sale"             &&
+        f.strategy != "volume_generator"      &&
         f.strategy != "portfolio"             &&
         f.strategy != "pair_dispersion_fade") {
         std::fprintf(stderr, "unknown strategy: %s\n", f.strategy.c_str());

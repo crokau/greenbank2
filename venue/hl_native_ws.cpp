@@ -9,6 +9,9 @@
 #include <random>
 #include <vector>
 
+#include <sys/socket.h>
+#include <sys/time.h>
+
 #include <openssl/bio.h>
 #include <openssl/err.h>
 #include <openssl/sha.h>
@@ -145,6 +148,16 @@ bool WsClient::connect(const std::string& host,
         set_err("bad Sec-WebSocket-Accept");
         return false;
     }
+    // Socket recv timeout so an idle stream (e.g. the order/userFills WS with no
+    // fills) wakes recv_text periodically to send a keepalive ping instead of
+    // sitting until HL drops the connection (~60s). MD survives on its own
+    // because book frames arrive constantly; the user stream can go quiet.
+    int fd = -1;
+    if (BIO_get_fd(tls_->bio, &fd) >= 0 && fd >= 0) {
+        struct timeval tv{};
+        tv.tv_sec = 20;   // < HL's ~60s idle close; we ping well before that
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    }
     connected_ = true;
     set_err("");
     return true;
@@ -160,9 +173,17 @@ bool WsClient::write_n(const std::uint8_t* buf, std::size_t n) {
 }
 
 bool WsClient::read_n(std::uint8_t* buf, std::size_t n) {
+    timed_out_ = false;
     while (n) {
         int r = BIO_read(tls_->bio, buf, static_cast<int>(n));
-        if (r <= 0) { connected_ = false; return false; }
+        if (r <= 0) {
+            // Distinguish an idle socket recv-timeout (retryable) from a real
+            // disconnect. On timeout we keep the connection and let the caller
+            // send a keepalive ping; on a hard error we drop it.
+            if (BIO_should_retry(tls_->bio)) timed_out_ = true;
+            else                             connected_ = false;
+            return false;
+        }
         buf += r; n -= static_cast<std::size_t>(r);
     }
     return true;
@@ -214,7 +235,10 @@ bool WsClient::send_text(std::string_view payload) {
 bool WsClient::recv_frame(std::uint8_t& opcode, std::string& payload) {
     payload.clear();
     std::uint8_t h[2];
-    if (!read_n(h, 2)) return false;
+    // Reading the 2-byte header is the only point we're at a clean frame
+    // boundary; an idle timeout here is safe to treat as a keepalive tick.
+    if (!read_n(h, 2)) { frame_boundary_timeout_ = timed_out_; return false; }
+    frame_boundary_timeout_ = false;
     // const bool fin     = (h[0] & 0x80) != 0;
     opcode             = h[0] & 0x0f;
     const bool masked  = (h[1] & 0x80) != 0;
@@ -248,7 +272,15 @@ bool WsClient::recv_text(std::string& out) {
     while (connected_) {
         std::uint8_t op;
         std::string buf;
-        if (!recv_frame(op, buf)) return false;
+        if (!recv_frame(op, buf)) {
+            // Idle socket recv-timeout at a frame boundary: send HL's app-level
+            // keepalive ping and keep the connection (server replies pong).
+            if (frame_boundary_timeout_ && connected_) {
+                send_text(R"({"method":"ping"})");
+                continue;
+            }
+            return false;
+        }
         switch (op) {
             case 0x0:   // continuation (not supported here)
             case 0x1:   // text

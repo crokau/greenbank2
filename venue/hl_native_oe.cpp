@@ -60,6 +60,22 @@ std::string fmt_dec(double x, int decimals) {
     return s;
 }
 
+// HL perp prices must satisfy BOTH: ≤ 5 significant figures AND ≤ px_decimals
+// places after the point. `fmt_dec` only enforced the latter; a price whose
+// integer part already has ≥5 digits (e.g. SILVER above 100.000) would carry 6
+// sig figs and get rejected. Round to 5 sig figs first, then format.
+std::string fmt_px(double x, int px_decimals) {
+    if (x > 0.0) {
+        const double mag    = std::floor(std::log10(x));   // exponent of leading digit
+        const int    dec5   = static_cast<int>(4 - mag);   // decimals that give 5 sig figs
+        const int    dec    = std::min(px_decimals, std::max(0, dec5));
+        const double factor = std::pow(10.0, dec);
+        x = std::round(x * factor) / factor;
+        return fmt_dec(x, dec);
+    }
+    return fmt_dec(x, px_decimals);
+}
+
 // -----------------------------------------------------------------------------
 // Minimal MsgPack encoder for HL action shape.
 // Spec subset:
@@ -212,6 +228,8 @@ void OeClient::thread_main() {
             continue;
         }
         backoff_ms = 500;
+        GB_LOG_INFO("venue", "hl_native_oe userEvents WS connected to %s%s",
+                     cfg_.ws_host.c_str(), cfg_.ws_path.c_str());
         subscribe_user_events();
         std::string frame;
         while (!stop_ && user_ws_.recv_text(frame)) {
@@ -224,26 +242,41 @@ void OeClient::thread_main() {
 }
 
 void OeClient::subscribe_user_events() {
-    // HL "userEvents" needs the user address in lower-case 0x-hex.
+    // HL fill streams need the user address in lower-case 0x-hex. Subscribe to
+    // BOTH userEvents and userFills: userEvents alone was observed not to deliver
+    // builder-dex (HIP-3) fills in prod. Fills are deduped by trade id in
+    // dispatch_ws_frame, so double-subscribing is safe.
     std::string addr = hlsign::hex_encode(
         std::span<const std::uint8_t>(addr_.data(), addr_.size()));
-    std::string sub =
-        R"({"method":"subscribe","subscription":{"type":"userEvents","user":")"
-        + addr + R"("}})";
-    user_ws_.send_text(sub);
+    for (const char* type : {"userEvents", "userFills"}) {
+        std::string sub =
+            std::string(R"({"method":"subscribe","subscription":{"type":")")
+            + type + R"(","user":")" + addr + R"("}})";
+        user_ws_.send_text(sub);
+    }
+    GB_LOG_INFO("venue", "hl_native_oe subscribed userEvents+userFills for %s",
+                 addr.c_str());
 }
 
 void OeClient::dispatch_ws_frame(const std::string& json) {
     auto v = mj::parse(json);
     if (!v.is_object()) return;
     const std::string ch = v["channel"].is_string() ? v["channel"].as_string() : "";
-    if (ch != "userEvents") return;
+    if (ch != "userEvents" && ch != "userFills") return;
     const auto& data = v["data"];
     if (!data.is_object()) return;
+    // userFills opens with a snapshot of historical fills — skip it, else we
+    // replay old fills as new on connect and corrupt inventory (phantom fills).
+    if (ch == "userFills" && data["isSnapshot"].is_bool() && data["isSnapshot"].as_bool())
+        return;
     const auto& fills = data["fills"];
     if (!fills.is_array()) return;
     for (std::size_t i = 0; i < fills.size(); ++i) {
         const auto& f = fills[i];
+        // Dedup across the two streams by HL trade id (single WS thread → no lock).
+        const std::uint64_t tid = f["tid"].is_number()
+            ? static_cast<std::uint64_t>(f["tid"].as_int64()) : 0;
+        if (tid != 0 && !seen_fill_tids_.insert(tid).second) continue;
         const std::string coin = f["coin"].is_string() ? f["coin"].as_string() : "";
         // Map coin → MarketId via configured markets.
         MarketId mkt{0}; bool found = false; double tick = 1.0, lot = 1.0;
@@ -267,6 +300,9 @@ void OeClient::dispatch_ws_frame(const std::string& json) {
                      ? Side::Bid : Side::Ask;
         ev.maker   = f["liquidation"].is_bool() ? false : true;   // crude default
         ev.fee_usd = f["fee"].is_string() ? std::stod(f["fee"].as_string()) : 0.0;
+        GB_LOG_INFO("venue", "hl_native_oe FILL %s %s sz=%g px=%g tid=%llu (%s)",
+                    ev.side == Side::Bid ? "BUY" : "SELL", coin.c_str(), sz, px,
+                    static_cast<unsigned long long>(tid), ch.c_str());
         if (cfg_.sink) cfg_.sink(Event{ev});
     }
 }
@@ -286,19 +322,46 @@ std::uint64_t OeClient::submit(const OrderIntent& oi) {
     // is wired. For tests this matches the contract.
     const double px = static_cast<double>(oi.price.v) * m->tick_size;
     const double sz = static_cast<double>(oi.qty.v)   * m->lot_size;
+    // tif: Market intents cross (IOC). Limit intents rest as GTC by default, or
+    // as ALO (post-only / add-liquidity-only) when post_only is set — required
+    // for a pure-maker strategy whose entire edge is FIFO queue position, since
+    // GTC would silently take liquidity if a quote is priced through the touch.
+    const char* tif = (oi.type == OrderType::Market) ? "Ioc"
+                    : (cfg_.post_only               ? "Alo" : "Gtc");
     OrderItem item{
         /*a=*/ m->asset_idx,
         /*b=*/ oi.side == Side::Bid,
-        /*p=*/ fmt_dec(px, m->px_decimals),
+        /*p=*/ fmt_px(px, m->px_decimals),
         /*s=*/ fmt_dec(sz, m->sz_decimals),
         /*r=*/ oi.reduce_only,
-        /*tif=*/ (oi.type == OrderType::Market) ? "Ioc" : "Gtc",
+        /*tif=*/ tif,
     };
     auto action_mp = msgpack_order_action({item});
     const std::uint64_t nonce = static_cast<std::uint64_t>(now_ms());
     auto conn = connection_id(action_mp, nonce);
     auto digest = hlsign::hash_hl_agent(cfg_.is_mainnet ? "a" : "b", conn);
     auto sig    = hlsign::sign_digest(digest, priv_);
+
+    // Paper mode: exercise the full encode + sign path (so price/size/asset/
+    // signing are all validated against the real intent), but never hit the
+    // wire. Log the would-be order, emit a synthetic Resting Ack with a local
+    // oid so the strategy's quote-slot lifecycle proceeds, and return. A Fill is
+    // NEVER synthesised — paper orders genuinely never fill (non-negotiable #5).
+    if (cfg_.no_trade) {
+        const std::uint64_t oid = no_trade_oid_.fetch_add(1);
+        GB_LOG_INFO("venue",
+            "hl_native_oe[no-trade] WOULD %s %s sz=%s @ %s (a=%d tif=%s) oid=%llu",
+            item.b ? "BUY" : "SELL", m->symbol.c_str(), item.s.c_str(),
+            item.p.c_str(), item.a, tif, (unsigned long long)oid);
+        Ack a;
+        a.ts        = TsNs{now_ns()};
+        a.mkt       = oi.mkt;
+        a.oid       = OrderId{oid};
+        a.client_id = oi.client_id;
+        a.state     = AckState::Resting;
+        if (cfg_.sink) cfg_.sink(Event{a});
+        return oid;
+    }
 
     // Build JSON body manually (no nlohmann dep).
     std::ostringstream body;
@@ -358,6 +421,9 @@ std::uint64_t OeClient::submit(const OrderIntent& oi) {
             if (st["error"].is_string()) {
                 a.state = AckState::Reject;
                 a.reason = 1;
+                GB_LOG_WARN("venue", "hl_native_oe REJECT: %s | resp=%.*s",
+                            st["error"].as_string().c_str(),
+                            std::min<int>(300, (int)resp.size()), resp.data());
             } else if (st["filled"].is_object()) {
                 a.state = AckState::Filled;
             } else if (st["resting"].is_object()) {
@@ -382,6 +448,11 @@ bool OeClient::cancel(const Cancel& c) {
     const OeMarket* m = nullptr;
     for (const auto& mm : cfg_.markets) if (mm.id.v == c.mkt.v) { m = &mm; break; }
     if (!m) return false;
+    if (cfg_.no_trade) {
+        GB_LOG_INFO("venue", "hl_native_oe[no-trade] WOULD CANCEL %s oid=%llu",
+                     m->symbol.c_str(), (unsigned long long)c.oid.v);
+        return true;
+    }
     Mp mp;
     mp.map_hdr(2);
     mp.str("type"); mp.str("cancel");
@@ -423,7 +494,23 @@ bool OeClient::cancel(const Cancel& c) {
     curl_easy_setopt(h, CURLOPT_TIMEOUT,       10L);
     CURLcode rc = curl_easy_perform(h);
     curl_slist_free_all(hdrs);
-    return rc == CURLE_OK;
+    if (rc != CURLE_OK) {
+        GB_LOG_WARN("venue", "hl_native_oe cancel curl error: %s", curl_easy_strerror(rc));
+        return false;
+    }
+    // Emit a Cancel ack so the strategy frees the slot. Previously the native
+    // venue POSTed the cancel but never acked it, so slots stuck in CancelReq
+    // exhausted the finite pool and quoting froze. client_id is 0 (the cancel
+    // carries no cloid); the strategy matches the slot by oid. If the order had
+    // already filled, on_fill freed the slot first and this is a harmless no-op.
+    Ack a;
+    a.ts        = TsNs{now_ns()};
+    a.mkt       = c.mkt;
+    a.oid       = c.oid;
+    a.client_id = 0;
+    a.state     = AckState::Cancel;
+    if (cfg_.sink) cfg_.sink(Event{a});
+    return true;
 }
 
 } // namespace gb::venue::hlnative
