@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_fullstack_XRP_1000BONK__2026-05-24T1550",
+  "config": "full-stack: vol-scaled + \u00b1$10 TPSL + size-mult lean (7d) + ZEC bull: XRPUSDT/1000BONKUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -11.2692,
+  "net_scaled": -225.384,
+  "sharpe": -0.7679,
+  "max_dd": 17.805,
+  "fills": 748,
+  "days": 803,
+  "trade_rows": 179,
+  "fees": 13.2023,
+  "built_at": "2026-05-24T23:13:41Z"
+}

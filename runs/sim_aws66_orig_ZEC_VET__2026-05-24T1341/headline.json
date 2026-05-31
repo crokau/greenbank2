@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_ZEC_VET__2026-05-24T1341",
+  "config": "orig: ZECUSDT/VETUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 58.5604,
+  "net_scaled": 1171.208,
+  "sharpe": 1.2203,
+  "max_dd": 12.4952,
+  "fills": 692,
+  "days": 759,
+  "trade_rows": 163,
+  "fees": 25.3944,
+  "built_at": "2026-05-24T14:05:14Z"
+}

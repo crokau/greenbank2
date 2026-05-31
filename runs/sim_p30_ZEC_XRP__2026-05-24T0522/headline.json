@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_p30_ZEC_XRP__2026-05-24T0522",
+  "config": "30-pair v6: ZECUSDT/XRPUSDT vol-scaled + \u00b1$12 TP/SL, 3-month",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -0.5561,
+  "net_scaled": -11.122,
+  "sharpe": -0.0829,
+  "max_dd": 7.8864,
+  "fills": 84,
+  "days": 207,
+  "trade_rows": 21,
+  "fees": 3.876,
+  "built_at": "2026-05-24T05:37:40Z"
+}

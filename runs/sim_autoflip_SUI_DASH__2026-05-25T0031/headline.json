@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_SUI_DASH__2026-05-25T0031",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: SUIUSDT/DASHUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -82.8349,
+  "net_scaled": -1656.698,
+  "sharpe": -1.8685,
+  "max_dd": 125.6571,
+  "fills": 868,
+  "days": 759,
+  "trade_rows": 203,
+  "fees": 27.6794,
+  "built_at": "2026-05-25T04:09:21Z"
+}

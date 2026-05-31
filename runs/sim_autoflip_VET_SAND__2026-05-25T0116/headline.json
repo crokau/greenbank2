@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_VET_SAND__2026-05-25T0116",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: VETUSDT/SANDUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -41.145,
+  "net_scaled": -822.9000000000001,
+  "sharpe": -1.0815,
+  "max_dd": 46.1662,
+  "fills": 608,
+  "days": 683,
+  "trade_rows": 144,
+  "fees": 23.8311,
+  "built_at": "2026-05-25T04:09:33Z"
+}

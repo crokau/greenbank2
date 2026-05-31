@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_SUI_PUMP__2026-05-24T0804",
+  "config": "leaned: SUIUSDT/PUMPUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -45.499,
+  "net_scaled": -909.98,
+  "sharpe": -1.7331,
+  "max_dd": 79.3379,
+  "fills": 740,
+  "days": 737,
+  "trade_rows": 170,
+  "fees": 22.2324,
+  "built_at": "2026-05-24T10:30:22Z"
+}

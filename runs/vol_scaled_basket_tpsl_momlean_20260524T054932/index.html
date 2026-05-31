@@ -1,0 +1,56 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>Vol-scaled basket × ±10% TP/SL × MA-lean</title>
+<style>
+body { font-family: -apple-system,Helvetica,Arial,sans-serif; max-width: 1400px;
+        margin: 20px auto; padding: 0 20px; color: #222; }
+img { max-width: 100%; border: 1px solid #eee; margin: 8px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { border: 1px solid #e0e0e0; padding: 6px 10px; text-align: right;
+        font-feature-settings: 'tnum'; }
+th:first-child, td:first-child { text-align: left; }
+th { background: #f0f0f0; }
+.pos { color: #2ca02c; }
+.neg { color: #d62728; }
+a.back { display: inline-block; padding: 6px 12px; background: #f0f0f0;
+          border-radius: 4px; text-decoration: none; color: #333; }
+section { margin: 28px 0; }
+section h2 { border-bottom: 2px solid #d62728; padding-bottom: 4px; }
+.summary { background: #fee; padding: 10px 16px; border-radius: 4px; }
+</style></head><body>
+<a class="back" href="../index.html">← all runs</a>
+<h1>Vol-scaled basket × ±10% TP/SL × Momentum Lean</h1>
+<div class="summary">
+<b>Overlay:</b> trailing-MA (MA=7d) momentum lean on each leg; ZEC and HYPE
+forced bullish. Per-trade size multiplier in <code>{0.0, 0.25, 0.5, 0.75, 1.0}</code>
+mapped from alignment score in <code>{-2,-1,0,+1,+2}</code>.<br><br>
+<b>Vol-scaled (no cap):</b> <span class="pos">$+3,916.87</span> (Sh +1.46)<br>
+<b>Vol-scaled + ±10% TP/SL:</b> <span class="pos">$+4,481.78</span> (Sh +1.74)<br>
+<b>+ momentum lean overlay:</b> <span class="pos">$+3,222.99</span> (Sh +1.92)<br>
+<b>Δ lean vs base:</b> <span class="neg">$-1,258.78</span>
+&nbsp;|&nbsp; Δ Sharpe: <b>+0.18</b>
+</div>
+
+<section><h2>Basket equity (3 streams)</h2><img src="basket_equity.png"></section>
+<section><h2>Lean-alignment distribution</h2><img src="bps_distribution.png"></section>
+
+<section>
+<h2>Per-pair</h2>
+<table><thead><tr>
+<th>pair</th><th>trades</th><th>kept</th><th>forced-bull legs</th>
+<th>align +2</th><th>align 0</th><th>align -2</th>
+<th>vol-scaled</th><th>+TP/SL</th><th>+lean</th><th>Δ lean</th>
+</tr></thead><tbody><tr><td>DASH_ZEC</td><td>70</td><td>67</td><td>1</td><td>11</td><td>39</td><td>19</td><td class="pos">$+2,746.34</td><td class="pos">$+2,746.34</td><td class="pos">$+1,310.36</td><td class="neg">$-1,435.98</td></tr><tr><td>PUMP_SAND</td><td>76</td><td>75</td><td>0</td><td>7</td><td>47</td><td>22</td><td class="pos">$+527.51</td><td class="pos">$+527.51</td><td class="pos">$+570.98</td><td class="pos">$+43.47</td></tr><tr><td>PUMP_XLM</td><td>75</td><td>71</td><td>0</td><td>7</td><td>52</td><td>16</td><td class="pos">$+323.89</td><td class="pos">$+475.04</td><td class="pos">$+524.08</td><td class="pos">$+49.04</td></tr><tr><td>PUMP_VET</td><td>80</td><td>80</td><td>0</td><td>8</td><td>52</td><td>20</td><td class="pos">$+588.13</td><td class="pos">$+588.13</td><td class="pos">$+505.72</td><td class="neg">$-82.41</td></tr><tr><td>PUMP_SUI</td><td>82</td><td>80</td><td>0</td><td>11</td><td>49</td><td>22</td><td class="pos">$+699.45</td><td class="pos">$+591.31</td><td class="pos">$+401.03</td><td class="neg">$-190.28</td></tr><tr><td>1000BONK_XRP</td><td>54</td><td>54</td><td>0</td><td>1</td><td>49</td><td>4</td><td class="neg">$-169.07</td><td class="pos">$+64.40</td><td class="pos">$+59.37</td><td class="neg">$-5.03</td></tr><tr><td>LDO_VET</td><td>71</td><td>71</td><td>0</td><td>5</td><td>58</td><td>8</td><td class="pos">$+45.44</td><td class="pos">$+45.44</td><td class="pos">$+47.18</td><td class="pos">$+1.74</td></tr><tr><td>1000BONK_AVAX</td><td>67</td><td>66</td><td>0</td><td>2</td><td>60</td><td>5</td><td class="neg">$-478.14</td><td class="neg">$-189.70</td><td class="neg">$-52.08</td><td class="pos">$+137.62</td></tr><tr><td>LDO_LTC</td><td>71</td><td>71</td><td>0</td><td>6</td><td>60</td><td>5</td><td class="neg">$-366.69</td><td class="neg">$-366.69</td><td class="neg">$-143.64</td><td class="pos">$+223.05</td></tr></tbody></table>
+</section>
+
+<section><h2>Method notes</h2>
+<ul>
+  <li><b>Momentum lean</b>: bullish if today's close &gt; trailing N-day MA (today excluded).
+      Bearish if below. Computed per leg per trade-day.</li>
+  <li><b>Forced bull set</b>: <code>['HYPEUSDT', 'ZECUSDT']</code> — always +1 regardless of MA.
+      Note: HYPE is in this set but NO current pair contains HYPE.</li>
+  <li><b>Size weighting</b>: trade size multiplier = vol_scaling × momentum_lean.
+      Lean mult ∈ {1.0, 0.75, 0.5, 0.25, 0.0} for alignment scores {+2,+1,0,-1,-2}.</li>
+  <li><b>Skipped pairs (no data)</b>: <ul><li>none</li></ul></li>
+</ul></section>
+</body></html>

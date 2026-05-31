@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_XLM_PUMP__2026-05-25T0141",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: XLMUSDT/PUMPUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -30.9571,
+  "net_scaled": -619.142,
+  "sharpe": -0.8531,
+  "max_dd": 47.9799,
+  "fills": 704,
+  "days": 731,
+  "trade_rows": 163,
+  "fees": 19.1203,
+  "built_at": "2026-05-25T04:09:40Z"
+}

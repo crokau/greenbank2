@@ -51,6 +51,13 @@ struct BookDiff {
     Side     side;
     Ticks    price;
     Lots     qty;           // 0 = delete level
+    // True iff this row was sourced from an is_snapshot=1 record (Tardis
+    // re-snapshot of full book). Used by SimVenue to detect snapshot
+    // boundaries and emit a clearing BookSnapshot before the batch so
+    // stale levels from the prior book state don't persist. Default false
+    // for hand-constructed BookDiffs and live recorder output (only
+    // ingest/MdCursor sets it).
+    bool     is_snapshot = false;
 };
 
 // Full L2 state at a point in time. Venues emit on (re)connect / on demand

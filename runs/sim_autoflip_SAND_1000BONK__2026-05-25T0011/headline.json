@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_SAND_1000BONK__2026-05-25T0011",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: SANDUSDT/1000BONKUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -12.9234,
+  "net_scaled": -258.468,
+  "sharpe": -0.4612,
+  "max_dd": 27.7788,
+  "fills": 632,
+  "days": 691,
+  "trade_rows": 149,
+  "fees": 20.7183,
+  "built_at": "2026-05-25T04:09:12Z"
+}

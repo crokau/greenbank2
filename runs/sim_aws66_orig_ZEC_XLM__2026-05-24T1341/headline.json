@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_ZEC_XLM__2026-05-24T1341",
+  "config": "orig: ZECUSDT/XLMUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 46.118,
+  "net_scaled": 922.36,
+  "sharpe": 1.1626,
+  "max_dd": 15.4757,
+  "fills": 652,
+  "days": 779,
+  "trade_rows": 156,
+  "fees": 22.4622,
+  "built_at": "2026-05-24T14:05:16Z"
+}

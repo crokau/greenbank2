@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_XLM_PUMP__2026-05-24T0851",
+  "config": "leaned: XLMUSDT/PUMPUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -11.0859,
+  "net_scaled": -221.71800000000002,
+  "sharpe": -0.5054,
+  "max_dd": 46.6851,
+  "fills": 580,
+  "days": 731,
+  "trade_rows": 133,
+  "fees": 15.8065,
+  "built_at": "2026-05-24T10:30:40Z"
+}

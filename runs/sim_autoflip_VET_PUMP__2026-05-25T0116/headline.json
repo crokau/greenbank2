@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_VET_PUMP__2026-05-25T0116",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: VETUSDT/PUMPUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -40.9282,
+  "net_scaled": -818.564,
+  "sharpe": -2.1657,
+  "max_dd": 61.5177,
+  "fills": 656,
+  "days": 703,
+  "trade_rows": 150,
+  "fees": 17.7508,
+  "built_at": "2026-05-25T04:09:32Z"
+}

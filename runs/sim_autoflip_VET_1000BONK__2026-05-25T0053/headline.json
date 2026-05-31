@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_VET_1000BONK__2026-05-25T0053",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: VETUSDT/1000BONKUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -106.2845,
+  "net_scaled": -2125.69,
+  "sharpe": -1.1164,
+  "max_dd": 109.9056,
+  "fills": 556,
+  "days": 689,
+  "trade_rows": 135,
+  "fees": 17.2675,
+  "built_at": "2026-05-25T04:09:27Z"
+}

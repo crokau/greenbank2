@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_LTC_1000BONK__2026-05-24T2352",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: LTCUSDT/1000BONKUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -17.2381,
+  "net_scaled": -344.762,
+  "sharpe": -0.8709,
+  "max_dd": 30.2334,
+  "fills": 708,
+  "days": 725,
+  "trade_rows": 171,
+  "fees": 22.6418,
+  "built_at": "2026-05-25T04:09:03Z"
+}

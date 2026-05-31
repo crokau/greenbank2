@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_fullstack_PUMP_LDO__2026-05-24T1420",
+  "config": "full-stack: vol-scaled + \u00b1$10 TPSL + size-mult lean (7d) + ZEC bull: PUMPUSDT/LDOUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 31.7235,
+  "net_scaled": 634.47,
+  "sharpe": 0.8382,
+  "max_dd": 23.5605,
+  "fills": 708,
+  "days": 707,
+  "trade_rows": 156,
+  "fees": 14.9199,
+  "built_at": "2026-05-24T23:13:07Z"
+}

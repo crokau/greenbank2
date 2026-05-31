@@ -102,6 +102,22 @@ target_link_libraries(gb_ingest PRIVATE gb2_core gb2_venue ZLIB::ZLIB)
 add_executable(gb_demo_vwap tools/demo_vwap/main.cpp)
 target_link_libraries(gb_demo_vwap PRIVATE gb2_core gb2_venue)
 
+# Production launcher: SpaceX cross-venue mean-reversion. Same strategy code
+# would deploy live by swapping SimVenue for HyperliquidVenue in this launcher.
+add_executable(gb_spacex_mr apps/spacex_mr_run.cpp)
+target_link_libraries(gb_spacex_mr PRIVATE gb2_core gb2_venue)
+
+# Research tool: tick-level cross-venue mean-reversion oracle for vntl ↔ xyz.
+# Reads raw HL fills mirror (data/raw/hl_node_fills/), computes oracle PnL +
+# z-score sweep backtest. Not part of the live-trading pipeline.
+find_library(LZ4_LIB lz4 REQUIRED HINTS /opt/homebrew/lib /usr/local/lib)
+find_path   (LZ4_INC lz4frame.h REQUIRED HINTS /opt/homebrew/include /usr/local/include)
+find_library(SIMDJSON_LIB simdjson REQUIRED HINTS /opt/homebrew/lib /usr/local/lib)
+find_path   (SIMDJSON_INC simdjson.h REQUIRED HINTS /opt/homebrew/include /usr/local/include)
+add_executable(gb_spacex_oracle tools/research/spacex_xventue_mr_oracle.cpp)
+target_include_directories(gb_spacex_oracle PRIVATE ${LZ4_INC} ${SIMDJSON_INC})
+target_link_libraries(gb_spacex_oracle PRIVATE ${LZ4_LIB} ${SIMDJSON_LIB})
+
 # Tests
 enable_testing()
 add_executable(gb2_tests

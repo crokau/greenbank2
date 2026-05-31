@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_fullstack_VET_DASH__2026-05-24T1503",
+  "config": "full-stack: vol-scaled + \u00b1$10 TPSL + size-mult lean (7d) + ZEC bull: VETUSDT/DASHUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -5.6705,
+  "net_scaled": -113.41,
+  "sharpe": -0.8337,
+  "max_dd": 12.2552,
+  "fills": 456,
+  "days": 721,
+  "trade_rows": 112,
+  "fees": 8.2867,
+  "built_at": "2026-05-24T23:13:25Z"
+}

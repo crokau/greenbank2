@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_XLM_DASH__2026-05-24T0827",
+  "config": "leaned: XLMUSDT/DASHUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -23.231,
+  "net_scaled": -464.62,
+  "sharpe": -1.4574,
+  "max_dd": 23.4276,
+  "fills": 472,
+  "days": 747,
+  "trade_rows": 117,
+  "fees": 15.0725,
+  "built_at": "2026-05-24T10:30:36Z"
+}

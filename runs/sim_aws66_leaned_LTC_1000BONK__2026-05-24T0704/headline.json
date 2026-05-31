@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_LTC_1000BONK__2026-05-24T0704",
+  "config": "leaned: LTCUSDT/1000BONKUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -30.9284,
+  "net_scaled": -618.568,
+  "sharpe": -1.4905,
+  "max_dd": 35.7668,
+  "fills": 572,
+  "days": 725,
+  "trade_rows": 137,
+  "fees": 18.2672,
+  "built_at": "2026-05-24T10:29:56Z"
+}

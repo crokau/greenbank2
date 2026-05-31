@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_ZEC_SAND__2026-05-25T0239",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: ZECUSDT/SANDUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 33.0606,
+  "net_scaled": 661.212,
+  "sharpe": 0.825,
+  "max_dd": 15.7121,
+  "fills": 656,
+  "days": 761,
+  "trade_rows": 153,
+  "fees": 22.8106,
+  "built_at": "2026-05-25T04:10:02Z"
+}

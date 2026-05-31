@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_XRP_XLM__2026-05-25T0209",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: XRPUSDT/XLMUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -26.3383,
+  "net_scaled": -526.766,
+  "sharpe": -1.174,
+  "max_dd": 29.5712,
+  "fills": 664,
+  "days": 809,
+  "trade_rows": 161,
+  "fees": 24.8785,
+  "built_at": "2026-05-25T04:09:54Z"
+}

@@ -1,6 +1,7 @@
 // venue/hl_native_venue.cpp — HyperliquidNativeVenue impl.
 
 #include "hl_native_venue.hpp"
+#include "../core/log.hpp"
 
 #include <chrono>
 #include <condition_variable>
@@ -63,6 +64,16 @@ HyperliquidNativeVenue::~HyperliquidNativeVenue() {
 void HyperliquidNativeVenue::shutdown() noexcept {
     if (shutting_down_) return;
     shutting_down_ = true;
+    // Best-effort cancel of all open orders BEFORE tearing down the OE WS
+    // so the exchange doesn't keep resting orders that have no live owner.
+    // Critical for safety: a killed bot must not leave stale quotes on the
+    // book that can fill against price moves no one is watching.
+    if (oe_) {
+        try { oe_->cancel_all_open(); }
+        catch (const std::exception& e) {
+            GB_LOG_WARN("venue", "cancel_all_open exception: %s", e.what());
+        }
+    }
     if (md_) md_->stop();
     if (oe_) oe_->stop();
     if (recorder_) recorder_->close();

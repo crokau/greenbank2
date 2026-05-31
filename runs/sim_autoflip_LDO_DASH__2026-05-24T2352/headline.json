@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_LDO_DASH__2026-05-24T2352",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: LDOUSDT/DASHUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -87.685,
+  "net_scaled": -1753.7,
+  "sharpe": -1.6915,
+  "max_dd": 125.1654,
+  "fills": 892,
+  "days": 727,
+  "trade_rows": 211,
+  "fees": 31.2122,
+  "built_at": "2026-05-25T04:09:01Z"
+}

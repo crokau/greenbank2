@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_p30_1000SHIB_1000BONK__2026-05-24T0522",
+  "config": "30-pair v6: 1000SHIBUSDT/1000BONKUSDT vol-scaled + \u00b1$12 TP/SL, 3-month",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -3.9786,
+  "net_scaled": -79.572,
+  "sharpe": -2.1293,
+  "max_dd": 4.8185,
+  "fills": 64,
+  "days": 171,
+  "trade_rows": 16,
+  "fees": 2.3781,
+  "built_at": "2026-05-24T05:37:23Z"
+}

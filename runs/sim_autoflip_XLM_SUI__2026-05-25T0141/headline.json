@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_XLM_SUI__2026-05-25T0141",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: XLMUSDT/SUIUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 25.6183,
+  "net_scaled": 512.366,
+  "sharpe": 0.3808,
+  "max_dd": 19.1854,
+  "fills": 548,
+  "days": 757,
+  "trade_rows": 133,
+  "fees": 18.2242,
+  "built_at": "2026-05-25T04:09:43Z"
+}

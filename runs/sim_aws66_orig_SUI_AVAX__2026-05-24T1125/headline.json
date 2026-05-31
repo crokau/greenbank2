@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_SUI_AVAX__2026-05-24T1125",
+  "config": "orig: SUIUSDT/AVAXUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -15.3537,
+  "net_scaled": -307.074,
+  "sharpe": -0.7976,
+  "max_dd": 48.3521,
+  "fills": 604,
+  "days": 759,
+  "trade_rows": 143,
+  "fees": 25.8041,
+  "built_at": "2026-05-24T14:04:20Z"
+}

@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_XLM_LDO__2026-05-25T0116",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: XLMUSDT/LDOUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 7.4561,
+  "net_scaled": 149.122,
+  "sharpe": 0.1819,
+  "max_dd": 25.9186,
+  "fills": 632,
+  "days": 727,
+  "trade_rows": 153,
+  "fees": 20.2396,
+  "built_at": "2026-05-25T04:09:38Z"
+}

@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_fullstack_ZEC_LTC__2026-05-24T1649",
+  "config": "full-stack: vol-scaled + \u00b1$10 TPSL + size-mult lean (7d) + ZEC bull: ZECUSDT/LTCUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 31.7055,
+  "net_scaled": 634.11,
+  "sharpe": 1.1828,
+  "max_dd": 9.806,
+  "fills": 432,
+  "days": 777,
+  "trade_rows": 101,
+  "fees": 9.4777,
+  "built_at": "2026-05-24T23:13:56Z"
+}

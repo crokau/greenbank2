@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_SAND_LTC__2026-05-24T1103",
+  "config": "orig: SANDUSDT/LTCUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -34.413,
+  "net_scaled": -688.26,
+  "sharpe": -1.9476,
+  "max_dd": 64.6483,
+  "fills": 676,
+  "days": 717,
+  "trade_rows": 156,
+  "fees": 27.1103,
+  "built_at": "2026-05-24T14:04:16Z"
+}

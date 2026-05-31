@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_VET_LDO__2026-05-24T0804",
+  "config": "leaned: VETUSDT/LDOUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -27.3843,
+  "net_scaled": -547.686,
+  "sharpe": -1.1688,
+  "max_dd": 34.2001,
+  "fills": 520,
+  "days": 683,
+  "trade_rows": 123,
+  "fees": 16.515,
+  "built_at": "2026-05-24T10:30:28Z"
+}

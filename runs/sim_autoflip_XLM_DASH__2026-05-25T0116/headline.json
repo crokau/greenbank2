@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_XLM_DASH__2026-05-25T0116",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: XLMUSDT/DASHUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -46.5784,
+  "net_scaled": -931.568,
+  "sharpe": -0.9961,
+  "max_dd": 50.5059,
+  "fills": 620,
+  "days": 747,
+  "trade_rows": 145,
+  "fees": 19.5349,
+  "built_at": "2026-05-25T04:09:37Z"
+}

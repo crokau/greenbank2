@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_p30_LTC_XRP__2026-05-24T0522",
+  "config": "30-pair v6: LTCUSDT/XRPUSDT vol-scaled + \u00b1$12 TP/SL, 3-month",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -3.6143,
+  "net_scaled": -72.286,
+  "sharpe": -2.5955,
+  "max_dd": 3.5709,
+  "fills": 48,
+  "days": 189,
+  "trade_rows": 12,
+  "fees": 1.5523,
+  "built_at": "2026-05-24T05:37:34Z"
+}

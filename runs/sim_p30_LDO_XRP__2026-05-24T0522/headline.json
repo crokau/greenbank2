@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_p30_LDO_XRP__2026-05-24T0522",
+  "config": "30-pair v6: LDOUSDT/XRPUSDT vol-scaled + \u00b1$12 TP/SL, 3-month",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -5.1943,
+  "net_scaled": -103.886,
+  "sharpe": -0.9493,
+  "max_dd": 7.8901,
+  "fills": 80,
+  "days": 185,
+  "trade_rows": 20,
+  "fees": 4.1475,
+  "built_at": "2026-05-24T05:37:31Z"
+}

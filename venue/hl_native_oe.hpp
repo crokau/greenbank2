@@ -17,7 +17,9 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <mutex>
 #include <thread>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -74,6 +76,13 @@ public:
     // Cancel by venue order id. Emits an Ack.
     bool cancel(const Cancel& c);
 
+    // Bulk cancel ALL orders this OE has seen Resting acks for. Sends one
+    // signed action with all (asset, oid) pairs in the cancels[] array.
+    // Called from the venue's shutdown() path so leftover orders on the
+    // exchange don't persist after the bot exits. Best-effort: HL will
+    // silently no-op for oids already filled/cancelled.
+    void cancel_all_open();
+
     bool connected() const noexcept;
 
 private:
@@ -91,6 +100,10 @@ private:
     std::atomic<std::uint64_t>          next_cloid_{1};
     std::atomic<std::uint64_t>          no_trade_oid_{1};   // synthetic oids in paper mode
     std::unordered_set<std::uint64_t>   seen_fill_tids_;    // dedup fills across userEvents/userFills (WS thread only)
+    // Open orders tracked for cancel_all_open(). Keyed by oid → asset_idx.
+    // Populated on Resting ack, cleared on Cancel ack or full Fill.
+    std::mutex                          open_mu_;
+    std::unordered_map<std::uint64_t,std::uint32_t> open_orders_;
 };
 
 } // namespace gb::venue::hlnative

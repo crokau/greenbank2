@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_fullstack_VET_LDO__2026-05-24T1503",
+  "config": "full-stack: vol-scaled + \u00b1$10 TPSL + size-mult lean (7d) + ZEC bull: VETUSDT/LDOUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 4.6184,
+  "net_scaled": 92.36800000000001,
+  "sharpe": 0.349,
+  "max_dd": 23.2048,
+  "fills": 528,
+  "days": 683,
+  "trade_rows": 123,
+  "fees": 10.2166,
+  "built_at": "2026-05-24T23:13:27Z"
+}

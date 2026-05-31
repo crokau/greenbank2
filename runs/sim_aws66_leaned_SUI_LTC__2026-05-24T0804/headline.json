@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_SUI_LTC__2026-05-24T0804",
+  "config": "leaned: SUIUSDT/LTCUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -10.8766,
+  "net_scaled": -217.53199999999998,
+  "sharpe": -0.2309,
+  "max_dd": 46.233,
+  "fills": 592,
+  "days": 759,
+  "trade_rows": 142,
+  "fees": 26.7526,
+  "built_at": "2026-05-24T10:30:20Z"
+}

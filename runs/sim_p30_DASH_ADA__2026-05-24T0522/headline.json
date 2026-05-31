@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_p30_DASH_ADA__2026-05-24T0522",
+  "config": "30-pair v6: DASHUSDT/ADAUSDT vol-scaled + \u00b1$12 TP/SL, 3-month",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 4.1678,
+  "net_scaled": 83.356,
+  "sharpe": 0.5158,
+  "max_dd": 7.8681,
+  "fills": 56,
+  "days": 187,
+  "trade_rows": 14,
+  "fees": 2.5268,
+  "built_at": "2026-05-24T05:37:24Z"
+}

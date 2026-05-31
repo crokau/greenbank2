@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_LDO_AVAX__2026-05-24T2352",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: LDOUSDT/AVAXUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 6.5103,
+  "net_scaled": 130.206,
+  "sharpe": 0.0901,
+  "max_dd": 48.6071,
+  "fills": 864,
+  "days": 725,
+  "trade_rows": 209,
+  "fees": 36.6571,
+  "built_at": "2026-05-25T04:09:00Z"
+}

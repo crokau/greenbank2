@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_LTC_LDO__2026-05-25T0011",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: LTCUSDT/LDOUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -30.5112,
+  "net_scaled": -610.2239999999999,
+  "sharpe": -1.98,
+  "max_dd": 41.733,
+  "fills": 728,
+  "days": 717,
+  "trade_rows": 173,
+  "fees": 22.9574,
+  "built_at": "2026-05-25T04:09:06Z"
+}

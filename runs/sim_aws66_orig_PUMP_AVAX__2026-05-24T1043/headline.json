@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_PUMP_AVAX__2026-05-24T1043",
+  "config": "orig: PUMPUSDT/AVAXUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 71.635,
+  "net_scaled": 1432.7,
+  "sharpe": 0.884,
+  "max_dd": 19.3736,
+  "fills": 800,
+  "days": 733,
+  "trade_rows": 185,
+  "fees": 27.6601,
+  "built_at": "2026-05-24T14:04:05Z"
+}

@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_VET_SAND__2026-05-24T0827",
+  "config": "leaned: VETUSDT/SANDUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -35.3821,
+  "net_scaled": -707.642,
+  "sharpe": -1.738,
+  "max_dd": 39.0956,
+  "fills": 568,
+  "days": 683,
+  "trade_rows": 134,
+  "fees": 22.2733,
+  "built_at": "2026-05-24T10:30:31Z"
+}

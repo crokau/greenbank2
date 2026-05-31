@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_SAND_1000BONK__2026-05-24T1103",
+  "config": "orig: SANDUSDT/1000BONKUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -45.8235,
+  "net_scaled": -916.47,
+  "sharpe": -1.3714,
+  "max_dd": 52.8995,
+  "fills": 632,
+  "days": 691,
+  "trade_rows": 150,
+  "fees": 20.7185,
+  "built_at": "2026-05-24T14:04:10Z"
+}

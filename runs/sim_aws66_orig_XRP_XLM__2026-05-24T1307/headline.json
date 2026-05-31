@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_XRP_XLM__2026-05-24T1307",
+  "config": "orig: XRPUSDT/XLMUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -2.7711,
+  "net_scaled": -55.422000000000004,
+  "sharpe": -0.18,
+  "max_dd": 23.7698,
+  "fills": 664,
+  "days": 809,
+  "trade_rows": 161,
+  "fees": 24.8783,
+  "built_at": "2026-05-24T14:05:02Z"
+}

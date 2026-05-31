@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_p30_PUMP_VET__2026-05-24T0522",
+  "config": "30-pair v6: PUMPUSDT/VETUSDT vol-scaled + \u00b1$12 TP/SL, 3-month",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 7.3365,
+  "net_scaled": 146.73,
+  "sharpe": 1.6908,
+  "max_dd": 5.1961,
+  "fills": 60,
+  "days": 171,
+  "trade_rows": 14,
+  "fees": 3.1534,
+  "built_at": "2026-05-24T05:37:37Z"
+}

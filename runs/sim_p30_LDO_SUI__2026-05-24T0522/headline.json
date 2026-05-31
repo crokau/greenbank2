@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_p30_LDO_SUI__2026-05-24T0522",
+  "config": "30-pair v6: LDOUSDT/SUIUSDT vol-scaled + \u00b1$12 TP/SL, 3-month",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 4.2304,
+  "net_scaled": 84.608,
+  "sharpe": 1.0243,
+  "max_dd": 5.7995,
+  "fills": 104,
+  "days": 179,
+  "trade_rows": 26,
+  "fees": 5.102,
+  "built_at": "2026-05-24T05:37:30Z"
+}

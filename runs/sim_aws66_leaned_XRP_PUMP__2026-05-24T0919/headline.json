@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_XRP_PUMP__2026-05-24T0919",
+  "config": "leaned: XRPUSDT/PUMPUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -23.1408,
+  "net_scaled": -462.816,
+  "sharpe": -1.1493,
+  "max_dd": 45.3156,
+  "fills": 744,
+  "days": 793,
+  "trade_rows": 178,
+  "fees": 20.0418,
+  "built_at": "2026-05-24T10:30:51Z"
+}

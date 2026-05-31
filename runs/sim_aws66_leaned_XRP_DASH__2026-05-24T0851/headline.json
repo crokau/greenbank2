@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_XRP_DASH__2026-05-24T0851",
+  "config": "leaned: XRPUSDT/DASHUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -20.0155,
+  "net_scaled": -400.31,
+  "sharpe": -1.0452,
+  "max_dd": 20.4904,
+  "fills": 732,
+  "days": 811,
+  "trade_rows": 181,
+  "fees": 22.1953,
+  "built_at": "2026-05-24T10:30:47Z"
+}

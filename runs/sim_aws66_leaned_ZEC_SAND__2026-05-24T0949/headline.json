@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_ZEC_SAND__2026-05-24T0949",
+  "config": "leaned: ZECUSDT/SANDUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 22.4821,
+  "net_scaled": 449.642,
+  "sharpe": 0.7923,
+  "max_dd": 11.9874,
+  "fills": 468,
+  "days": 761,
+  "trade_rows": 112,
+  "fees": 16.2769,
+  "built_at": "2026-05-24T10:31:05Z"
+}

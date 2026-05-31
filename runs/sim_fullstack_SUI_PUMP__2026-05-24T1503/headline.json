@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_fullstack_SUI_PUMP__2026-05-24T1503",
+  "config": "full-stack: vol-scaled + \u00b1$10 TPSL + size-mult lean (7d) + ZEC bull: SUIUSDT/PUMPUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -10.8854,
+  "net_scaled": -217.70800000000003,
+  "sharpe": -0.3831,
+  "max_dd": 67.8373,
+  "fills": 748,
+  "days": 737,
+  "trade_rows": 166,
+  "fees": 13.2215,
+  "built_at": "2026-05-24T23:13:21Z"
+}

@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_XLM_SAND__2026-05-25T0141",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: XLMUSDT/SANDUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -45.6678,
+  "net_scaled": -913.356,
+  "sharpe": -1.5959,
+  "max_dd": 50.463,
+  "fills": 500,
+  "days": 723,
+  "trade_rows": 121,
+  "fees": 18.8083,
+  "built_at": "2026-05-25T04:09:42Z"
+}

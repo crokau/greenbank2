@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_VET_PUMP__2026-05-24T0827",
+  "config": "leaned: VETUSDT/PUMPUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -26.8668,
+  "net_scaled": -537.336,
+  "sharpe": -1.2104,
+  "max_dd": 44.4866,
+  "fills": 544,
+  "days": 703,
+  "trade_rows": 125,
+  "fees": 14.78,
+  "built_at": "2026-05-24T10:30:30Z"
+}

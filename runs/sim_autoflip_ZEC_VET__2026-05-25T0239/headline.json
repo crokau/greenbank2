@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_ZEC_VET__2026-05-25T0239",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: ZECUSDT/VETUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 34.0738,
+  "net_scaled": 681.476,
+  "sharpe": 0.7194,
+  "max_dd": 22.2748,
+  "fills": 692,
+  "days": 759,
+  "trade_rows": 163,
+  "fees": 25.3944,
+  "built_at": "2026-05-25T04:10:04Z"
+}

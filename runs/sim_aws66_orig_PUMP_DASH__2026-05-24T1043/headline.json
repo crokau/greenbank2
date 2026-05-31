@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_PUMP_DASH__2026-05-24T1043",
+  "config": "orig: PUMPUSDT/DASHUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -29.7994,
+  "net_scaled": -595.9879999999999,
+  "sharpe": -0.4435,
+  "max_dd": 87.5303,
+  "fills": 848,
+  "days": 723,
+  "trade_rows": 196,
+  "fees": 25.6456,
+  "built_at": "2026-05-24T14:04:06Z"
+}

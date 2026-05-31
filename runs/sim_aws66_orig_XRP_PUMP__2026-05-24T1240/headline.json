@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_XRP_PUMP__2026-05-24T1240",
+  "config": "orig: XRPUSDT/PUMPUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -21.5494,
+  "net_scaled": -430.98799999999994,
+  "sharpe": -1.0287,
+  "max_dd": 41.1325,
+  "fills": 872,
+  "days": 793,
+  "trade_rows": 207,
+  "fees": 23.5163,
+  "built_at": "2026-05-24T14:04:57Z"
+}

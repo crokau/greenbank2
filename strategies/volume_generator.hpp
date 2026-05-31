@@ -83,7 +83,11 @@ public:
         double       dd_max_frac        = 0.0;  // flatten + halt above this
 
         // ---- inventory ----
-        std::int64_t max_inventory_lots = 1'000; // per market, abs
+        std::int64_t max_inventory_lots = 1'000; // per market, abs (SOFT cap — gates new quotes only)
+        // HARD cap: when |inv| exceeds this, cancel all + emit a market order
+        // to flatten. 0 = disabled. Should be set ~1.3-1.5x the soft cap so it
+        // only fires after the soft cap has already been blown through.
+        std::int64_t hard_inventory_lots = 0;
 
         // ---- cadence / warmup ----
         std::int64_t requote_period_ns  = 1'000'000'000;          // 1 Hz
@@ -101,6 +105,16 @@ public:
         // h (0 = all hours). skip_dow_mask bit d set = skip that day, Mon=0..Sun=6.
         std::uint32_t quote_hour_mask  = 0;
         std::uint8_t  skip_dow_mask    = 0;
+
+        // ---- session wind-down (#1c): during the final hour(s) of the session,
+        // bias hard toward inventory flattening WITHOUT crossing the book.
+        // winddown_hour_mask bit h set = treat UTC hour h as wind-down. The two
+        // multipliers scale inv_size_gain (bigger reduce-side quote) and
+        // participation_cap (smaller new-exposure budget) during those hours.
+        // 0 = off. Use to bound overnight gap risk near the session boundary. ----
+        std::uint32_t winddown_hour_mask         = 0;
+        double        winddown_size_gain_mult    = 2.0;
+        double        winddown_participation_mult = 0.5;
 
         // ---- anti-pickoff cooldown (#5): after a fill on a side, pause
         // re-posting THAT side for this long (0 = off). ----
@@ -314,6 +328,12 @@ private:
     bool cooled(std::int64_t last_fill_ts, std::int64_t now_ns) const noexcept {
         return p_.fill_cooldown_ns <= 0 || (now_ns - last_fill_ts) >= p_.fill_cooldown_ns;
     }
+    // True iff current UTC hour is flagged for wind-down behavior.
+    bool in_winddown(std::int64_t now_ns) const noexcept {
+        if (p_.winddown_hour_mask == 0) return false;
+        const int hour = static_cast<int>((now_ns / 3'600'000'000'000LL) % 24);
+        return ((p_.winddown_hour_mask >> hour) & 1) != 0;
+    }
 
     // ---- slot helpers -------------------------------------------------------
     static Slot* find_by_cid(MktState& s, std::uint32_t cid) noexcept {
@@ -420,6 +440,18 @@ private:
         const bool halt_dd = (p_.dd_max_frac > 0.0 && dd >= p_.dd_max_frac);
         const bool warn_dd = (p_.dd_warn_frac > 0.0 && dd >= p_.dd_warn_frac);
 
+        // HARD inventory cap (#3): when SOFT cap is blown by enough, force
+        // flatten via a market order — bounds tail exposure. Set to 0 to
+        // disable. Should be > max_inventory_lots (the soft cap).
+        const Lots inv_now = view.inventory(mkt);
+        if (p_.hard_inventory_lots > 0 &&
+            std::abs(inv_now.v) >= p_.hard_inventory_lots) {
+            cancel_all(out, now, mkt, s);
+            const std::uint32_t cid = next_cid();
+            util::emit_flatten(mkt, now, view, out, cid);
+            return;
+        }
+
         if (halt_dd) {                                  // flatten + stay flat
             cancel_all(out, now, mkt, s);
             const std::uint32_t cid = next_cid();
@@ -453,14 +485,26 @@ private:
             : 0.0;
 
         // ---- order-flow imbalance / microprice (#A4) ----
+        // Realism: subtract OUR OWN resting size at TOB before computing
+        // imbalance. Without this, when our bid sits at the best bid we
+        // count ourselves as "bid liquidity" and OFI thinks the market is
+        // bid-heavy → cancels our ASK → self-feedback loop.
         double fv_ref = s.fv;
         double imb = 0.0;
         if (p_.ofi_blend > 0.0 || p_.ofi_pull > 0.0) {
             const auto& bk = view.book(mkt);
             const auto bb = bk.best_bid(); const auto ba = bk.best_ask();
             if (bb && ba) {
-                const double bq = static_cast<double>(bk.qty_at(Side::Bid, *bb).v);
-                const double aq = static_cast<double>(bk.qty_at(Side::Ask, *ba).v);
+                double own_bq = 0.0, own_aq = 0.0;
+                for (const auto& sl : s.slots) {
+                    if (sl.state == SlotState::Empty) continue;
+                    if (sl.side == Side::Bid && sl.price.v == bb->v)
+                        own_bq += static_cast<double>(sl.remaining.v);
+                    if (sl.side == Side::Ask && sl.price.v == ba->v)
+                        own_aq += static_cast<double>(sl.remaining.v);
+                }
+                double bq = std::max(0.0, static_cast<double>(bk.qty_at(Side::Bid, *bb).v) - own_bq);
+                double aq = std::max(0.0, static_cast<double>(bk.qty_at(Side::Ask, *ba).v) - own_aq);
                 if (bq + aq > 0.0) {
                     const double micro = (static_cast<double>(bb->v) * aq
                                         + static_cast<double>(ba->v) * bq) / (bq + aq);
@@ -479,20 +523,27 @@ private:
         s.quoted_center = center;
 
         // ---- size budget (participation) + inventory size skew ----
+        const bool winddown = in_winddown(now.v);
+        const double eff_part_cap = winddown
+            ? p_.participation_cap * p_.winddown_participation_mult
+            : p_.participation_cap;
+        const double eff_size_gain = winddown
+            ? p_.inv_size_gain * p_.winddown_size_gain_mult
+            : p_.inv_size_gain;
         double size_scale = 1.0;
         if (warn_sigma) size_scale *= 0.5;
         if (warn_dd)    size_scale *= 0.5;
-        const double per_side_budget = (p_.participation_cap > 0.0)
-            ? p_.participation_cap * s.flow_lots
+        const double per_side_budget = (eff_part_cap > 0.0)
+            ? eff_part_cap * s.flow_lots
             : 1e18;
         const double base = std::max(1.0, p_.base_qty_lots * size_scale);
 
         const double lf = std::max(0.0,  f);   // long fraction
         const double sf = std::max(0.0, -f);   // short fraction
-        const double bid_scale = std::clamp(1.0 - lf + p_.inv_size_gain * sf,
-                                            0.0, 1.0 + p_.inv_size_gain);
-        const double ask_scale = std::clamp(1.0 - sf + p_.inv_size_gain * lf,
-                                            0.0, 1.0 + p_.inv_size_gain);
+        const double bid_scale = std::clamp(1.0 - lf + eff_size_gain * sf,
+                                            0.0, 1.0 + eff_size_gain);
+        const double ask_scale = std::clamp(1.0 - sf + eff_size_gain * lf,
+                                            0.0, 1.0 + eff_size_gain);
         bool can_bid = inv.v <  p_.max_inventory_lots
                      && cooled(s.last_fill_bid_ts, now.v);   // #5
         bool can_ask = inv.v > -p_.max_inventory_lots

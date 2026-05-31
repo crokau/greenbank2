@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_XRP_LTC__2026-05-24T0919",
+  "config": "leaned: XRPUSDT/LTCUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -16.8172,
+  "net_scaled": -336.344,
+  "sharpe": -0.8108,
+  "max_dd": 25.2631,
+  "fills": 716,
+  "days": 807,
+  "trade_rows": 175,
+  "fees": 26.8231,
+  "built_at": "2026-05-24T10:30:50Z"
+}

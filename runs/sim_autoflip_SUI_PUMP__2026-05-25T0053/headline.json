@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_SUI_PUMP__2026-05-25T0053",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: SUIUSDT/PUMPUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -65.3432,
+  "net_scaled": -1306.864,
+  "sharpe": -1.4403,
+  "max_dd": 99.5697,
+  "fills": 816,
+  "days": 737,
+  "trade_rows": 188,
+  "fees": 24.5451,
+  "built_at": "2026-05-25T04:09:24Z"
+}

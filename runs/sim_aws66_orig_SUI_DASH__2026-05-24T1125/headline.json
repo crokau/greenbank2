@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_SUI_DASH__2026-05-24T1125",
+  "config": "orig: SUIUSDT/DASHUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -39.2711,
+  "net_scaled": -785.4219999999999,
+  "sharpe": -1.2317,
+  "max_dd": 82.2197,
+  "fills": 868,
+  "days": 759,
+  "trade_rows": 203,
+  "fees": 27.6799,
+  "built_at": "2026-05-24T14:04:21Z"
+}

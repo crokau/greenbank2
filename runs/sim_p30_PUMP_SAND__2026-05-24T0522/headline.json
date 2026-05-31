@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_p30_PUMP_SAND__2026-05-24T0522",
+  "config": "30-pair v6: PUMPUSDT/SANDUSDT vol-scaled + \u00b1$12 TP/SL, 3-month",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 2.0951,
+  "net_scaled": 41.902,
+  "sharpe": 0.5421,
+  "max_dd": 7.2005,
+  "fills": 52,
+  "days": 173,
+  "trade_rows": 12,
+  "fees": 2.8085,
+  "built_at": "2026-05-24T05:37:35Z"
+}

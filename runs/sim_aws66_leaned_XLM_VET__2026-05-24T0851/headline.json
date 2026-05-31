@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_XLM_VET__2026-05-24T0851",
+  "config": "leaned: XLMUSDT/VETUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -7.904,
+  "net_scaled": -158.07999999999998,
+  "sharpe": -0.39,
+  "max_dd": 37.2767,
+  "fills": 488,
+  "days": 723,
+  "trade_rows": 117,
+  "fees": 18.7906,
+  "built_at": "2026-05-24T10:30:44Z"
+}

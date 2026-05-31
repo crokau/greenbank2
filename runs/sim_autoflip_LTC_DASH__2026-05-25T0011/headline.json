@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_LTC_DASH__2026-05-25T0011",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: LTCUSDT/DASHUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -106.081,
+  "net_scaled": -2121.62,
+  "sharpe": -1.1321,
+  "max_dd": 106.015,
+  "fills": 728,
+  "days": 749,
+  "trade_rows": 173,
+  "fees": 21.1551,
+  "built_at": "2026-05-25T04:09:05Z"
+}

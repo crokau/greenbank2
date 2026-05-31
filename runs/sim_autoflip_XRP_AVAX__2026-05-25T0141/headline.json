@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_XRP_AVAX__2026-05-25T0141",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: XRPUSDT/AVAXUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -35.211,
+  "net_scaled": -704.22,
+  "sharpe": -2.1091,
+  "max_dd": 37.2756,
+  "fills": 764,
+  "days": 815,
+  "trade_rows": 186,
+  "fees": 26.9358,
+  "built_at": "2026-05-25T04:09:46Z"
+}

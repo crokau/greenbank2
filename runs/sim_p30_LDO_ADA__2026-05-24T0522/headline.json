@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_p30_LDO_ADA__2026-05-24T0522",
+  "config": "30-pair v6: LDOUSDT/ADAUSDT vol-scaled + \u00b1$12 TP/SL, 3-month",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -6.4401,
+  "net_scaled": -128.802,
+  "sharpe": -2.1931,
+  "max_dd": 8.1668,
+  "fills": 76,
+  "days": 181,
+  "trade_rows": 19,
+  "fees": 3.6572,
+  "built_at": "2026-05-24T05:37:27Z"
+}

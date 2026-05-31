@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_fullstack_LDO_AVAX__2026-05-24T1403",
+  "config": "full-stack: vol-scaled + \u00b1$10 TPSL + size-mult lean (7d) + ZEC bull: LDOUSDT/AVAXUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -9.2364,
+  "net_scaled": -184.728,
+  "sharpe": -0.5883,
+  "max_dd": 38.5149,
+  "fills": 812,
+  "days": 725,
+  "trade_rows": 190,
+  "fees": 19.9179,
+  "built_at": "2026-05-24T23:12:57Z"
+}

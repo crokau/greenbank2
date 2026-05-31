@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_XRP_DASH__2026-05-25T0141",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: XRPUSDT/DASHUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -7.3681,
+  "net_scaled": -147.362,
+  "sharpe": -0.2639,
+  "max_dd": 25.178,
+  "fills": 928,
+  "days": 811,
+  "trade_rows": 222,
+  "fees": 28.0521,
+  "built_at": "2026-05-25T04:09:47Z"
+}

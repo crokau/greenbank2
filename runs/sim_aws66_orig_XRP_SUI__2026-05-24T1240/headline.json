@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_XRP_SUI__2026-05-24T1240",
+  "config": "orig: XRPUSDT/SUIUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -5.4174,
+  "net_scaled": -108.348,
+  "sharpe": -0.2575,
+  "max_dd": 18.1308,
+  "fills": 748,
+  "days": 815,
+  "trade_rows": 182,
+  "fees": 25.0592,
+  "built_at": "2026-05-24T14:05:00Z"
+}

@@ -1,0 +1,15 @@
+{
+  "run_id": "vol_scaled_basket_tpsl_momlean_20260524T054932",
+  "config": "vol-scaled basket + \u00b110% TP/SL + MA7d lean (ZEC/HYPE bull)",
+  "strategy": "analysis",
+  "scale": 20,
+  "net_usd": 66.01359876000001,
+  "net_scaled": 3222.992951848967,
+  "sharpe": 1.922199632137957,
+  "max_dd": -835.7774655566805,
+  "fills": 1270,
+  "days": 363,
+  "trade_rows": 635,
+  "fees": 0,
+  "built_at": "2026-05-24T05:54:49Z"
+}

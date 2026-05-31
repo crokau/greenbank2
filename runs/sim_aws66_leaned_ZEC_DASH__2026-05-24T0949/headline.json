@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_ZEC_DASH__2026-05-24T0949",
+  "config": "leaned: ZECUSDT/DASHUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 46.8669,
+  "net_scaled": 937.338,
+  "sharpe": 1.4103,
+  "max_dd": 16.4843,
+  "fills": 512,
+  "days": 767,
+  "trade_rows": 121,
+  "fees": 16.3361,
+  "built_at": "2026-05-24T10:31:00Z"
+}

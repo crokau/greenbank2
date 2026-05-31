@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_ZEC_AVAX__2026-05-25T0239",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: ZECUSDT/AVAXUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 72.3103,
+  "net_scaled": 1446.206,
+  "sharpe": 0.7663,
+  "max_dd": 24.036,
+  "fills": 636,
+  "days": 777,
+  "trade_rows": 152,
+  "fees": 19.6521,
+  "built_at": "2026-05-25T04:09:57Z"
+}

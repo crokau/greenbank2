@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_ZEC_XLM__2026-05-25T0307",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: ZECUSDT/XLMUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 35.6654,
+  "net_scaled": 713.308,
+  "sharpe": 0.9159,
+  "max_dd": 20.742,
+  "fills": 652,
+  "days": 779,
+  "trade_rows": 156,
+  "fees": 22.4626,
+  "built_at": "2026-05-25T04:10:05Z"
+}

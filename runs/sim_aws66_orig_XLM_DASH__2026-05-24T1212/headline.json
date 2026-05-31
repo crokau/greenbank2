@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_XLM_DASH__2026-05-24T1212",
+  "config": "orig: XLMUSDT/DASHUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -8.5136,
+  "net_scaled": -170.272,
+  "sharpe": -0.3142,
+  "max_dd": 25.5912,
+  "fills": 620,
+  "days": 747,
+  "trade_rows": 145,
+  "fees": 19.5334,
+  "built_at": "2026-05-24T14:04:41Z"
+}

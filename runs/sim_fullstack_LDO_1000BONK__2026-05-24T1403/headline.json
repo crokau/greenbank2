@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_fullstack_LDO_1000BONK__2026-05-24T1403",
+  "config": "full-stack: vol-scaled + \u00b1$10 TPSL + size-mult lean (7d) + ZEC bull: LDOUSDT/1000BONKUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 2.7207,
+  "net_scaled": 54.414,
+  "sharpe": 0.1181,
+  "max_dd": 27.694,
+  "fills": 820,
+  "days": 689,
+  "trade_rows": 194,
+  "fees": 16.9306,
+  "built_at": "2026-05-24T23:12:56Z"
+}

@@ -172,6 +172,21 @@ public:
     std::string summary_json() {
         // Snap mtm to end-of-run using the cached mid (handles EOD-empty book).
         recompute_mtm();
+        // Push the final (in-progress) day so daily_* series are COMPLETE —
+        // on_event only pushes on a day CHANGE, so the last day is otherwise
+        // omitted and daily-PnL sums under-count the run total. Guard against
+        // double-call.
+        if (!daily_finalized_ && cur_day_ != -1) {
+            daily_mtm_.push_back(mtm_);
+            daily_notional_.push_back(cur_day_notional_);
+            daily_day_idx_.push_back(cur_day_);
+            if (cur_hour_ != -1) {
+                hour_mtm_.push_back(mtm_);
+                hour_notional_.push_back(cur_hour_notional_);
+                hour_idx_.push_back(cur_hour_);
+            }
+            daily_finalized_ = true;
+        }
         const double total_pnl_usd = mtm_ - starting_mtm_;
         const double total_pnl_pct = starting_mtm_ != 0.0
             ? 100.0 * total_pnl_usd / starting_mtm_ : 0.0;
@@ -352,6 +367,35 @@ public:
             std::snprintf(b5, sizeof(b5), "%.4f", daily_mtm_[i]);
             out += b5;
         }
+        out += "],\"daily_notional\":[";
+        for (std::size_t i = 0; i < daily_notional_.size(); ++i) {
+            if (i > 0) out += ",";
+            char b5b[32];
+            std::snprintf(b5b, sizeof(b5b), "%.4f", daily_notional_[i]);
+            out += b5b;
+        }
+        out += "],\"daily_day_idx\":[";
+        for (std::size_t i = 0; i < daily_day_idx_.size(); ++i) {
+            if (i > 0) out += ",";
+            char b5c[32];
+            std::snprintf(b5c, sizeof(b5c), "%lld", static_cast<long long>(daily_day_idx_[i]));
+            out += b5c;
+        }
+        out += "],\"hour_mtm\":[";
+        for (std::size_t i = 0; i < hour_mtm_.size(); ++i) {
+            if (i > 0) out += ",";
+            char hb[32]; std::snprintf(hb, sizeof(hb), "%.4f", hour_mtm_[i]); out += hb;
+        }
+        out += "],\"hour_notional\":[";
+        for (std::size_t i = 0; i < hour_notional_.size(); ++i) {
+            if (i > 0) out += ",";
+            char hb[32]; std::snprintf(hb, sizeof(hb), "%.4f", hour_notional_[i]); out += hb;
+        }
+        out += "],\"hour_idx\":[";
+        for (std::size_t i = 0; i < hour_idx_.size(); ++i) {
+            if (i > 0) out += ",";
+            char hb[32]; std::snprintf(hb, sizeof(hb), "%lld", static_cast<long long>(hour_idx_[i])); out += hb;
+        }
         // Per-strategy realised PnL (cash - fees) and fill counts. For a
         // single-strategy run only index 0 is populated; for a portfolio
         // run, sid maps to the Portfolio sub-strategy slot.
@@ -400,15 +444,40 @@ public:
         // change keeps memory under ~3KB per year of sim.
         const std::int64_t day_idx = ts.v / (86400LL * 1'000'000'000LL);
         if (day_idx != cur_day_) {
-            if (cur_day_ != -1) daily_mtm_.push_back(mtm_);
+            if (cur_day_ != -1) {
+                daily_mtm_.push_back(mtm_);
+                daily_notional_.push_back(cur_day_notional_);
+                daily_day_idx_.push_back(cur_day_);
+                cur_day_notional_ = 0.0;
+            }
             cur_day_ = day_idx;
+        }
+        // Hourly mtm + notional snapshot (UTC hour index) for time-of-day /
+        // day-of-week studies. Same gating pattern as daily.
+        const std::int64_t hour_idx = ts.v / (3600LL * 1'000'000'000LL);
+        if (hour_idx != cur_hour_) {
+            if (cur_hour_ != -1) {
+                hour_mtm_.push_back(mtm_);
+                hour_notional_.push_back(cur_hour_notional_);
+                hour_idx_.push_back(cur_hour_);
+                cur_hour_notional_ = 0.0;
+            }
+            cur_hour_ = hour_idx;
         }
 
         // Update internal state BEFORE the strategy sees it.
         switch (idx) {
             case 0: {  // Trade
                 const Trade& ev = *std::get_if<Trade>(&e);
-                if (ev.mkt.v < kMaxMarkets) last_md_ns_[ev.mkt.v] = ts.v;
+                if (ev.mkt.v < kMaxMarkets) {
+                    last_md_ns_[ev.mkt.v] = ts.v;
+                    // Mark-to-market fallback: when there is no L2 book (e.g.
+                    // trades-only sim), recompute_mtm has no mid_ticks() to
+                    // value inventory against. Use the last trade price as the
+                    // mid fallback so held inventory IS marked. Harmless when a
+                    // book exists since recompute_mtm prefers book mid.
+                    last_mid_ticks_[ev.mkt.v] = ev.price.v;
+                }
                 ++trade_events_;
                 if (ev.mkt.v < per_mkt_trades_.size())
                     ++per_mkt_trades_[ev.mkt.v];
@@ -661,6 +730,8 @@ private:
         ++fills_total_;
         total_fees_usd_ += f.fee_usd;
         total_notional_traded_ += notional;
+        cur_day_notional_      += notional;
+        cur_hour_notional_     += notional;
         if (f.mkt.v < kMaxMarkets) {
             fees_per_mkt_[f.mkt.v] += f.fee_usd;
             ++fills_per_mkt_[f.mkt.v];
@@ -871,7 +942,16 @@ private:
     // Daily mtm samples for Sharpe. Indexed by floor(ts / 1 day); writes
     // happen on the first event of each new day. ~365 entries for 1y of sim.
     std::int64_t cur_day_         = -1;
+    double       cur_day_notional_ = 0.0;
     std::vector<double> daily_mtm_;
+    std::vector<double> daily_notional_;   // traded USD per UTC day (parallel to daily_mtm_)
+    std::vector<std::int64_t> daily_day_idx_;  // UTC day index per entry (for dating)
+    bool         daily_finalized_ = false;     // final-day push guard for summary_json
+    std::int64_t cur_hour_         = -1;
+    double       cur_hour_notional_ = 0.0;
+    std::vector<double> hour_mtm_;
+    std::vector<double> hour_notional_;
+    std::vector<std::int64_t> hour_idx_;       // UTC hour index per entry
 
     // Default tick/lot used when computing mtm + notional. The runner is
     // expected to set these per the market table; default 1.0/1.0 matches

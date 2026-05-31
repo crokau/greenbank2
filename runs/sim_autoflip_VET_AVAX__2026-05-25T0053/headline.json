@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_VET_AVAX__2026-05-25T0053",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: VETUSDT/AVAXUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -120.5366,
+  "net_scaled": -2410.732,
+  "sharpe": -0.9773,
+  "max_dd": 122.1686,
+  "fills": 560,
+  "days": 729,
+  "trade_rows": 136,
+  "fees": 19.1176,
+  "built_at": "2026-05-25T04:09:28Z"
+}

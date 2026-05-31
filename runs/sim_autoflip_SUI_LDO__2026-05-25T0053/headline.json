@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_SUI_LDO__2026-05-25T0053",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: SUIUSDT/LDOUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -1.8727,
+  "net_scaled": -37.454,
+  "sharpe": -0.0913,
+  "max_dd": 32.6212,
+  "fills": 788,
+  "days": 737,
+  "trade_rows": 190,
+  "fees": 28.7788,
+  "built_at": "2026-05-25T04:09:22Z"
+}

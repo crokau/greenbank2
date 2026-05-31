@@ -1,0 +1,117 @@
+{
+  "run_id": "deep_regime_analysis_20260524T060149",
+  "config": "deep regime analysis (10 angles + HMM gate)",
+  "strategy": "analysis",
+  "scale": 20,
+  "net_usd": 0.0,
+  "net_scaled": 0.0,
+  "sharpe": 0.0,
+  "max_dd": 0.0,
+  "fills": 646,
+  "days": 189,
+  "trade_rows": 646,
+  "fees": 0,
+  "built_at": "2026-05-24T06:10:04Z",
+  "findings": [
+    {
+      "angle": "1. Vol regime",
+      "hypothesis": "Vol declines post-Feb \u2192 smaller signals, MR weaker",
+      "pre_mean": 0.8235996415917115,
+      "post_mean": 0.7462150996956927,
+      "delta_pct": -9.395893100009534,
+      "t_stat": 1.9384854551995605,
+      "p_value": 0.05344075903042771,
+      "verdict": "INCONCLUSIVE"
+    },
+    {
+      "angle": "2. Cross-asset correlation to BTC",
+      "hypothesis": "Alts decouple from BTC post-Feb \u2192 more idiosyncratic \u2192 MORE MR (this should HELP)",
+      "pre_mean": 0.6679128571830586,
+      "post_mean": 0.7280988177501369,
+      "delta_pct": 9.011049857748542,
+      "t_stat": -6.850253092410216,
+      "p_value": 7.450791975678583e-11,
+      "verdict": "HIGH-CORR REGIME (bad for MR)"
+    },
+    {
+      "angle": "3. Spread mean-reversion half-life (OU)",
+      "hypothesis": "Half-life lengthens \u2192 spreads take longer to revert \u2192 more timeouts",
+      "pre_mean": 573.2437075989521,
+      "post_mean": 147.11894591258948,
+      "delta_pct": -74.33570679235164,
+      "t_stat": NaN,
+      "p_value": NaN,
+      "verdict": "SHORTENED (good for MR)"
+    },
+    {
+      "angle": "4. Lo-MacKinlay VR(30) on spread",
+      "hypothesis": "VR > 1 = trending; VR < 1 = mean-reverting",
+      "pre_mean": 0.9336685875332184,
+      "post_mean": 0.7697814051107688,
+      "delta_pct": -17.553035907038993,
+      "t_stat": NaN,
+      "p_value": NaN,
+      "verdict": "STILL MR"
+    },
+    {
+      "angle": "5. BTC return-magnitude / vol (directional thrust)",
+      "hypothesis": "High |ret|/\u03c3 means trends dominate \u2192 bad for alt-MR",
+      "pre_mean": 0.7391398385080415,
+      "post_mean": 0.6860359591931416,
+      "delta_pct": -7.184551088748026,
+      "t_stat": NaN,
+      "p_value": NaN,
+      "verdict": "SAME OR LESS-TRENDY"
+    },
+    {
+      "angle": "6. |entry_z| distribution KS test",
+      "hypothesis": "Z-distribution shifts \u2192 strategy entering different signal regime",
+      "pre_mean": 5.5139444273504274,
+      "post_mean": 5.475876584269663,
+      "delta_pct": -0.6903922152704189,
+      "t_stat": 0.11572073369826179,
+      "p_value": 0.057452600579093745,
+      "verdict": "STABLE"
+    },
+    {
+      "angle": "7. Hit-rate pre vs post Feb",
+      "hypothesis": "Hit-rate drops \u2192 individual trade alpha gone",
+      "pre_mean": 57.26495726495726,
+      "post_mean": 49.43820224719101,
+      "delta_pct": -13.66761697132316,
+      "t_stat": NaN,
+      "p_value": NaN,
+      "verdict": "HIT-RATE COLLAPSED"
+    },
+    {
+      "angle": "8. Hour-of-day & DOW edge persistence",
+      "hypothesis": "If pre/post hour-bps correlation drops \u2192 edge pattern shifted",
+      "pre_mean": -0.2321703271045116,
+      "post_mean": 0.3299584830001235,
+      "delta_pct": NaN,
+      "t_stat": NaN,
+      "p_value": NaN,
+      "verdict": "PATTERN BROKE"
+    },
+    {
+      "angle": "9. BTC 24h $-volume (liquidity proxy)",
+      "hypothesis": "Volume drop \u2192 liquidity squeeze \u2192 wider effective spreads",
+      "pre_mean": 15.000334901387333,
+      "post_mean": 13.028568346616426,
+      "delta_pct": -13.14481688397866,
+      "t_stat": NaN,
+      "p_value": NaN,
+      "verdict": "VOLUME STABLE"
+    },
+    {
+      "angle": "10. 2-state HMM (low/high BTC-vol) + gate",
+      "hypothesis": "Restricting to highest-edge regime improves Sharpe",
+      "pre_mean": 0.7833195392751304,
+      "post_mean": 1.5165389603032842,
+      "delta_pct": 93.60412759608442,
+      "t_stat": 5.742991586072444,
+      "p_value": 13.130887548462974,
+      "verdict": "GATE STATE-1: Sh +0.78\u2192+1.52, edge: state0=+5.7 bps, state1=+13.1 bps"
+    }
+  ]
+}

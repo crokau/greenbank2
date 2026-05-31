@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_fullstack_SUI_DASH__2026-05-24T1440",
+  "config": "full-stack: vol-scaled + \u00b1$10 TPSL + size-mult lean (7d) + ZEC bull: SUIUSDT/DASHUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -35.9228,
+  "net_scaled": -718.456,
+  "sharpe": -1.3287,
+  "max_dd": 37.6388,
+  "fills": 696,
+  "days": 759,
+  "trade_rows": 170,
+  "fees": 12.9961,
+  "built_at": "2026-05-24T23:13:18Z"
+}

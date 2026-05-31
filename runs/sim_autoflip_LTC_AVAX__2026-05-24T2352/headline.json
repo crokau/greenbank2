@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_LTC_AVAX__2026-05-24T2352",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: LTCUSDT/AVAXUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -17.4638,
+  "net_scaled": -349.27599999999995,
+  "sharpe": -0.4541,
+  "max_dd": 35.0238,
+  "fills": 692,
+  "days": 745,
+  "trade_rows": 168,
+  "fees": 25.4525,
+  "built_at": "2026-05-25T04:09:04Z"
+}

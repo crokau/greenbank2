@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_p30_LTC_ADA__2026-05-24T0522",
+  "config": "30-pair v6: LTCUSDT/ADAUSDT vol-scaled + \u00b1$12 TP/SL, 3-month",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -1.3096,
+  "net_scaled": -26.192,
+  "sharpe": -1.4242,
+  "max_dd": 2.0745,
+  "fills": 56,
+  "days": 189,
+  "trade_rows": 14,
+  "fees": 2.0827,
+  "built_at": "2026-05-24T05:37:32Z"
+}

@@ -75,7 +75,8 @@ public:
 
     // Ring-buffer sizes (in minutes). Powers of 2 not required since we mod
     // by .size(), but kept reasonable so the strategy fits in cache.
-    static constexpr std::size_t kHistMins   = 1440;   // 24h rolling window
+    static constexpr std::size_t kHistMins   = 10080;  // 7-day rolling window
+                                                       // (extended from 1440 to allow MA-momentum lean)
     static constexpr std::size_t kBtcLagMins = 60;     // BTC roll-window
 
     struct Params {
@@ -160,6 +161,11 @@ public:
         // and is denominated in *base* USD (baseline usd_per_leg = $100),
         // so it tightens automatically when vol-scaling sizes up.
         double      max_loss_usd  = 0.0;
+        // Hard per-trade USD take-profit. If running NET PnL (USD, fees
+        // included) rises above +max_gain_usd while a position is open,
+        // flatten both legs reduce-only immediately. 0 = disabled.
+        // Mirror of max_loss_usd; pair the two for a ±$X bracket.
+        double      max_gain_usd  = 0.0;
         // Polarity flip: when rolling N-trade avg PnL (bps) on the CURRENT
         // polarity drops below `flip_min_bps`, multiply trade direction by
         // −1 and reset the flip buffer. This converts the strategy from
@@ -168,6 +174,26 @@ public:
         // 0 window = disabled.
         std::size_t flip_window   = 0;
         double      flip_min_bps  = -10.0;   // need consistent losses to flip
+        // MA-momentum lean filter — per-leg bullish/bearish based on sign of
+        // sum of last `lean_window_bars` minute returns (= sign of cumulative
+        // return over that window, equivalent to current close vs lean_window
+        // start). Per-trade alignment score = sign(lean_A * side_A) +
+        // sign(lean_B * side_B), where side_A = direction, side_B = -direction.
+        // If alignment < `lean_min_align`, skip the entry.
+        //   lean_window_bars = 0 → disabled (default).
+        //   lean_min_align in {-2, -1, 0, +1, +2}: -2 = never skip,
+        //     0 = skip only when both legs anti-align (recommended default),
+        //     +2 = require both legs to align with momentum.
+        std::size_t lean_window_bars = 0;
+        int         lean_min_align   = -2;
+        // Lean mode: 0 = binary skip (existing — drop entries below
+        // `lean_min_align`); 1 = size multiplier (scale usd_per_leg by
+        // {-2:0.0, -1:0.25, 0:0.5, +1:0.75, +2:1.0}). Default 0.
+        int         lean_mode_size   = 0;
+        // Force a per-leg lean to bullish regardless of MA (e.g., ZECUSDT/
+        // HYPEUSDT). Default off.
+        bool        lean_force_bull_a = false;
+        bool        lean_force_bull_b = false;
         // Sizing.
         double      usd_per_leg   = 500.0;
         bool        beta_hedge    = true;
@@ -929,6 +955,15 @@ private:
                 return;
             }
         }
+        // Hard per-trade USD take-profit (mirror of max_loss_usd above).
+        if (p_.max_gain_usd > 0.0 && any_open_()) {
+            double net_usd = 0.0;
+            const double rb = running_pnl_bps_(view, &net_usd);
+            if (std::isfinite(rb) && net_usd >= p_.max_gain_usd) {
+                flatten_both_(now, out);
+                return;
+            }
+        }
         // Trailing stop: track peak running PnL; once peak reaches
         // lock_trigger_bps, arm. If running PnL drops `lock_stop_bps`
         // below the peak (giveback), flatten and set per-pair cooldown.
@@ -1157,6 +1192,45 @@ private:
         // polarity. polarity_sign_=+1 → fade (mean-revert); -1 → ride (trend).
         const int trade_dir = ((z > 0.0) ? -1 : +1) * polarity_sign_;
 
+        // ---- MA-momentum lean filter ----
+        // Bullish/bearish per leg = sign of cumulative return over the last
+        // `lean_window_bars` (forced bullish if lean_force_bull_X). Align with
+        // trade direction: side_A=+dir, side_B=-dir.
+        //   Mode 0 (binary skip): drop if alignment < lean_min_align.
+        //   Mode 1 (size mult):   scale usd_per_leg by {-2:0.0, -1:0.25,
+        //                          0:0.5, +1:0.75, +2:1.0}.
+        double lean_size_mult = 1.0;
+        if (p_.lean_window_bars > 0) {
+            const std::size_t W = std::min<std::size_t>(p_.lean_window_bars,
+                                                          kHistMins);
+            if (static_cast<std::size_t>(bar_idx_) >= W) {
+                double sumA = 0.0, sumB = 0.0;
+                for (std::size_t k = 0; k < W; ++k) {
+                    const std::size_t idx =
+                        static_cast<std::size_t>((bar_idx_ - 1 - k) % kHistMins);
+                    sumA += rA_[idx];
+                    sumB += rB_[idx];
+                }
+                int lean_A = (sumA > 0) ? +1 : (sumA < 0) ? -1 : 0;
+                int lean_B = (sumB > 0) ? +1 : (sumB < 0) ? -1 : 0;
+                if (p_.lean_force_bull_a) lean_A = +1;
+                if (p_.lean_force_bull_b) lean_B = +1;
+                const int side_A =  trade_dir;
+                const int side_B = -trade_dir;
+                int align_A = 0, align_B = 0;
+                if (lean_A != 0) align_A = (lean_A * side_A > 0) ? +1 : -1;
+                if (lean_B != 0) align_B = (lean_B * side_B > 0) ? +1 : -1;
+                const int align = align_A + align_B;
+                if (p_.lean_mode_size != 0) {
+                    static constexpr double kSizeTbl[5] = {0.0, 0.25, 0.5, 0.75, 1.0};
+                    lean_size_mult = kSizeTbl[align + 2];   // align in {-2..+2}
+                    if (lean_size_mult <= 0.0) { ++dbg_.reject_corr; return; }
+                } else {
+                    if (align < p_.lean_min_align) { ++dbg_.reject_corr; return; }
+                }
+            }
+        }
+
         const auto& book_A = view.book(MarketId{kLegA});
         const auto& book_B = view.book(MarketId{kLegB});
         auto px_A = (trade_dir > 0) ? book_A.best_ask() : book_A.best_bid();
@@ -1188,7 +1262,7 @@ private:
                                   utc_hour <= p_.hod_peak_end_utc);
             hod_weight = in_peak ? 1.0 : p_.hod_offpeak_weight;
         }
-        const double size_mult  = vol_mult * hod_weight;
+        const double size_mult  = vol_mult * hod_weight * lean_size_mult;
         const double notional_A = p_.usd_per_leg * size_mult;
         const double notional_B = p_.beta_hedge
                                   ? p_.usd_per_leg * size_mult * std::abs(ratio)

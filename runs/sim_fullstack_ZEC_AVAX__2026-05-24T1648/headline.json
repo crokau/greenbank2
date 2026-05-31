@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_fullstack_ZEC_AVAX__2026-05-24T1648",
+  "config": "full-stack: vol-scaled + \u00b1$10 TPSL + size-mult lean (7d) + ZEC bull: ZECUSDT/AVAXUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 58.687,
+  "net_scaled": 1173.74,
+  "sharpe": 1.3424,
+  "max_dd": 8.8416,
+  "fills": 472,
+  "days": 777,
+  "trade_rows": 110,
+  "fees": 10.0136,
+  "built_at": "2026-05-24T23:13:53Z"
+}

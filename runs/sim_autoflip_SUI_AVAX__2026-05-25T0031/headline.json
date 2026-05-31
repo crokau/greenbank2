@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_SUI_AVAX__2026-05-25T0031",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: SUIUSDT/AVAXUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -49.1441,
+  "net_scaled": -982.8820000000001,
+  "sharpe": -1.7056,
+  "max_dd": 67.5254,
+  "fills": 604,
+  "days": 759,
+  "trade_rows": 143,
+  "fees": 25.8047,
+  "built_at": "2026-05-25T04:09:20Z"
+}

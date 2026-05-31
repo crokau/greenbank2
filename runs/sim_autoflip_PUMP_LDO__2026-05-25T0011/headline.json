@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_PUMP_LDO__2026-05-25T0011",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: PUMPUSDT/LDOUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -142.6037,
+  "net_scaled": -2852.074,
+  "sharpe": -2.5379,
+  "max_dd": 149.59,
+  "fills": 820,
+  "days": 707,
+  "trade_rows": 186,
+  "fees": 25.8774,
+  "built_at": "2026-05-25T04:09:10Z"
+}

@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_VET_LTC__2026-05-25T0116",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: VETUSDT/LTCUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -45.4172,
+  "net_scaled": -908.344,
+  "sharpe": -0.7432,
+  "max_dd": 50.5149,
+  "fills": 504,
+  "days": 719,
+  "trade_rows": 122,
+  "fees": 18.2927,
+  "built_at": "2026-05-25T04:09:31Z"
+}

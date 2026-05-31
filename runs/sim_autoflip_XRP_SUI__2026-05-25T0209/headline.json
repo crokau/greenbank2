@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_XRP_SUI__2026-05-25T0209",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: XRPUSDT/SUIUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -7.6196,
+  "net_scaled": -152.392,
+  "sharpe": -0.4348,
+  "max_dd": 18.5788,
+  "fills": 748,
+  "days": 815,
+  "trade_rows": 182,
+  "fees": 25.059,
+  "built_at": "2026-05-25T04:09:52Z"
+}

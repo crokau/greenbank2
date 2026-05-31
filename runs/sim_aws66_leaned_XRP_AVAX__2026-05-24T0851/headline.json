@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_XRP_AVAX__2026-05-24T0851",
+  "config": "leaned: XRPUSDT/AVAXUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -9.46,
+  "net_scaled": -189.20000000000002,
+  "sharpe": -0.748,
+  "max_dd": 23.33,
+  "fills": 684,
+  "days": 815,
+  "trade_rows": 166,
+  "fees": 24.1229,
+  "built_at": "2026-05-24T10:30:46Z"
+}

@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <deque>
 #include <filesystem>
+#include <fstream>
 #include <limits>
 #include <string>
 #include <string_view>
@@ -113,6 +114,10 @@ struct MaxNotionalToday {
 // ---------------------------------------------------------------------------
 struct MaxDailyLoss {
     double cap_usd = 0.0;
+    // Optional kill-file path: when the loss cap trips, touch this file so
+    // KillSwitch + ops scripts notice and stop the whole bot. One-shot.
+    std::string kill_file{};
+    mutable bool fired_{false};
 
     static constexpr std::string_view name() noexcept { return "max_daily_loss"; }
 
@@ -120,6 +125,16 @@ struct MaxDailyLoss {
     bool check(const OrderIntent&, const View& v, std::string& why) const {
         const double loss = -(v.mtm() - v.starting_mtm());
         if (loss >= cap_usd) {
+            if (!kill_file.empty() && !fired_) {
+                std::error_code ec;
+                std::filesystem::path p(kill_file);
+                std::ofstream f(p);
+                if (f) {
+                    f << "auto-killed: daily loss $" << loss
+                      << " reached cap $" << cap_usd << "\n";
+                    fired_ = true;
+                }
+            }
             why = "daily-loss cap reached";
             return false;
         }

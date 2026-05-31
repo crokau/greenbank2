@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_p30_LTC_SUI__2026-05-24T0522",
+  "config": "30-pair v6: LTCUSDT/SUIUSDT vol-scaled + \u00b1$12 TP/SL, 3-month",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -3.1408,
+  "net_scaled": -62.816,
+  "sharpe": -1.9582,
+  "max_dd": 3.8784,
+  "fills": 36,
+  "days": 185,
+  "trade_rows": 9,
+  "fees": 1.4824,
+  "built_at": "2026-05-24T05:37:33Z"
+}

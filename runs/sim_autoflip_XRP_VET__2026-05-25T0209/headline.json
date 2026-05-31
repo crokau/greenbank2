@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_XRP_VET__2026-05-25T0209",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: XRPUSDT/VETUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 38.4098,
+  "net_scaled": 768.1959999999999,
+  "sharpe": 0.5517,
+  "max_dd": 31.8378,
+  "fills": 748,
+  "days": 795,
+  "trade_rows": 184,
+  "fees": 26.8558,
+  "built_at": "2026-05-25T04:09:53Z"
+}

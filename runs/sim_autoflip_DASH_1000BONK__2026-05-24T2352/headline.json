@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_DASH_1000BONK__2026-05-24T2352",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: DASHUSDT/1000BONKUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -76.8592,
+  "net_scaled": -1537.184,
+  "sharpe": -0.7405,
+  "max_dd": 90.7864,
+  "fills": 648,
+  "days": 737,
+  "trade_rows": 153,
+  "fees": 18.826,
+  "built_at": "2026-05-25T04:08:57Z"
+}

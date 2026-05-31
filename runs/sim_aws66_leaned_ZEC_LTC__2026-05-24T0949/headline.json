@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_ZEC_LTC__2026-05-24T0949",
+  "config": "leaned: ZECUSDT/LTCUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 37.7525,
+  "net_scaled": 755.05,
+  "sharpe": 1.1056,
+  "max_dd": 10.7406,
+  "fills": 512,
+  "days": 777,
+  "trade_rows": 122,
+  "fees": 16.9942,
+  "built_at": "2026-05-24T10:31:02Z"
+}

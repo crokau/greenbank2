@@ -1,0 +1,13 @@
+{
+  "experiment": "noise_n5_1780187638",
+  "type": "noise_floor",
+  "n_replicates": 5,
+  "pnl_mean": -2620.9719999999998,
+  "pnl_std": 0.0,
+  "pnl_min": -2620.9719999999998,
+  "pnl_max": -2620.9719999999998,
+  "bpv_mean": -0.6256603999082793,
+  "bpv_std": 0.0,
+  "dd_mean": 5847.814899999881,
+  "noise_floor_2x": 0.0
+}

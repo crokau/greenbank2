@@ -1,0 +1,77 @@
+{
+  "description": "LIVE production config — spacex_xventue_mr fuller-revert variant against Hyperliquid native venue. Wires the same strategy code + risk-check tuple that runs in sim; only the venue swaps. Requires HL_NATIVE_PRIV and HL_NATIVE_ADDR env vars to be set. SEE deploy/spacex_fuller_revert_runbook.md BEFORE LAUNCHING.",
+  "venue": "hyperliquid_native",
+  "strategy": "spacex_xventue_mr",
+  "seed": 42,
+
+  "strategy_params": {
+    "mode": "vntl_only",
+    "z_window": 20000,
+    "entry_z": 1.5,
+    "exit_z": -0.5,
+    "base_inventory_usd": 0.0,
+    "target_vol_usd": 10000.0,
+    "notional_cap": 200000.0,
+    "session_size_mult": 2.0,
+    "session_h_lo": 12,
+    "session_h_hi": 17,
+    "session_weekday_only": true,
+    "min_hold_ns": 600000000000,
+    "max_hold_ns": 21600000000000,
+    "stale_clear_ns": 300000000000,
+    "startup_grace_ns": 1800000000000,
+    "slip_cap_bps": 50.0,
+    "trade_log_csv": "results/live_spacex_fuller_revert/trades.csv"
+  },
+
+  "risk": {
+    "_comment": "MaxSpreadTicks IS enforced in live (we have a real book). max_spread_ticks=20 ≈ $0.20 spread cap on a $200 contract.",
+    "max_position":        100000,
+    "max_daily_loss":      5000.0,
+    "max_notional_today":  2000000.0,
+    "max_orders_session":  500,
+    "max_order_rate":      5,
+    "max_spread_ticks":    20,
+    "price_dev_bps":       500
+  },
+
+  "kill_file": "/tmp/greenbank.kill",
+  "audit_log": "results/live_spacex_fuller_revert/audit.jsonl",
+  "manifest":  "auto",
+  "summary":   "results/live_spacex_fuller_revert/summary.json",
+
+  "live": {
+    "_comment_creds": "priv_env / addr_env name the env vars that hold the wallet hex. Never commit secrets to this file.",
+    "priv_env":     "HL_NATIVE_PRIV",
+    "addr_env":     "HL_NATIVE_ADDR",
+    "is_mainnet":   true,
+    "heartbeat_ms": 1000,
+    "record_to":    "results/live_spacex_fuller_revert/recording.gbn",
+
+    "_comment_markets": "MUST keep order = [vntl:SPACEX, xyz:SPCX] to match strategy's kVntl=0, kXyz=1. Look up the current asset_idx and sz/px decimals via the HIP-3 dex /info API on the morning of go-live (assets reshuffle when new HIP-3 perps deploy).",
+    "markets": [
+      {
+        "symbol":      "@vntl:SPACEX",
+        "asset_idx":   0,
+        "sz_decimals": 3,
+        "px_decimals": 2,
+        "tick":        0.01,
+        "lot":         0.001,
+        "maker_bps":   1.5,
+        "taker_bps":   4.5,
+        "_TODO":       "verify asset_idx + sz/px decimals via https://api.hyperliquid.xyz/info  POST {type:'meta',dex:'vntl'}"
+      },
+      {
+        "symbol":      "@xyz:SPCX",
+        "asset_idx":   0,
+        "sz_decimals": 3,
+        "px_decimals": 2,
+        "tick":        0.01,
+        "lot":         0.001,
+        "maker_bps":   1.5,
+        "taker_bps":   4.5,
+        "_TODO":       "verify asset_idx + sz/px decimals via https://api.hyperliquid.xyz/info  POST {type:'meta',dex:'xyz'}"
+      }
+    ]
+  }
+}

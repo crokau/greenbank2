@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_XLM_SUI__2026-05-24T1212",
+  "config": "orig: XLMUSDT/SUIUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 35.0903,
+  "net_scaled": 701.806,
+  "sharpe": 0.523,
+  "max_dd": 12.4458,
+  "fills": 548,
+  "days": 757,
+  "trade_rows": 133,
+  "fees": 18.2238,
+  "built_at": "2026-05-24T14:04:48Z"
+}

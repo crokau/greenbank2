@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_SAND_AVAX__2026-05-24T1103",
+  "config": "orig: SANDUSDT/AVAXUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -8.2105,
+  "net_scaled": -164.20999999999998,
+  "sharpe": -0.4499,
+  "max_dd": 56.4029,
+  "fills": 676,
+  "days": 723,
+  "trade_rows": 159,
+  "fees": 25.1292,
+  "built_at": "2026-05-24T14:04:12Z"
+}

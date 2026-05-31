@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_ZEC_SUI__2026-05-24T1334",
+  "config": "orig: ZECUSDT/SUIUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 93.5229,
+  "net_scaled": 1870.458,
+  "sharpe": 0.8951,
+  "max_dd": 13.2955,
+  "fills": 644,
+  "days": 789,
+  "trade_rows": 153,
+  "fees": 19.4202,
+  "built_at": "2026-05-24T14:05:13Z"
+}

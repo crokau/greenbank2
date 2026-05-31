@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_fullstack_ZEC_VET__2026-05-24T1649",
+  "config": "full-stack: vol-scaled + \u00b1$10 TPSL + size-mult lean (7d) + ZEC bull: ZECUSDT/VETUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 46.4169,
+  "net_scaled": 928.338,
+  "sharpe": 1.5941,
+  "max_dd": 6.7591,
+  "fills": 412,
+  "days": 759,
+  "trade_rows": 97,
+  "fees": 10.9584,
+  "built_at": "2026-05-24T23:14:00Z"
+}

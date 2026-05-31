@@ -1,0 +1,84 @@
+{
+  "description": "Pair-dispersion fade on vntl:SPACEX (Ventuals HIP-3 perp) vs xyz:SPCX (XYZ Markets HIP-3 perp). Same underlying (SpaceX equity) with two independent HL oracles → spread is mean-reverting with ~6.6h half-life. Both legs on Hyperliquid, both directions tradeable (fully symmetric, unlike the sol:meteora basis). Backtest window is bounded by xyz:SPCX listing date (2026-05-17). BTC trigger filter disabled (pair_btc_z_thresh=0) — SpaceX perps don't correlate with BTC, no trigger gate needed.",
+  "venue": "sim",
+  "strategy": "pair_dispersion_fade",
+  "seed": 42,
+  "strategy_params": {
+    "usd_per_leg": 5000,
+    "pair_k_sig": 30,
+    "pair_k_btc": 60,
+    "pair_z_window": 480,
+    "pair_corr_window": 480,
+    "pair_z_thresh": 2.0,
+    "pair_btc_z_thresh": 0.0,
+    "pair_corr_max": 0.99,
+    "pair_max_hold_ns": 43200000000000,
+    "startup_grace_ns": 28800000000000,
+    "trigger_cooldown_ns": 0,
+    "pair_trade_log_csv": "results/pair_trades_vntl_xyz_spacex.csv",
+    "pair_label": "VNTL_XYZ_SPACEX"
+  },
+  "risk": {
+    "max_position": 50000000,
+    "max_daily_loss": 50000.0,
+    "max_notional_today": 5000000.0,
+    "max_orders_session": 100000,
+    "max_order_rate": 50,
+    "max_spread_ticks": 1000000,
+    "price_dev_bps": 1000
+  },
+  "starting_balance": {
+    "cash_usd": 50000
+  },
+  "kill_file": "/tmp/greenbank.kill",
+  "audit_log": "auto",
+  "manifest": "auto",
+  "summary": "auto",
+  "sim": {
+    "tardis_exchange": "hyperliquid-hip3",
+    "date_start": "2026-05-17",
+    "date_end": "2026-05-25",
+    "raw_dir": "data/raw",
+    "data_dir": "data/canonical",
+    "download_script": "scripts/sync_hl_fills.sh",
+    "synthesize_book_from_trades": true,
+    "average_book_period_ms": 1000,
+    "average_book_spread_ticks": 2,
+    "direct_canonical": true,
+    "funding": {
+      "rate_8h_default": 0.0003
+    },
+    "markets": [
+      {
+        "symbol": "HLBTC",
+        "tick": 1.0,
+        "lot": 0.00001,
+        "maker_bps": 1.5,
+        "taker_bps": 4.5,
+        "_note": "Hyperliquid main-HL BTC perp as the trigger market (pair_dispersion_fade idx 0). pair_btc_z_thresh=0.0 disables its filter; no orders placed on this leg. Sourced from the same hl-mainnet-node-data mirror as vntl/xyz for time-aligned ticks."
+      },
+      {
+        "symbol": "VNTLSPACEX",
+        "tick": 0.01,
+        "lot": 0.001,
+        "maker_bps": 1.5,
+        "taker_bps": 4.5,
+        "_note": "vntl:SPACEX. ~$400-$2345 price range. HL HIP-3 dex `vntl`. Funding multiplier 0.00305 (set by Ventuals deployer)."
+      },
+      {
+        "symbol": "XYZSPCX",
+        "tick": 0.01,
+        "lot": 0.01,
+        "maker_bps": 1.5,
+        "taker_bps": 4.5,
+        "_note": "xyz:SPCX. ~$180-$230 price range. HL HIP-3 dex `xyz` (XYZ Markets). Different oracle than vntl — they have decoupled price discovery despite same underlying."
+      }
+    ],
+    "latency": {
+      "md_ns": 100000000,
+      "place_ns": 1500000000,
+      "cancel_ns": 1500000000,
+      "fill_ns": 500000000
+    }
+  }
+}

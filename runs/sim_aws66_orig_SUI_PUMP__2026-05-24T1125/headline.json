@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_SUI_PUMP__2026-05-24T1125",
+  "config": "orig: SUIUSDT/PUMPUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -54.8552,
+  "net_scaled": -1097.104,
+  "sharpe": -2.0759,
+  "max_dd": 78.4012,
+  "fills": 816,
+  "days": 737,
+  "trade_rows": 187,
+  "fees": 24.546,
+  "built_at": "2026-05-24T14:04:25Z"
+}

@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_p30_PUMP_SUI__2026-05-24T0522",
+  "config": "30-pair v6: PUMPUSDT/SUIUSDT vol-scaled + \u00b1$12 TP/SL, 3-month",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 3.9167,
+  "net_scaled": 78.334,
+  "sharpe": 0.8701,
+  "max_dd": 7.2729,
+  "fills": 76,
+  "days": 179,
+  "trade_rows": 18,
+  "fees": 3.9353,
+  "built_at": "2026-05-24T05:37:36Z"
+}

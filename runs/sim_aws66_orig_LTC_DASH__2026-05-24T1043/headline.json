@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_LTC_DASH__2026-05-24T1043",
+  "config": "orig: LTCUSDT/DASHUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -15.7099,
+  "net_scaled": -314.198,
+  "sharpe": -0.3438,
+  "max_dd": 32.6748,
+  "fills": 728,
+  "days": 749,
+  "trade_rows": 173,
+  "fees": 21.1542,
+  "built_at": "2026-05-24T14:04:01Z"
+}

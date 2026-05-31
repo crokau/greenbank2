@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_ZEC_1000BONK__2026-05-24T1307",
+  "config": "orig: ZECUSDT/1000BONKUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 44.8546,
+  "net_scaled": 897.092,
+  "sharpe": 1.1086,
+  "max_dd": 14.0711,
+  "fills": 644,
+  "days": 769,
+  "trade_rows": 153,
+  "fees": 18.7264,
+  "built_at": "2026-05-24T14:05:04Z"
+}

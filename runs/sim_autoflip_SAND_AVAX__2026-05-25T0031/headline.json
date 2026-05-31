@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_SAND_AVAX__2026-05-25T0031",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: SANDUSDT/AVAXUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -23.4642,
+  "net_scaled": -469.28400000000005,
+  "sharpe": -0.7551,
+  "max_dd": 52.9424,
+  "fills": 676,
+  "days": 723,
+  "trade_rows": 159,
+  "fees": 25.1293,
+  "built_at": "2026-05-25T04:09:14Z"
+}

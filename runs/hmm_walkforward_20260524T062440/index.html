@@ -1,0 +1,64 @@
+<!doctype html><html><head><meta charset="utf-8">
+<title>HMM gate — honest walk-forward + null test</title>
+<style>
+body{font-family:-apple-system,Helvetica,Arial,sans-serif;max-width:1400px;
+     margin:20px auto;padding:0 20px;color:#222;}
+img{max-width:100%;border:1px solid #eee;margin:8px 0;}
+table{border-collapse:collapse;width:100%;font-size:13px;}
+th,td{border:1px solid #e0e0e0;padding:6px 10px;text-align:right;
+      font-feature-settings:'tnum';}
+th:first-child,td:first-child{text-align:left;}
+th{background:#f0f0f0;}
+.pos{color:#2ca02c;font-weight:600;}
+.neg{color:#d62728;font-weight:600;}
+.neutral{color:#888;}
+section{margin:28px 0;} section h2{border-bottom:2px solid #d62728;padding-bottom:4px;}
+.summary{background:#fee;padding:14px 18px;border-radius:6px;line-height:1.6;}
+a.back{display:inline-block;padding:6px 12px;background:#f0f0f0;
+       border-radius:4px;text-decoration:none;color:#333;}
+</style></head><body>
+<a class="back" href="../index.html">← all runs</a>
+<h1>HMM gate — HONEST walk-forward + random-null test</h1>
+<div class="summary">
+<b>The skeptical test:</b> earlier the HMM was trained on the full year then applied back — pure in-sample.
+Here we (1) train on the FIRST HALF only, (2) freeze params, (3) Viterbi-decode the whole series,
+(4) score gating only on the OOS half.<br>
+<b>Plus a null test:</b> if I randomly drop the same # of trades the HMM-gate drops, does Sharpe improve
+mechanically? If yes, the HMM is no better than random selection.<br><br>
+TRAIN: 2025-05-16 → 2025-11-13 (182 days)<br>
+OOS:   2025-11-14 → 2026-05-15 (183 days)<br><br>
+<b>HMM params (IS):</b> μ=1.07/3.53  σ=0.76/2.25<br>
+<b>HMM params (WF):</b> μ=0.70/2.24  σ=0.46/1.23
+</div>
+
+<section><h2>Per-segment stats</h2>
+<table><thead><tr><th>segment</th><th>n</th><th>win%</th><th>bps</th>
+<th>NET $2k</th><th>Sharpe</th></tr></thead><tbody><tr><td>IS train (baseline all)</td><td>345</td><td>58.8%</td><td>+7.7</td><td class="pos">$+517</td><td>+0.48</td></tr><tr><td>IS train (IS-HMM gate state1)</td><td>96</td><td>52.1%</td><td>-14.2</td><td class="neg">$-280</td><td>-0.50</td></tr><tr><td>IS train (WF-HMM gate state1)</td><td>193</td><td>56.0%</td><td>-4.7</td><td class="neg">$-188</td><td>-0.25</td></tr><tr><td>OOS test (baseline all)</td><td>301</td><td>50.8%</td><td>+7.9</td><td class="pos">$+476</td><td>+0.80</td></tr><tr><td>OOS test (IS-HMM gate state1)</td><td>83</td><td>53.0%</td><td>+44.8</td><td class="pos">$+746</td><td>+2.33</td></tr><tr><td>OOS test (WF-HMM gate state1)</td><td>167</td><td>56.9%</td><td>+33.5</td><td class="pos">$+1,121</td><td>+2.55</td></tr><tr><td>FULL year (baseline)</td><td>646</td><td>55.1%</td><td>+7.8</td><td class="pos">$+993</td><td>+0.57</td></tr><tr><td>FULL year (IS-HMM gate state1)</td><td>179</td><td>52.5%</td><td>+13.1</td><td class="pos">$+465</td><td>+0.51</td></tr><tr><td>FULL year (WF-HMM gate state1)</td><td>360</td><td>56.4%</td><td>+13.0</td><td class="pos">$+933</td><td>+0.76</td></tr></tbody></table>
+</section>
+
+<section><h2>Equity curves + null distribution</h2>
+<img src="basket_equity.png">
+</section>
+
+<section><h2>Randomized null verdict</h2>
+<table>
+<tr><th>metric</th><th>random null mean</th><th>null std</th>
+<th>actual WF-HMM</th><th>z-score</th><th>percentile</th></tr>
+<tr><td>NET</td>
+<td>$+266</td>
+<td>$266</td>
+<td class="pos">$+1,121</td>
+<td class="pos">+3.21σ</td>
+<td>100-th</td></tr>
+<tr><td>Sharpe</td>
+<td>+0.70</td>
+<td>0.71</td>
+<td>+2.55</td>
+<td class="pos">+2.60σ</td>
+<td>99-th</td></tr>
+</table>
+<p><b>Reading the null:</b> if WF-HMM Sharpe is at percentile &gt;95 (z &gt; 1.65), the gate is statistically
+significant. If it sits near the 50th percentile, it's no better than random selection.</p>
+</section>
+
+</body></html>

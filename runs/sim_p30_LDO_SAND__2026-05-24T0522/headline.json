@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_p30_LDO_SAND__2026-05-24T0522",
+  "config": "30-pair v6: LDOUSDT/SANDUSDT vol-scaled + \u00b1$12 TP/SL, 3-month",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -8.4223,
+  "net_scaled": -168.446,
+  "sharpe": -2.4777,
+  "max_dd": 8.353,
+  "fills": 88,
+  "days": 169,
+  "trade_rows": 22,
+  "fees": 4.2151,
+  "built_at": "2026-05-24T05:37:29Z"
+}

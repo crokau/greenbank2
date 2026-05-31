@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_XLM_1000BONK__2026-05-25T0116",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: XLMUSDT/1000BONKUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -21.7099,
+  "net_scaled": -434.19800000000004,
+  "sharpe": -1.5844,
+  "max_dd": 25.8243,
+  "fills": 596,
+  "days": 733,
+  "trade_rows": 143,
+  "fees": 18.5376,
+  "built_at": "2026-05-25T04:09:35Z"
+}

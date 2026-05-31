@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_ZEC_PUMP__2026-05-24T0949",
+  "config": "leaned: ZECUSDT/PUMPUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 48.9716,
+  "net_scaled": 979.432,
+  "sharpe": 1.6223,
+  "max_dd": 15.1807,
+  "fills": 424,
+  "days": 759,
+  "trade_rows": 94,
+  "fees": 11.1641,
+  "built_at": "2026-05-24T10:31:04Z"
+}

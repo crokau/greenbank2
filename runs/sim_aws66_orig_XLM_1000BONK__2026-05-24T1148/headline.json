@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_XLM_1000BONK__2026-05-24T1148",
+  "config": "orig: XLMUSDT/1000BONKUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -10.4419,
+  "net_scaled": -208.83800000000002,
+  "sharpe": -0.8711,
+  "max_dd": 24.5356,
+  "fills": 596,
+  "days": 733,
+  "trade_rows": 143,
+  "fees": 18.5374,
+  "built_at": "2026-05-24T14:04:39Z"
+}

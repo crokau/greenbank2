@@ -22,7 +22,14 @@
 //   trades       → Trade events (per element of the array)
 //   l2Book level → BookDiff per level (qty=0 means delete; HL sends full
 //                  snapshots so we synthesise diffs against our running mirror)
-//   ctx          → MarkPrice + OpenInterest + Funding events
+//   ctx          → MarkPrice + OpenInterest events. The `funding` field on
+//                  ctx is the CURRENT-HOUR predicted rate, pushed every
+//                  ~1s — NOT a settlement event. POMS::apply_funding treats
+//                  each Funding event as a payment of `position_usd × rate`,
+//                  so emitting per-tick funding here over-charges by ~3500×
+//                  per hour. Real HL funding settles hourly via the
+//                  userFunding REST endpoint; if/when we wire that in, emit
+//                  Funding from there with the actual settled usdc amount.
 //
 // l2Book sub-strategy: for the first frame on a coin, emit a BookSnapshot.
 // For subsequent frames, compare against the cached state and emit one
@@ -279,15 +286,11 @@ void MdClient::dispatch_frame(const std::string& json) {
             oi.contracts = parse_d(cx["openInterest"]);
             emit(Event{oi});
         }
-        // Funding rate
-        if (cx["funding"].is_string() || cx["funding"].is_number()) {
-            Funding f;
-            f.ts = recv; f.mkt = m->id;
-            f.rate         = parse_d(cx["funding"]);
-            f.predicted    = parse_d(cx["premium"], f.rate);
-            f.next_funding = TsNs{0};   // HL doesn't expose next-ts on this channel
-            emit(Event{f});
-        }
+        // Funding rate: intentionally NOT emitted from this per-tick channel.
+        // ctx.funding is the predicted hourly rate (pushed every ~1s), not a
+        // settlement. Emitting it here makes POMS charge funding ~3500× per
+        // hour and corrupts mtm/cash. Real settlements come from userFunding
+        // (REST poll) — wire there when we need accurate funding accounting.
         return;
     }
     // subscriptionResponse, error, etc. — silently ignored

@@ -168,9 +168,11 @@ public:
             d.side        = (r.side == 0) ? Side::Bid : Side::Ask;
             d.price       = Ticks{r.price_ticks};
             d.qty         = Lots{r.qty_lots};
-            // is_snapshot=1 records get rebroadcast as BookDiff too — the
-            // matcher's apply() handles either fine and we lose the bulk-
-            // snapshot semantic but keep correctness for sim.
+            // Forward the snapshot flag so SimVenue can insert a clearing
+            // BookSnapshot at the start of each snapshot batch. Without
+            // this, Tardis snapshot rows merge into the existing book and
+            // stale levels persist forever.
+            d.is_snapshot = (r.is_snapshot != 0);
             return Event{d};
         } else if (kind_ == Kind::Meta) {
             canon::MetaRec r;
@@ -612,7 +614,29 @@ void SimVenue::run_dispatch() {
 
     if (md_reader_) {
         Event ev; TsNs ts;
-        while (md_reader_->next(ev, ts)) pump_one(ev);
+        // Per-market tracker: last exchange_ts at which we emitted a
+        // clearing BookSnapshot for this market. A new snapshot batch is
+        // detected as the first BookDiff with is_snapshot=true whose
+        // exchange_ts differs from this marker. We emit an empty
+        // BookSnapshot before forwarding the row so the matcher's book
+        // starts clean for the new batch — without this, stale levels
+        // from earlier in the session persist forever and taker fills
+        // walk past the real TOB to outer-edge prices.
+        std::unordered_map<std::uint32_t, std::int64_t> last_snap_ts;
+        while (md_reader_->next(ev, ts)) {
+            if (auto* d = std::get_if<BookDiff>(&ev); d && d->is_snapshot) {
+                auto& last = last_snap_ts[d->mkt.v];
+                if (last != d->exchange_ts.v) {
+                    last = d->exchange_ts.v;
+                    BookSnapshot clear;
+                    clear.ts  = d->exchange_ts;
+                    clear.mkt = d->mkt;
+                    // Empty bids/asks → on_book_snapshot wipes the book.
+                    pump_one(Event{clear});
+                }
+            }
+            pump_one(ev);
+        }
     }
     // Drain to infinity.
     drain_due(TsNs{INT64_MAX});

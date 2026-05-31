@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_p30_DASH_ZEC__2026-05-24T0522",
+  "config": "30-pair v6: DASHUSDT/ZECUSDT vol-scaled + \u00b1$12 TP/SL, 3-month",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 4.7364,
+  "net_scaled": 94.728,
+  "sharpe": 1.1387,
+  "max_dd": 11.0048,
+  "fills": 76,
+  "days": 193,
+  "trade_rows": 19,
+  "fees": 3.4492,
+  "built_at": "2026-05-24T05:37:27Z"
+}

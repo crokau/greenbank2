@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_p30_LDO_AVAX__2026-05-24T0522",
+  "config": "30-pair v6: LDOUSDT/AVAXUSDT vol-scaled + \u00b1$12 TP/SL, 3-month",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -7.9672,
+  "net_scaled": -159.344,
+  "sharpe": -1.323,
+  "max_dd": 8.1656,
+  "fills": 92,
+  "days": 169,
+  "trade_rows": 23,
+  "fees": 4.8899,
+  "built_at": "2026-05-24T05:37:28Z"
+}

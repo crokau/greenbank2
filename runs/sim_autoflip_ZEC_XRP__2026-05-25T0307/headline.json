@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_ZEC_XRP__2026-05-25T0307",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: ZECUSDT/XRPUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 12.3196,
+  "net_scaled": 246.392,
+  "sharpe": 0.2674,
+  "max_dd": 43.4866,
+  "fills": 648,
+  "days": 841,
+  "trade_rows": 156,
+  "fees": 22.7338,
+  "built_at": "2026-05-25T04:10:06Z"
+}

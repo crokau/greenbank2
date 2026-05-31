@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_SUI_SAND__2026-05-25T0053",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: SUIUSDT/SANDUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -170.5293,
+  "net_scaled": -3410.5860000000002,
+  "sharpe": -0.8014,
+  "max_dd": 195.0213,
+  "fills": 688,
+  "days": 737,
+  "trade_rows": 167,
+  "fees": 28.8424,
+  "built_at": "2026-05-25T04:09:26Z"
+}

@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_XRP_LTC__2026-05-25T0209",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: XRPUSDT/LTCUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -33.1825,
+  "net_scaled": -663.65,
+  "sharpe": -1.9886,
+  "max_dd": 33.8551,
+  "fills": 808,
+  "days": 807,
+  "trade_rows": 198,
+  "fees": 30.254,
+  "built_at": "2026-05-25T04:09:49Z"
+}

@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_SAND_LTC__2026-05-25T0031",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: SANDUSDT/LTCUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -71.9893,
+  "net_scaled": -1439.786,
+  "sharpe": -1.4863,
+  "max_dd": 75.0667,
+  "fills": 676,
+  "days": 717,
+  "trade_rows": 156,
+  "fees": 27.1086,
+  "built_at": "2026-05-25T04:09:17Z"
+}

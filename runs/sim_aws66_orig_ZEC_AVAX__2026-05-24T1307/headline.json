@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_ZEC_AVAX__2026-05-24T1307",
+  "config": "orig: ZECUSDT/AVAXUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 92.3775,
+  "net_scaled": 1847.55,
+  "sharpe": 0.9842,
+  "max_dd": 13.2467,
+  "fills": 636,
+  "days": 777,
+  "trade_rows": 152,
+  "fees": 19.6523,
+  "built_at": "2026-05-24T14:05:05Z"
+}

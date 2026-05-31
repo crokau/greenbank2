@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_PUMP_AVAX__2026-05-24T0722",
+  "config": "leaned: PUMPUSDT/AVAXUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 64.6083,
+  "net_scaled": 1292.166,
+  "sharpe": 0.8364,
+  "max_dd": 16.6165,
+  "fills": 668,
+  "days": 733,
+  "trade_rows": 154,
+  "fees": 23.2082,
+  "built_at": "2026-05-24T10:30:03Z"
+}

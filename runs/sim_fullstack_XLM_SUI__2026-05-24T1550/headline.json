@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_fullstack_XLM_SUI__2026-05-24T1550",
+  "config": "full-stack: vol-scaled + \u00b1$10 TPSL + size-mult lean (7d) + ZEC bull: XLMUSDT/SUIUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 26.9215,
+  "net_scaled": 538.4300000000001,
+  "sharpe": 0.5701,
+  "max_dd": 23.9635,
+  "fills": 532,
+  "days": 757,
+  "trade_rows": 120,
+  "fees": 10.7337,
+  "built_at": "2026-05-24T23:13:39Z"
+}

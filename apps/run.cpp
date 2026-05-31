@@ -37,6 +37,8 @@ int md_collect_main(int argc, char** argv);   // apps/md_collect.cpp
 #include "../strategies/pair_dispersion_fade.hpp"
 #include "../strategies/portfolio.hpp"
 #include "../strategies/vwap_sale.hpp"
+#include "../strategies/momentum_solo.hpp"
+#include "../strategies/safety.hpp"
 #include "../strategies/volume_generator.hpp"
 #include "../venue/binance_venue.hpp"
 #include "../venue/hl_native_venue.hpp"
@@ -153,6 +155,17 @@ struct Flags {
 
     std::uint64_t seed              = 42;
 
+    // momentum_solo-specific (when --strategy momentum_solo).
+    double      ms_long_thresh     = +0.10;
+    double      ms_short_thresh    = -0.10;
+    double      ms_usd_per_position = 1000.0;
+    double      ms_k_sl            = 2.0;
+    double      ms_k_tp            = 4.0;
+    double      ms_sl_bps_floor    = 25.0;
+    double      ms_tp_bps_floor    = 50.0;
+    long long   ms_max_hold_ns     = 8LL * 3600 * 1'000'000'000;
+    long long   ms_trigger_cooldown_ns = 1LL * 3600 * 1'000'000'000;
+
     // VWAP-specific (when --strategy vwap_sale).
     double      vwap_target_usd    = 0.0;        // total USD notional to liquidate
     std::string vwap_direction     = "sell";     // "sell" | "buy"
@@ -188,6 +201,10 @@ struct Flags {
     bool        vg_weekdays_only       = false;
     long long   vg_quote_hour_mask     = 0;
     long long   vg_skip_dow_mask       = 0;
+    long long   vg_winddown_hour_mask  = 0;
+    long long   vg_hard_inventory_lots = 0;
+    double      vg_winddown_size_gain_mult = 2.0;
+    double      vg_winddown_participation_mult = 0.5;
     long long   vg_fill_cooldown_ns    = 0;
     double      vg_inv_skew            = 0.0;
     double      vg_inv_size_gain       = 0.0;
@@ -213,6 +230,13 @@ struct Flags {
     bool        native_testnet      = false;
     bool        native_no_trade     = false;   // paper mode: sign+log, never POST
     bool        native_post_only    = false;   // limit orders use ALO (post-only)
+
+    // ---- Safety strategy extras (volume_generator + hard overlays). ----
+    double      safety_daily_mtm_stop_usd      = 0.0;
+    double      safety_velocity_trigger_bps    = 0.0;
+    long long   safety_velocity_window_ns      = 30LL * 1'000'000'000;
+    double      safety_hard_inv_cap_usd        = 0.0;
+    long long   safety_cooldown_after_stop_ns  = 60LL * 60 * 1'000'000'000;
 };
 
 inline std::vector<std::string> split_csv(std::string_view s) {
@@ -303,6 +327,13 @@ bool parse_flags(int argc, char** argv, int start, Flags& f) {
         else if (match(a, "--price-dev-bps"))     { auto v = need(a); if (!v) return false; f.price_dev_bps = std::atof(v); }
         else if (match(a, "--signal-staleness-ns")) { auto v = need(a); if (!v) return false; f.signal_staleness_ns = std::atoll(v); }
         else if (match(a, "--usd-per-leg"))       { auto v = need(a); if (!v) return false; f.usd_per_leg = std::atof(v); }
+        else if (match(a, "--ms-long-thresh"))    { auto v = need(a); if (!v) return false; f.ms_long_thresh = std::atof(v); }
+        else if (match(a, "--ms-short-thresh"))   { auto v = need(a); if (!v) return false; f.ms_short_thresh = std::atof(v); }
+        else if (match(a, "--ms-usd"))            { auto v = need(a); if (!v) return false; f.ms_usd_per_position = std::atof(v); }
+        else if (match(a, "--ms-k-sl"))           { auto v = need(a); if (!v) return false; f.ms_k_sl = std::atof(v); }
+        else if (match(a, "--ms-k-tp"))           { auto v = need(a); if (!v) return false; f.ms_k_tp = std::atof(v); }
+        else if (match(a, "--ms-max-hold-ns"))    { auto v = need(a); if (!v) return false; f.ms_max_hold_ns = std::atoll(v); }
+        else if (match(a, "--ms-trigger-cooldown-ns")) { auto v = need(a); if (!v) return false; f.ms_trigger_cooldown_ns = std::atoll(v); }
         else if (match(a, "--long-thresh"))       { auto v = need(a); if (!v) return false; f.long_thresh = std::atof(v); }
         else if (match(a, "--short-thresh"))      { auto v = need(a); if (!v) return false; f.short_thresh = std::atof(v); }
         else if (match(a, "--basket-k-sl"))       { auto v = need(a); if (!v) return false; f.basket_k_sl = std::atof(v); }
@@ -393,6 +424,15 @@ bool parse_flags(int argc, char** argv, int start, Flags& f) {
         else if (match(a, "--vg-weekdays-only"))    { f.vg_weekdays_only = true; }
         else if (match(a, "--vg-quote-hour-mask"))  { auto v = need(a); if (!v) return false; f.vg_quote_hour_mask = std::atoll(v); }
         else if (match(a, "--vg-skip-dow-mask"))    { auto v = need(a); if (!v) return false; f.vg_skip_dow_mask   = std::atoll(v); }
+        else if (match(a, "--vg-winddown-hour-mask")) { auto v = need(a); if (!v) return false; f.vg_winddown_hour_mask = std::atoll(v); }
+        else if (match(a, "--vg-hard-inventory-lots")) { auto v = need(a); if (!v) return false; f.vg_hard_inventory_lots = std::atoll(v); }
+        else if (match(a, "--safety-daily-mtm-stop-usd"))   { auto v = need(a); if (!v) return false; f.safety_daily_mtm_stop_usd      = std::atof(v); }
+        else if (match(a, "--safety-velocity-trigger-bps")) { auto v = need(a); if (!v) return false; f.safety_velocity_trigger_bps    = std::atof(v); }
+        else if (match(a, "--safety-velocity-window-ns"))   { auto v = need(a); if (!v) return false; f.safety_velocity_window_ns      = std::atoll(v); }
+        else if (match(a, "--safety-hard-inv-cap-usd"))     { auto v = need(a); if (!v) return false; f.safety_hard_inv_cap_usd        = std::atof(v); }
+        else if (match(a, "--safety-cooldown-after-stop-ns")) { auto v = need(a); if (!v) return false; f.safety_cooldown_after_stop_ns = std::atoll(v); }
+        else if (match(a, "--vg-winddown-size-gain-mult")) { auto v = need(a); if (!v) return false; f.vg_winddown_size_gain_mult = std::atof(v); }
+        else if (match(a, "--vg-winddown-participation-mult")) { auto v = need(a); if (!v) return false; f.vg_winddown_participation_mult = std::atof(v); }
         else if (match(a, "--vg-fill-cooldown-ns")) { auto v = need(a); if (!v) return false; f.vg_fill_cooldown_ns  = std::atoll(v); }
         else if (match(a, "--vg-inv-skew"))         { auto v = need(a); if (!v) return false; f.vg_inv_skew          = std::atof(v); }
         else if (match(a, "--vg-inv-size-gain"))    { auto v = need(a); if (!v) return false; f.vg_inv_size_gain     = std::atof(v); }
@@ -530,6 +570,7 @@ int run_live_vwap(Venue& vn, const Flags& f, gb::AuditLog& audit) {
         risk::MaxPosition{Lots{f.max_position}},
         risk::MaxOrdersPerSession{static_cast<std::size_t>(f.max_orders_session)},
         risk::MaxOrderRate{static_cast<std::size_t>(f.max_order_rate)},
+        risk::MaxDailyLoss{f.max_daily_loss, f.kill_file},
         build_inv_band(f)
     );
     apply_market_specs(poms, f);
@@ -568,6 +609,10 @@ int run_live_volgen(Venue& vn, const Flags& f, gb::AuditLog& audit) {
     sp.weekdays_only      = f.vg_weekdays_only;
     sp.quote_hour_mask    = static_cast<std::uint32_t>(f.vg_quote_hour_mask);
     sp.skip_dow_mask      = static_cast<std::uint8_t>(f.vg_skip_dow_mask);
+    sp.winddown_hour_mask = static_cast<std::uint32_t>(f.vg_winddown_hour_mask);
+    sp.hard_inventory_lots = f.vg_hard_inventory_lots;
+    sp.winddown_size_gain_mult = f.vg_winddown_size_gain_mult;
+    sp.winddown_participation_mult = f.vg_winddown_participation_mult;
     sp.fill_cooldown_ns   = f.vg_fill_cooldown_ns;
     sp.inv_skew           = f.vg_inv_skew;
     sp.inv_size_gain      = f.vg_inv_size_gain;
@@ -583,6 +628,7 @@ int run_live_volgen(Venue& vn, const Flags& f, gb::AuditLog& audit) {
         risk::MaxPosition{Lots{f.max_position}},
         risk::MaxOrdersPerSession{static_cast<std::size_t>(f.max_orders_session)},
         risk::MaxOrderRate{static_cast<std::size_t>(f.max_order_rate)},
+        risk::MaxDailyLoss{f.max_daily_loss, f.kill_file},
         build_inv_band(f)
     );
     apply_market_specs(poms, f);
@@ -712,9 +758,104 @@ int run_live_pair(Venue& vn, const Flags& f, gb::AuditLog& audit) {
 }
 
 template <class Venue>
+int run_live_safety(Venue& vn, const Flags& f, gb::AuditLog& audit) {
+    using namespace gb;
+    strategies::Safety::Params sp;
+    const std::size_t n_mkt = split_csv(f.markets).size();
+    static_cast<strategies::VolumeGenerator::Params&>(sp) = [&]() {
+        strategies::VolumeGenerator::Params v;
+        v.n_markets          = n_mkt ? n_mkt : 1;
+        v.fv_halflife_ns     = f.vg_fv_halflife_ns;
+        v.trend_halflife_ns  = f.vg_trend_halflife_ns;
+        v.theta_fade         = f.vg_theta_fade;
+        v.theta_trend        = f.vg_theta_trend;
+        v.band_delta_ticks   = f.vg_band_delta_ticks;
+        v.grid_spacing_ticks = f.vg_grid_spacing_ticks;
+        v.grid_levels        = static_cast<std::size_t>(f.vg_grid_levels);
+        v.base_qty_lots      = f.vg_base_qty_lots;
+        v.participation_cap  = f.vg_participation_cap;
+        v.flow_halflife_ns   = f.vg_flow_halflife_ns;
+        v.sigma_warn_bps     = f.vg_sigma_warn_bps;
+        v.sigma_max_bps      = f.vg_sigma_max_bps;
+        v.dd_warn_frac       = f.vg_dd_warn_frac;
+        v.dd_max_frac        = f.vg_dd_max_frac;
+        v.max_inventory_lots = f.vg_max_inventory_lots;
+        v.requote_period_ns  = f.vg_requote_period_ns;
+        v.startup_grace_ns   = f.startup_grace_ns;
+        v.min_trades_per_mkt = static_cast<std::size_t>(f.vg_min_trades_per_mkt);
+        v.session_filter     = f.vg_session_filter;
+        v.session_start_sec  = static_cast<int>(f.vg_session_start_hr * 3600);
+        v.session_end_sec    = static_cast<int>(f.vg_session_end_hr * 3600);
+        v.weekdays_only      = f.vg_weekdays_only;
+        v.quote_hour_mask    = static_cast<std::uint32_t>(f.vg_quote_hour_mask);
+        v.skip_dow_mask      = static_cast<std::uint8_t>(f.vg_skip_dow_mask);
+        v.winddown_hour_mask = static_cast<std::uint32_t>(f.vg_winddown_hour_mask);
+        v.winddown_size_gain_mult = f.vg_winddown_size_gain_mult;
+        v.winddown_participation_mult = f.vg_winddown_participation_mult;
+        v.fill_cooldown_ns   = f.vg_fill_cooldown_ns;
+        v.inv_skew           = f.vg_inv_skew;
+        v.inv_size_gain      = f.vg_inv_size_gain;
+        v.trend_pull_bps     = f.vg_trend_pull_bps;
+        v.trend_one_sided_bps = f.vg_trend_one_sided_bps;
+        v.hold_quotes        = f.vg_hold_quotes;
+        v.ofi_blend          = f.vg_ofi_blend;
+        v.ofi_pull           = f.vg_ofi_pull;
+        return v;
+    }();
+    sp.daily_mtm_stop_usd      = f.safety_daily_mtm_stop_usd;
+    sp.velocity_trigger_bps    = f.safety_velocity_trigger_bps;
+    sp.velocity_window_ns      = f.safety_velocity_window_ns;
+    sp.hard_inv_cap_usd        = f.safety_hard_inv_cap_usd;
+    sp.cooldown_after_stop_ns  = f.safety_cooldown_after_stop_ns;
+    strategies::Safety strat(sp);
+    auto poms = make_poms(vn, std::move(strat), audit,
+        risk::KillSwitch{f.kill_file},
+        risk::MaxPosition{Lots{f.max_position}},
+        risk::MaxOrdersPerSession{static_cast<std::size_t>(f.max_orders_session)},
+        risk::MaxOrderRate{static_cast<std::size_t>(f.max_order_rate)},
+        risk::MaxDailyLoss{f.max_daily_loss, f.kill_file},
+        build_inv_band(f)
+    );
+    apply_market_specs(poms, f);
+    poms.run();
+    write_summary(poms, f);
+    return 0;
+}
+
+template <class Venue>
+int run_live_momentum_solo(Venue& vn, const Flags& f, gb::AuditLog& audit) {
+    using namespace gb;
+    strategies::MomentumSolo::Params sp;
+    sp.long_thresh    = f.ms_long_thresh;
+    sp.short_thresh   = f.ms_short_thresh;
+    sp.usd_per_position = f.ms_usd_per_position;
+    sp.k_sl           = f.ms_k_sl;
+    sp.k_tp           = f.ms_k_tp;
+    sp.sl_bps_floor   = f.ms_sl_bps_floor;
+    sp.tp_bps_floor   = f.ms_tp_bps_floor;
+    sp.max_hold_ns    = f.ms_max_hold_ns;
+    sp.trigger_cooldown_ns = f.ms_trigger_cooldown_ns;
+    sp.startup_grace_ns = f.startup_grace_ns;
+    strategies::MomentumSolo strat(sp);
+    auto poms = make_poms(vn, std::move(strat), audit,
+        risk::KillSwitch{f.kill_file},
+        risk::MaxPosition{Lots{f.max_position}},
+        risk::MaxOrdersPerSession{static_cast<std::size_t>(f.max_orders_session)},
+        risk::MaxOrderRate{static_cast<std::size_t>(f.max_order_rate)},
+        build_inv_band(f)
+    );
+    apply_market_specs(poms, f);
+    poms.run();
+    write_summary(poms, f);
+    return 0;
+}
+
+template <class Venue>
 int run_live(Venue& vn, const Flags& f, gb::AuditLog& audit) {
     if (f.strategy == "vwap_sale")             return run_live_vwap(vn, f, audit);
     if (f.strategy == "volume_generator")      return run_live_volgen(vn, f, audit);
+    if (f.strategy == "momentum_solo")         return run_live_momentum_solo(vn, f, audit);
+    if (f.strategy == "safety")                return run_live_safety(vn, f, audit);
     if (f.strategy == "portfolio")             return run_live_portfolio(vn, f, audit);
     if (f.strategy == "pair_dispersion_fade")  return run_live_pair(vn, f, audit);
     return run_live_kyle(vn, f, audit);
@@ -972,6 +1113,8 @@ int main(int argc, char** argv) {
     if (f.strategy != "kyle_basket"           &&
         f.strategy != "vwap_sale"             &&
         f.strategy != "volume_generator"      &&
+        f.strategy != "momentum_solo"         &&
+        f.strategy != "safety"                &&
         f.strategy != "portfolio"             &&
         f.strategy != "pair_dispersion_fade") {
         std::fprintf(stderr, "unknown strategy: %s\n", f.strategy.c_str());

@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_fullstack_LTC_AVAX__2026-05-24T1403",
+  "config": "full-stack: vol-scaled + \u00b1$10 TPSL + size-mult lean (7d) + ZEC bull: LTCUSDT/AVAXUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 6.2906,
+  "net_scaled": 125.81200000000001,
+  "sharpe": 0.2354,
+  "max_dd": 17.5805,
+  "fills": 576,
+  "days": 745,
+  "trade_rows": 137,
+  "fees": 13.4946,
+  "built_at": "2026-05-24T23:13:01Z"
+}

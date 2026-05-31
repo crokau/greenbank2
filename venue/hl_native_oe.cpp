@@ -428,6 +428,14 @@ std::uint64_t OeClient::submit(const OrderIntent& oi) {
                 a.state = AckState::Filled;
             } else if (st["resting"].is_object()) {
                 a.state = AckState::Resting;
+                // Track as open for cancel_all_open() on shutdown.
+                if (oid != 0) {
+                    std::lock_guard<std::mutex> g(open_mu_);
+                    // Look up asset_idx via the market spec.
+                    for (const auto& mm : cfg_.markets) {
+                        if (mm.id.v == oi.mkt.v) { open_orders_[oid] = mm.asset_idx; break; }
+                    }
+                }
             } else {
                 a.state = AckState::Done;
             }
@@ -510,7 +518,92 @@ bool OeClient::cancel(const Cancel& c) {
     a.client_id = 0;
     a.state     = AckState::Cancel;
     if (cfg_.sink) cfg_.sink(Event{a});
+    // Untrack the open order (best effort — fine if not present).
+    {
+        std::lock_guard<std::mutex> g(open_mu_);
+        open_orders_.erase(c.oid.v);
+    }
     return true;
+}
+
+void OeClient::cancel_all_open() {
+    // Snapshot the open orders + clear under lock so any new acks landing
+    // after this point don't race the bulk cancel.
+    std::vector<std::pair<std::uint64_t, std::uint32_t>> targets;
+    {
+        std::lock_guard<std::mutex> g(open_mu_);
+        targets.reserve(open_orders_.size());
+        for (const auto& kv : open_orders_) targets.push_back({kv.first, kv.second});
+        open_orders_.clear();
+    }
+    if (targets.empty()) {
+        GB_LOG_INFO("venue", "hl_native_oe cancel_all_open: nothing to cancel");
+        return;
+    }
+    GB_LOG_INFO("venue", "hl_native_oe cancel_all_open: cancelling %zu orders",
+                 targets.size());
+    if (cfg_.no_trade) {
+        for (const auto& [oid, asset] : targets) {
+            GB_LOG_INFO("venue", "hl_native_oe[no-trade] WOULD CANCEL asset=%u oid=%llu",
+                         asset, (unsigned long long)oid);
+        }
+        return;
+    }
+    // Build one signed bulk-cancel action. Pattern mirrors single cancel()
+    // above — only the cancels[] array length differs.
+    Mp mp;
+    mp.map_hdr(2);
+    mp.str("type"); mp.str("cancel");
+    mp.str("cancels");
+        mp.arr_hdr(static_cast<std::uint32_t>(targets.size()));
+        for (const auto& [oid, asset] : targets) {
+            mp.map_hdr(2);
+            mp.str("a"); mp.int_(static_cast<std::int64_t>(asset));
+            mp.str("o"); mp.int_(static_cast<std::int64_t>(oid));
+        }
+    const std::uint64_t nonce = static_cast<std::uint64_t>(now_ms());
+    auto conn = connection_id(mp.b, nonce);
+    auto digest = hlsign::hash_hl_agent(cfg_.is_mainnet ? "a" : "b", conn);
+    auto sig    = hlsign::sign_digest(digest, priv_);
+
+    std::ostringstream body;
+    body << R"({"action":{"type":"cancel","cancels":[)";
+    for (std::size_t i = 0; i < targets.size(); ++i) {
+        if (i) body << ',';
+        body << R"({"a":)" << targets[i].second
+             << R"(,"o":)" << targets[i].first << '}';
+    }
+    body << R"(]})";
+    body << R"(,"nonce":)" << nonce;
+    body << R"(,"signature":{)";
+    body << R"("r":")" << hlsign::hex_encode(std::span(sig.r.data(), 32)) << R"(",)";
+    body << R"("s":")" << hlsign::hex_encode(std::span(sig.s.data(), 32)) << R"(",)";
+    body << R"("v":)" << static_cast<int>(sig.v);
+    body << R"(},"vaultAddress":null})";
+    const std::string body_str = body.str();
+
+    const std::string url = std::string("https://") + cfg_.rest_host + cfg_.rest_path;
+    std::string resp;
+    auto* h = static_cast<CURL*>(curl_);
+    struct curl_slist* hdrs = nullptr;
+    hdrs = curl_slist_append(hdrs, "Content-Type: application/json");
+    curl_easy_setopt(h, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(h, CURLOPT_POST, 1L);
+    curl_easy_setopt(h, CURLOPT_POSTFIELDS,    body_str.c_str());
+    curl_easy_setopt(h, CURLOPT_POSTFIELDSIZE, static_cast<long>(body_str.size()));
+    curl_easy_setopt(h, CURLOPT_HTTPHEADER,    hdrs);
+    curl_easy_setopt(h, CURLOPT_WRITEFUNCTION, curl_write_cb);
+    curl_easy_setopt(h, CURLOPT_WRITEDATA,     &resp);
+    curl_easy_setopt(h, CURLOPT_TIMEOUT,       15L);
+    CURLcode rc = curl_easy_perform(h);
+    curl_slist_free_all(hdrs);
+    if (rc != CURLE_OK) {
+        GB_LOG_WARN("venue", "hl_native_oe cancel_all_open curl error: %s",
+                     curl_easy_strerror(rc));
+        return;
+    }
+    GB_LOG_INFO("venue", "hl_native_oe cancel_all_open ok: %.*s",
+                 std::min<int>(300, (int)resp.size()), resp.data());
 }
 
 } // namespace gb::venue::hlnative

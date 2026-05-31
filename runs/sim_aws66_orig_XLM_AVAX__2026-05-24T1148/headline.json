@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_XLM_AVAX__2026-05-24T1148",
+  "config": "orig: XLMUSDT/AVAXUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -21.2487,
+  "net_scaled": -424.974,
+  "sharpe": -1.5893,
+  "max_dd": 35.8587,
+  "fills": 592,
+  "days": 755,
+  "trade_rows": 142,
+  "fees": 21.2517,
+  "built_at": "2026-05-24T14:04:40Z"
+}

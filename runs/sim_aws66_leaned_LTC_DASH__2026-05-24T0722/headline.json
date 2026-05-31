@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_LTC_DASH__2026-05-24T0722",
+  "config": "leaned: LTCUSDT/DASHUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -25.1089,
+  "net_scaled": -502.178,
+  "sharpe": -1.1632,
+  "max_dd": 25.4338,
+  "fills": 624,
+  "days": 749,
+  "trade_rows": 150,
+  "fees": 18.2385,
+  "built_at": "2026-05-24T10:29:59Z"
+}

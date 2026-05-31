@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_DASH_AVAX__2026-05-24T0704",
+  "config": "leaned: DASHUSDT/AVAXUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -8.6544,
+  "net_scaled": -173.08800000000002,
+  "sharpe": -0.366,
+  "max_dd": 16.6324,
+  "fills": 464,
+  "days": 751,
+  "trade_rows": 114,
+  "fees": 14.8403,
+  "built_at": "2026-05-24T10:29:52Z"
+}

@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_fullstack_XRP_LTC__2026-05-24T1618",
+  "config": "full-stack: vol-scaled + \u00b1$10 TPSL + size-mult lean (7d) + ZEC bull: XRPUSDT/LTCUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -2.2099,
+  "net_scaled": -44.19800000000001,
+  "sharpe": -0.1281,
+  "max_dd": 14.1733,
+  "fills": 716,
+  "days": 807,
+  "trade_rows": 173,
+  "fees": 15.4152,
+  "built_at": "2026-05-24T23:13:46Z"
+}

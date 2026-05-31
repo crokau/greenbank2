@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_p30_LDO_LTC__2026-05-24T0522",
+  "config": "30-pair v6: LDOUSDT/LTCUSDT vol-scaled + \u00b1$12 TP/SL, 3-month",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -7.2221,
+  "net_scaled": -144.442,
+  "sharpe": -1.3883,
+  "max_dd": 8.2399,
+  "fills": 76,
+  "days": 169,
+  "trade_rows": 19,
+  "fees": 4.5298,
+  "built_at": "2026-05-24T05:37:29Z"
+}

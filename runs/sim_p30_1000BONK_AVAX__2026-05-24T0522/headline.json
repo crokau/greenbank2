@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_p30_1000BONK_AVAX__2026-05-24T0522",
+  "config": "30-pair v6: 1000BONKUSDT/AVAXUSDT vol-scaled + \u00b1$12 TP/SL, 3-month",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -3.977,
+  "net_scaled": -79.53999999999999,
+  "sharpe": -1.5257,
+  "max_dd": 5.5687,
+  "fills": 76,
+  "days": 175,
+  "trade_rows": 19,
+  "fees": 3.4904,
+  "built_at": "2026-05-24T05:37:22Z"
+}

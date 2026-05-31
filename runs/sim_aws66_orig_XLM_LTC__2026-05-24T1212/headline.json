@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_XLM_LTC__2026-05-24T1212",
+  "config": "orig: XLMUSDT/LTCUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -38.4838,
+  "net_scaled": -769.676,
+  "sharpe": -1.9998,
+  "max_dd": 43.4726,
+  "fills": 544,
+  "days": 745,
+  "trade_rows": 130,
+  "fees": 20.9582,
+  "built_at": "2026-05-24T14:04:44Z"
+}

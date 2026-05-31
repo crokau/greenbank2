@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_PUMP_AVAX__2026-05-25T0011",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: PUMPUSDT/AVAXUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -110.4223,
+  "net_scaled": -2208.446,
+  "sharpe": -1.3526,
+  "max_dd": 132.5699,
+  "fills": 800,
+  "days": 733,
+  "trade_rows": 184,
+  "fees": 27.6459,
+  "built_at": "2026-05-25T04:09:08Z"
+}

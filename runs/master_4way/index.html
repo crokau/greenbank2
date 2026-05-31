@@ -1,0 +1,533 @@
+<!doctype html><html><head><meta charset=utf-8><title>4-way master comparison</title>
+<style>
+body{font-family:-apple-system,sans-serif;margin:24px;max-width:1400px;background:#fafafa}
+h1{margin-bottom:4px}h2{margin-top:32px;border-bottom:2px solid #ccc;padding-bottom:4px}
+table{border-collapse:collapse;font-size:12px;margin:8px 0}
+th,td{padding:4px 8px;border:1px solid #ddd;text-align:right}
+th{background:#eee}td:first-child,th:first-child{text-align:left;font-family:monospace}
+tr:nth-child(even){background:#f4f4f4}
+.best-fullstack td:first-child::before{content:"FS ";color:#06c;font-weight:bold}
+.best-autoflip td:first-child::before{content:"AF ";color:#a06;font-weight:bold}
+.best-aws66_leaned td:first-child::before{content:"LN ";color:#080;font-weight:bold}
+.best-aws66_orig td:first-child::before{content:"OG ";color:#888;font-weight:bold}
+.summary{background:#fff;padding:16px;border:1px solid #ccc;border-radius:6px;margin:16px 0}
+.summary td,.summary th{font-size:14px}
+</style></head><body>
+<h1>4-Way Master Comparison</h1>
+<p>orig &middot; leaned &middot; fullstack &middot; autoflip — 66 pairs &times; 1y &middot; <em>generated 2026-05-25 04:00 UTC</em></p>
+<div class="summary"><h2 style="margin-top:0">Portfolio totals (sum across 66 pairs)</h2><table>
+<tr><th>Variant</th><th>Trades</th><th>NET</th><th>vs orig</th></tr>
+<tr><td>aws66_orig</td><td>11,454</td><td><span style="color:#0a0">$+171.94</span></td><td></td></tr>
+<tr><td>aws66_leaned</td><td>9,621</td><td><span style="color:#0a0">$+168.46</span></td><td><span style="color:#a00">$-3.49</span></td></tr>
+<tr><td>fullstack</td><td>9,614</td><td><span style="color:#0a0">$+463.06</span></td><td><span style="color:#0a0">$+291.12</span></td></tr>
+<tr><td>autoflip</td><td>11,454</td><td><span style="color:#a00">$-2,074.98</span></td><td><span style="color:#a00">$-2,246.92</span></td></tr>
+<tr style="font-weight:bold;background:#ffd"><td>oracle (best-per-pair)</td><td>—</td><td><span style="color:#0a0">$+1,316.66</span></td><td><span style="color:#0a0">$+1,144.72</span></td></tr>
+</table></div>
+<h2>Per-pair table (sorted by best variant net DESC)</h2>
+<table><tr><th>pair</th><th>orig</th><th>leaned</th><th>fullstack</th><th>autoflip</th><th>best</th><th>AF&minus;OG</th></tr>
+<tr class='best-aws66_leaned'><td>SUI_SAND</td>
+<td><span style="color:#0a0">$+95.91</span></td>
+<td><span style="color:#0a0">$+110.58</span></td>
+<td><span style="color:#a00">$-76.61</span></td>
+<td><span style="color:#a00">$-170.53</span></td>
+<td><b><span style="color:#0a0">$+110.58</span></b></td>
+<td><span style="color:#a00">$-266.44</span></td></tr>
+<tr class='best-aws66_orig'><td>ZEC_SUI</td>
+<td><span style="color:#0a0">$+93.52</span></td>
+<td><span style="color:#0a0">$+48.06</span></td>
+<td><span style="color:#0a0">$+24.16</span></td>
+<td><span style="color:#0a0">$+82.89</span></td>
+<td><b><span style="color:#0a0">$+93.52</span></b></td>
+<td><span style="color:#a00">$-10.63</span></td></tr>
+<tr class='best-aws66_orig'><td>ZEC_AVAX</td>
+<td><span style="color:#0a0">$+92.37</span></td>
+<td><span style="color:#0a0">$+53.56</span></td>
+<td><span style="color:#0a0">$+58.69</span></td>
+<td><span style="color:#0a0">$+72.32</span></td>
+<td><b><span style="color:#0a0">$+92.37</span></b></td>
+<td><span style="color:#a00">$-20.05</span></td></tr>
+<tr class='best-autoflip'><td>ZEC_LDO</td>
+<td><span style="color:#0a0">$+80.97</span></td>
+<td><span style="color:#0a0">$+42.89</span></td>
+<td><span style="color:#0a0">$+47.62</span></td>
+<td><span style="color:#0a0">$+87.04</span></td>
+<td><b><span style="color:#0a0">$+87.04</span></b></td>
+<td><span style="color:#0a0">$+6.07</span></td></tr>
+<tr class='best-autoflip'><td>ZEC_PUMP</td>
+<td><span style="color:#0a0">$+60.37</span></td>
+<td><span style="color:#0a0">$+48.96</span></td>
+<td><span style="color:#0a0">$+55.11</span></td>
+<td><span style="color:#0a0">$+73.36</span></td>
+<td><b><span style="color:#0a0">$+73.36</span></b></td>
+<td><span style="color:#0a0">$+12.99</span></td></tr>
+<tr class='best-aws66_orig'><td>PUMP_AVAX</td>
+<td><span style="color:#0a0">$+71.64</span></td>
+<td><span style="color:#0a0">$+64.61</span></td>
+<td><span style="color:#0a0">$+53.62</span></td>
+<td><span style="color:#a00">$-110.41</span></td>
+<td><b><span style="color:#0a0">$+71.64</span></b></td>
+<td><span style="color:#a00">$-182.06</span></td></tr>
+<tr class='best-aws66_orig'><td>PUMP_LDO</td>
+<td><span style="color:#0a0">$+61.14</span></td>
+<td><span style="color:#0a0">$+57.57</span></td>
+<td><span style="color:#0a0">$+31.73</span></td>
+<td><span style="color:#a00">$-142.61</span></td>
+<td><b><span style="color:#0a0">$+61.14</span></b></td>
+<td><span style="color:#a00">$-203.75</span></td></tr>
+<tr class='best-aws66_orig'><td>VET_AVAX</td>
+<td><span style="color:#0a0">$+58.59</span></td>
+<td><span style="color:#0a0">$+57.77</span></td>
+<td><span style="color:#0a0">$+13.70</span></td>
+<td><span style="color:#a00">$-120.54</span></td>
+<td><b><span style="color:#0a0">$+58.59</span></b></td>
+<td><span style="color:#a00">$-179.13</span></td></tr>
+<tr class='best-aws66_orig'><td>ZEC_VET</td>
+<td><span style="color:#0a0">$+58.56</span></td>
+<td><span style="color:#0a0">$+56.69</span></td>
+<td><span style="color:#0a0">$+46.42</span></td>
+<td><span style="color:#0a0">$+34.08</span></td>
+<td><b><span style="color:#0a0">$+58.56</span></b></td>
+<td><span style="color:#a00">$-24.48</span></td></tr>
+<tr class='best-aws66_leaned'><td>ZEC_XRP</td>
+<td><span style="color:#0a0">$+45.59</span></td>
+<td><span style="color:#0a0">$+57.39</span></td>
+<td><span style="color:#0a0">$+42.27</span></td>
+<td><span style="color:#0a0">$+12.31</span></td>
+<td><b><span style="color:#0a0">$+57.39</span></b></td>
+<td><span style="color:#a00">$-33.28</span></td></tr>
+<tr class='best-aws66_leaned'><td>ZEC_1000BONK</td>
+<td><span style="color:#0a0">$+44.85</span></td>
+<td><span style="color:#0a0">$+49.86</span></td>
+<td><span style="color:#0a0">$+49.56</span></td>
+<td><span style="color:#0a0">$+42.02</span></td>
+<td><b><span style="color:#0a0">$+49.86</span></b></td>
+<td><span style="color:#a00">$-2.84</span></td></tr>
+<tr class='best-aws66_leaned'><td>VET_1000BONK</td>
+<td><span style="color:#0a0">$+48.76</span></td>
+<td><span style="color:#0a0">$+49.24</span></td>
+<td><span style="color:#0a0">$+17.92</span></td>
+<td><span style="color:#a00">$-106.29</span></td>
+<td><b><span style="color:#0a0">$+49.24</span></b></td>
+<td><span style="color:#a00">$-155.05</span></td></tr>
+<tr class='best-aws66_leaned'><td>ZEC_XLM</td>
+<td><span style="color:#0a0">$+46.12</span></td>
+<td><span style="color:#0a0">$+49.11</span></td>
+<td><span style="color:#0a0">$+30.99</span></td>
+<td><span style="color:#0a0">$+35.67</span></td>
+<td><b><span style="color:#0a0">$+49.11</span></b></td>
+<td><span style="color:#a00">$-10.45</span></td></tr>
+<tr class='best-aws66_leaned'><td>XRP_VET</td>
+<td><span style="color:#0a0">$+41.63</span></td>
+<td><span style="color:#0a0">$+47.74</span></td>
+<td><span style="color:#a00">$-12.96</span></td>
+<td><span style="color:#0a0">$+38.40</span></td>
+<td><b><span style="color:#0a0">$+47.74</span></b></td>
+<td><span style="color:#a00">$-3.23</span></td></tr>
+<tr class='best-aws66_leaned'><td>ZEC_DASH</td>
+<td><span style="color:#0a0">$+44.09</span></td>
+<td><span style="color:#0a0">$+46.85</span></td>
+<td><span style="color:#0a0">$+45.06</span></td>
+<td><span style="color:#0a0">$+1.59</span></td>
+<td><b><span style="color:#0a0">$+46.85</span></b></td>
+<td><span style="color:#a00">$-42.49</span></td></tr>
+<tr class='best-aws66_orig'><td>ZEC_LTC</td>
+<td><span style="color:#0a0">$+44.12</span></td>
+<td><span style="color:#0a0">$+37.75</span></td>
+<td><span style="color:#0a0">$+31.72</span></td>
+<td><span style="color:#0a0">$+37.95</span></td>
+<td><b><span style="color:#0a0">$+44.12</span></b></td>
+<td><span style="color:#a00">$-6.17</span></td></tr>
+<tr class='best-aws66_orig'><td>DASH_AVAX</td>
+<td><span style="color:#0a0">$+41.38</span></td>
+<td><span style="color:#a00">$-8.67</span></td>
+<td><span style="color:#a00">$-17.78</span></td>
+<td><span style="color:#0a0">$+8.08</span></td>
+<td><b><span style="color:#0a0">$+41.38</span></b></td>
+<td><span style="color:#a00">$-33.29</span></td></tr>
+<tr class='best-fullstack'><td>XRP_AVAX</td>
+<td><span style="color:#a00">$-9.75</span></td>
+<td><span style="color:#a00">$-9.46</span></td>
+<td><span style="color:#0a0">$+39.97</span></td>
+<td><span style="color:#a00">$-35.21</span></td>
+<td><b><span style="color:#0a0">$+39.97</span></b></td>
+<td><span style="color:#a00">$-25.47</span></td></tr>
+<tr class='best-aws66_orig'><td>ZEC_SAND</td>
+<td><span style="color:#0a0">$+38.47</span></td>
+<td><span style="color:#0a0">$+22.48</span></td>
+<td><span style="color:#0a0">$+12.60</span></td>
+<td><span style="color:#0a0">$+33.04</span></td>
+<td><b><span style="color:#0a0">$+38.47</span></b></td>
+<td><span style="color:#a00">$-5.44</span></td></tr>
+<tr class='best-fullstack'><td>SAND_AVAX</td>
+<td><span style="color:#a00">$-8.20</span></td>
+<td><span style="color:#a00">$-0.87</span></td>
+<td><span style="color:#0a0">$+38.20</span></td>
+<td><span style="color:#a00">$-23.45</span></td>
+<td><b><span style="color:#0a0">$+38.20</span></b></td>
+<td><span style="color:#a00">$-15.25</span></td></tr>
+<tr class='best-aws66_leaned'><td>XLM_SUI</td>
+<td><span style="color:#0a0">$+35.10</span></td>
+<td><span style="color:#0a0">$+36.70</span></td>
+<td><span style="color:#0a0">$+26.93</span></td>
+<td><span style="color:#0a0">$+25.61</span></td>
+<td><b><span style="color:#0a0">$+36.70</span></b></td>
+<td><span style="color:#a00">$-9.49</span></td></tr>
+<tr class='best-aws66_orig'><td>DASH_1000BONK</td>
+<td><span style="color:#0a0">$+35.43</span></td>
+<td><span style="color:#a00">$-2.66</span></td>
+<td><span style="color:#0a0">$+6.97</span></td>
+<td><span style="color:#a00">$-76.86</span></td>
+<td><b><span style="color:#0a0">$+35.43</span></b></td>
+<td><span style="color:#a00">$-112.29</span></td></tr>
+<tr class='best-fullstack'><td>PUMP_LTC</td>
+<td><span style="color:#0a0">$+31.28</span></td>
+<td><span style="color:#0a0">$+29.20</span></td>
+<td><span style="color:#0a0">$+32.81</span></td>
+<td><span style="color:#a00">$-26.55</span></td>
+<td><b><span style="color:#0a0">$+32.81</span></b></td>
+<td><span style="color:#a00">$-57.83</span></td></tr>
+<tr class='best-fullstack'><td>SUI_1000BONK</td>
+<td><span style="color:#0a0">$+12.69</span></td>
+<td><span style="color:#0a0">$+11.22</span></td>
+<td><span style="color:#0a0">$+32.07</span></td>
+<td><span style="color:#a00">$-57.78</span></td>
+<td><b><span style="color:#0a0">$+32.07</span></b></td>
+<td><span style="color:#a00">$-70.47</span></td></tr>
+<tr class='best-fullstack'><td>PUMP_1000BONK</td>
+<td><span style="color:#0a0">$+11.51</span></td>
+<td><span style="color:#a00">$-3.16</span></td>
+<td><span style="color:#0a0">$+28.50</span></td>
+<td><span style="color:#a00">$-78.15</span></td>
+<td><b><span style="color:#0a0">$+28.50</span></b></td>
+<td><span style="color:#a00">$-89.66</span></td></tr>
+<tr class='best-fullstack'><td>XLM_PUMP</td>
+<td><span style="color:#a00">$-12.98</span></td>
+<td><span style="color:#a00">$-11.07</span></td>
+<td><span style="color:#0a0">$+23.57</span></td>
+<td><span style="color:#a00">$-30.97</span></td>
+<td><b><span style="color:#0a0">$+23.57</span></b></td>
+<td><span style="color:#a00">$-18.00</span></td></tr>
+<tr class='best-fullstack'><td>PUMP_DASH</td>
+<td><span style="color:#a00">$-29.79</span></td>
+<td><span style="color:#0a0">$+12.78</span></td>
+<td><span style="color:#0a0">$+23.11</span></td>
+<td><span style="color:#a00">$-19.27</span></td>
+<td><b><span style="color:#0a0">$+23.11</span></b></td>
+<td><span style="color:#0a0">$+10.52</span></td></tr>
+<tr class='best-aws66_leaned'><td>LDO_AVAX</td>
+<td><span style="color:#0a0">$+22.90</span></td>
+<td><span style="color:#0a0">$+22.94</span></td>
+<td><span style="color:#a00">$-9.23</span></td>
+<td><span style="color:#0a0">$+6.52</span></td>
+<td><b><span style="color:#0a0">$+22.94</span></b></td>
+<td><span style="color:#a00">$-16.38</span></td></tr>
+<tr class='best-aws66_leaned'><td>VET_LTC</td>
+<td><span style="color:#0a0">$+17.89</span></td>
+<td><span style="color:#0a0">$+18.59</span></td>
+<td><span style="color:#a00">$-1.54</span></td>
+<td><span style="color:#a00">$-45.43</span></td>
+<td><b><span style="color:#0a0">$+18.59</span></b></td>
+<td><span style="color:#a00">$-63.32</span></td></tr>
+<tr class='best-fullstack'><td>XLM_LDO</td>
+<td><span style="color:#0a0">$+12.07</span></td>
+<td><span style="color:#0a0">$+15.16</span></td>
+<td><span style="color:#0a0">$+16.36</span></td>
+<td><span style="color:#0a0">$+7.47</span></td>
+<td><b><span style="color:#0a0">$+16.36</span></b></td>
+<td><span style="color:#a00">$-4.60</span></td></tr>
+<tr class='best-aws66_leaned'><td>XRP_LDO</td>
+<td><span style="color:#0a0">$+11.31</span></td>
+<td><span style="color:#0a0">$+15.78</span></td>
+<td><span style="color:#a00">$-30.80</span></td>
+<td><span style="color:#a00">$-66.79</span></td>
+<td><b><span style="color:#0a0">$+15.78</span></b></td>
+<td><span style="color:#a00">$-78.10</span></td></tr>
+<tr class='best-fullstack'><td>LTC_LDO</td>
+<td><span style="color:#a00">$-36.86</span></td>
+<td><span style="color:#a00">$-19.63</span></td>
+<td><span style="color:#0a0">$+15.26</span></td>
+<td><span style="color:#a00">$-30.52</span></td>
+<td><b><span style="color:#0a0">$+15.26</span></b></td>
+<td><span style="color:#0a0">$+6.34</span></td></tr>
+<tr class='best-fullstack'><td>SUI_AVAX</td>
+<td><span style="color:#a00">$-15.35</span></td>
+<td><span style="color:#a00">$-11.62</span></td>
+<td><span style="color:#0a0">$+10.99</span></td>
+<td><span style="color:#a00">$-49.15</span></td>
+<td><b><span style="color:#0a0">$+10.99</span></b></td>
+<td><span style="color:#a00">$-33.79</span></td></tr>
+<tr class='best-fullstack'><td>VET_SUI</td>
+<td><span style="color:#a00">$-23.26</span></td>
+<td><span style="color:#a00">$-20.99</span></td>
+<td><span style="color:#0a0">$+9.31</span></td>
+<td><span style="color:#a00">$-92.18</span></td>
+<td><b><span style="color:#0a0">$+9.31</span></b></td>
+<td><span style="color:#a00">$-68.92</span></td></tr>
+<tr class='best-fullstack'><td>XLM_SAND</td>
+<td><span style="color:#a00">$-1.86</span></td>
+<td><span style="color:#0a0">$+5.46</span></td>
+<td><span style="color:#0a0">$+8.67</span></td>
+<td><span style="color:#a00">$-45.67</span></td>
+<td><b><span style="color:#0a0">$+8.67</span></b></td>
+<td><span style="color:#a00">$-43.81</span></td></tr>
+<tr class='best-aws66_leaned'><td>XRP_SAND</td>
+<td><span style="color:#a00">$-0.65</span></td>
+<td><span style="color:#0a0">$+8.41</span></td>
+<td><span style="color:#0a0">$+4.00</span></td>
+<td><span style="color:#0a0">$+2.82</span></td>
+<td><b><span style="color:#0a0">$+8.41</span></b></td>
+<td><span style="color:#0a0">$+3.47</span></td></tr>
+<tr class='best-fullstack'><td>LTC_AVAX</td>
+<td><span style="color:#a00">$-68.53</span></td>
+<td><span style="color:#a00">$-52.91</span></td>
+<td><span style="color:#0a0">$+6.30</span></td>
+<td><span style="color:#a00">$-17.47</span></td>
+<td><b><span style="color:#0a0">$+6.30</span></b></td>
+<td><span style="color:#0a0">$+51.06</span></td></tr>
+<tr class='best-fullstack'><td>SAND_PUMP</td>
+<td><span style="color:#a00">$-52.52</span></td>
+<td><span style="color:#a00">$-48.36</span></td>
+<td><span style="color:#0a0">$+5.23</span></td>
+<td><span style="color:#a00">$-24.68</span></td>
+<td><b><span style="color:#0a0">$+5.23</span></b></td>
+<td><span style="color:#0a0">$+27.85</span></td></tr>
+<tr class='best-fullstack'><td>SUI_LTC</td>
+<td><span style="color:#a00">$-31.24</span></td>
+<td><span style="color:#a00">$-10.88</span></td>
+<td><span style="color:#0a0">$+4.90</span></td>
+<td><span style="color:#a00">$-64.30</span></td>
+<td><b><span style="color:#0a0">$+4.90</span></b></td>
+<td><span style="color:#a00">$-33.05</span></td></tr>
+<tr class='best-fullstack'><td>VET_LDO</td>
+<td><span style="color:#a00">$-27.05</span></td>
+<td><span style="color:#a00">$-27.36</span></td>
+<td><span style="color:#0a0">$+4.63</span></td>
+<td><span style="color:#a00">$-43.27</span></td>
+<td><b><span style="color:#0a0">$+4.63</span></b></td>
+<td><span style="color:#a00">$-16.21</span></td></tr>
+<tr class='best-fullstack'><td>XRP_SUI</td>
+<td><span style="color:#a00">$-5.42</span></td>
+<td><span style="color:#a00">$-3.07</span></td>
+<td><span style="color:#0a0">$+4.30</span></td>
+<td><span style="color:#a00">$-7.62</span></td>
+<td><b><span style="color:#0a0">$+4.30</span></b></td>
+<td><span style="color:#a00">$-2.20</span></td></tr>
+<tr class='best-fullstack'><td>LDO_1000BONK</td>
+<td><span style="color:#a00">$-17.65</span></td>
+<td><span style="color:#a00">$-11.02</span></td>
+<td><span style="color:#0a0">$+2.72</span></td>
+<td><span style="color:#a00">$-39.59</span></td>
+<td><b><span style="color:#0a0">$+2.72</span></b></td>
+<td><span style="color:#a00">$-21.93</span></td></tr>
+<tr class='best-fullstack'><td>XRP_DASH</td>
+<td><span style="color:#a00">$-3.03</span></td>
+<td><span style="color:#a00">$-20.03</span></td>
+<td><span style="color:#0a0">$+0.15</span></td>
+<td><span style="color:#a00">$-7.37</span></td>
+<td><b><span style="color:#0a0">$+0.15</span></b></td>
+<td><span style="color:#a00">$-4.34</span></td></tr>
+<tr class='best-fullstack'><td>LTC_1000BONK</td>
+<td><span style="color:#a00">$-44.93</span></td>
+<td><span style="color:#a00">$-30.92</span></td>
+<td><span style="color:#a00">$-1.32</span></td>
+<td><span style="color:#a00">$-17.21</span></td>
+<td><b><span style="color:#a00">$-1.32</span></b></td>
+<td><span style="color:#0a0">$+27.72</span></td></tr>
+<tr class='best-autoflip'><td>SUI_LDO</td>
+<td><span style="color:#a00">$-64.77</span></td>
+<td><span style="color:#a00">$-59.50</span></td>
+<td><span style="color:#a00">$-11.39</span></td>
+<td><span style="color:#a00">$-1.85</span></td>
+<td><b><span style="color:#a00">$-1.85</span></b></td>
+<td><span style="color:#0a0">$+62.92</span></td></tr>
+<tr class='best-fullstack'><td>XLM_VET</td>
+<td><span style="color:#a00">$-7.27</span></td>
+<td><span style="color:#a00">$-7.91</span></td>
+<td><span style="color:#a00">$-2.02</span></td>
+<td><span style="color:#a00">$-59.06</span></td>
+<td><b><span style="color:#a00">$-2.02</span></b></td>
+<td><span style="color:#a00">$-51.79</span></td></tr>
+<tr class='best-fullstack'><td>XRP_LTC</td>
+<td><span style="color:#a00">$-21.18</span></td>
+<td><span style="color:#a00">$-16.82</span></td>
+<td><span style="color:#a00">$-2.21</span></td>
+<td><span style="color:#a00">$-33.18</span></td>
+<td><b><span style="color:#a00">$-2.21</span></b></td>
+<td><span style="color:#a00">$-12.00</span></td></tr>
+<tr class='best-fullstack'><td>XLM_1000BONK</td>
+<td><span style="color:#a00">$-10.43</span></td>
+<td><span style="color:#a00">$-7.22</span></td>
+<td><span style="color:#a00">$-2.45</span></td>
+<td><span style="color:#a00">$-21.73</span></td>
+<td><b><span style="color:#a00">$-2.45</span></b></td>
+<td><span style="color:#a00">$-11.29</span></td></tr>
+<tr class='best-aws66_orig'><td>XRP_XLM</td>
+<td><span style="color:#a00">$-2.76</span></td>
+<td><span style="color:#a00">$-3.59</span></td>
+<td><span style="color:#a00">$-15.23</span></td>
+<td><span style="color:#a00">$-26.33</span></td>
+<td><b><span style="color:#a00">$-2.76</span></b></td>
+<td><span style="color:#a00">$-23.57</span></td></tr>
+<tr class='best-fullstack'><td>XLM_DASH</td>
+<td><span style="color:#a00">$-8.51</span></td>
+<td><span style="color:#a00">$-23.24</span></td>
+<td><span style="color:#a00">$-4.65</span></td>
+<td><span style="color:#a00">$-46.57</span></td>
+<td><b><span style="color:#a00">$-4.65</span></b></td>
+<td><span style="color:#a00">$-38.06</span></td></tr>
+<tr class='best-fullstack'><td>VET_SAND</td>
+<td><span style="color:#a00">$-32.68</span></td>
+<td><span style="color:#a00">$-35.38</span></td>
+<td><span style="color:#a00">$-5.48</span></td>
+<td><span style="color:#a00">$-41.15</span></td>
+<td><b><span style="color:#a00">$-5.48</span></b></td>
+<td><span style="color:#a00">$-8.48</span></td></tr>
+<tr class='best-fullstack'><td>VET_DASH</td>
+<td><span style="color:#a00">$-15.19</span></td>
+<td><span style="color:#a00">$-16.39</span></td>
+<td><span style="color:#a00">$-5.66</span></td>
+<td><span style="color:#a00">$-54.22</span></td>
+<td><b><span style="color:#a00">$-5.66</span></b></td>
+<td><span style="color:#a00">$-39.03</span></td></tr>
+<tr class='best-fullstack'><td>XLM_LTC</td>
+<td><span style="color:#a00">$-38.49</span></td>
+<td><span style="color:#a00">$-33.44</span></td>
+<td><span style="color:#a00">$-5.83</span></td>
+<td><span style="color:#a00">$-56.77</span></td>
+<td><b><span style="color:#a00">$-5.83</span></b></td>
+<td><span style="color:#a00">$-18.28</span></td></tr>
+<tr class='best-fullstack'><td>SAND_LTC</td>
+<td><span style="color:#a00">$-34.40</span></td>
+<td><span style="color:#a00">$-29.06</span></td>
+<td><span style="color:#a00">$-7.58</span></td>
+<td><span style="color:#a00">$-71.98</span></td>
+<td><b><span style="color:#a00">$-7.58</span></b></td>
+<td><span style="color:#a00">$-37.58</span></td></tr>
+<tr class='best-fullstack'><td>XRP_PUMP</td>
+<td><span style="color:#a00">$-21.56</span></td>
+<td><span style="color:#a00">$-23.15</span></td>
+<td><span style="color:#a00">$-9.68</span></td>
+<td><span style="color:#a00">$-56.25</span></td>
+<td><b><span style="color:#a00">$-9.68</span></b></td>
+<td><span style="color:#a00">$-34.70</span></td></tr>
+<tr class='best-fullstack'><td>VET_PUMP</td>
+<td><span style="color:#a00">$-35.52</span></td>
+<td><span style="color:#a00">$-26.83</span></td>
+<td><span style="color:#a00">$-10.38</span></td>
+<td><span style="color:#a00">$-40.94</span></td>
+<td><b><span style="color:#a00">$-10.38</span></b></td>
+<td><span style="color:#a00">$-5.42</span></td></tr>
+<tr class='best-fullstack'><td>SUI_PUMP</td>
+<td><span style="color:#a00">$-54.86</span></td>
+<td><span style="color:#a00">$-45.51</span></td>
+<td><span style="color:#a00">$-10.90</span></td>
+<td><span style="color:#a00">$-65.33</span></td>
+<td><b><span style="color:#a00">$-10.90</span></b></td>
+<td><span style="color:#a00">$-10.47</span></td></tr>
+<tr class='best-fullstack'><td>XRP_1000BONK</td>
+<td><span style="color:#a00">$-21.73</span></td>
+<td><span style="color:#a00">$-14.44</span></td>
+<td><span style="color:#a00">$-11.26</span></td>
+<td><span style="color:#a00">$-41.73</span></td>
+<td><b><span style="color:#a00">$-11.26</span></b></td>
+<td><span style="color:#a00">$-20.00</span></td></tr>
+<tr class='best-fullstack'><td>SAND_DASH</td>
+<td><span style="color:#a00">$-74.30</span></td>
+<td><span style="color:#a00">$-40.00</span></td>
+<td><span style="color:#a00">$-12.30</span></td>
+<td><span style="color:#a00">$-24.69</span></td>
+<td><b><span style="color:#a00">$-12.30</span></b></td>
+<td><span style="color:#0a0">$+49.61</span></td></tr>
+<tr class='best-autoflip'><td>SAND_1000BONK</td>
+<td><span style="color:#a00">$-45.82</span></td>
+<td><span style="color:#a00">$-41.21</span></td>
+<td><span style="color:#a00">$-25.47</span></td>
+<td><span style="color:#a00">$-12.91</span></td>
+<td><b><span style="color:#a00">$-12.91</span></b></td>
+<td><span style="color:#0a0">$+32.91</span></td></tr>
+<tr class='best-fullstack'><td>LTC_DASH</td>
+<td><span style="color:#a00">$-15.69</span></td>
+<td><span style="color:#a00">$-25.11</span></td>
+<td><span style="color:#a00">$-13.14</span></td>
+<td><span style="color:#a00">$-106.11</span></td>
+<td><b><span style="color:#a00">$-13.14</span></b></td>
+<td><span style="color:#a00">$-90.42</span></td></tr>
+<tr class='best-aws66_leaned'><td>XLM_AVAX</td>
+<td><span style="color:#a00">$-21.24</span></td>
+<td><span style="color:#a00">$-15.71</span></td>
+<td><span style="color:#a00">$-16.05</span></td>
+<td><span style="color:#a00">$-69.68</span></td>
+<td><b><span style="color:#a00">$-15.71</span></b></td>
+<td><span style="color:#a00">$-48.44</span></td></tr>
+<tr class='best-fullstack'><td>LDO_DASH</td>
+<td><span style="color:#a00">$-42.28</span></td>
+<td><span style="color:#a00">$-37.20</span></td>
+<td><span style="color:#a00">$-24.55</span></td>
+<td><span style="color:#a00">$-87.71</span></td>
+<td><b><span style="color:#a00">$-24.55</span></b></td>
+<td><span style="color:#a00">$-45.43</span></td></tr>
+<tr class='best-fullstack'><td>AVAX_1000BONK</td>
+<td><span style="color:#a00">$-32.62</span></td>
+<td><span style="color:#a00">$-28.70</span></td>
+<td><span style="color:#a00">$-24.98</span></td>
+<td><span style="color:#a00">$-38.90</span></td>
+<td><b><span style="color:#a00">$-24.98</span></b></td>
+<td><span style="color:#a00">$-6.28</span></td></tr>
+<tr class='best-fullstack'><td>SAND_LDO</td>
+<td><span style="color:#a00">$-56.67</span></td>
+<td><span style="color:#a00">$-48.78</span></td>
+<td><span style="color:#a00">$-35.64</span></td>
+<td><span style="color:#a00">$-86.32</span></td>
+<td><b><span style="color:#a00">$-35.64</span></b></td>
+<td><span style="color:#a00">$-29.65</span></td></tr>
+<tr class='best-fullstack'><td>SUI_DASH</td>
+<td><span style="color:#a00">$-39.27</span></td>
+<td><span style="color:#a00">$-37.02</span></td>
+<td><span style="color:#a00">$-35.94</span></td>
+<td><span style="color:#a00">$-82.87</span></td>
+<td><b><span style="color:#a00">$-35.94</span></b></td>
+<td><span style="color:#a00">$-43.60</span></td></tr>
+</table>
+<h2>Where autoflip helped most vs orig</h2>
+<table><tr><th>pair</th><th>orig</th><th>autoflip</th><th>delta</th></tr>
+<tr><td>SUI_LDO</td><td><span style="color:#a00">$-64.77</span></td><td><span style="color:#a00">$-1.85</span></td><td><b><span style="color:#0a0">$+62.92</span></b></td></tr>
+<tr><td>LTC_AVAX</td><td><span style="color:#a00">$-68.53</span></td><td><span style="color:#a00">$-17.47</span></td><td><b><span style="color:#0a0">$+51.06</span></b></td></tr>
+<tr><td>SAND_DASH</td><td><span style="color:#a00">$-74.30</span></td><td><span style="color:#a00">$-24.69</span></td><td><b><span style="color:#0a0">$+49.61</span></b></td></tr>
+<tr><td>SAND_1000BONK</td><td><span style="color:#a00">$-45.82</span></td><td><span style="color:#a00">$-12.91</span></td><td><b><span style="color:#0a0">$+32.91</span></b></td></tr>
+<tr><td>SAND_PUMP</td><td><span style="color:#a00">$-52.52</span></td><td><span style="color:#a00">$-24.68</span></td><td><b><span style="color:#0a0">$+27.85</span></b></td></tr>
+<tr><td>LTC_1000BONK</td><td><span style="color:#a00">$-44.93</span></td><td><span style="color:#a00">$-17.21</span></td><td><b><span style="color:#0a0">$+27.72</span></b></td></tr>
+<tr><td>ZEC_PUMP</td><td><span style="color:#0a0">$+60.37</span></td><td><span style="color:#0a0">$+73.36</span></td><td><b><span style="color:#0a0">$+12.99</span></b></td></tr>
+<tr><td>PUMP_DASH</td><td><span style="color:#a00">$-29.79</span></td><td><span style="color:#a00">$-19.27</span></td><td><b><span style="color:#0a0">$+10.52</span></b></td></tr>
+<tr><td>LTC_LDO</td><td><span style="color:#a00">$-36.86</span></td><td><span style="color:#a00">$-30.52</span></td><td><b><span style="color:#0a0">$+6.34</span></b></td></tr>
+<tr><td>ZEC_LDO</td><td><span style="color:#0a0">$+80.97</span></td><td><span style="color:#0a0">$+87.04</span></td><td><b><span style="color:#0a0">$+6.07</span></b></td></tr>
+<tr><td>XRP_SAND</td><td><span style="color:#a00">$-0.65</span></td><td><span style="color:#0a0">$+2.82</span></td><td><b><span style="color:#0a0">$+3.47</span></b></td></tr>
+<tr><td>XRP_SUI</td><td><span style="color:#a00">$-5.42</span></td><td><span style="color:#a00">$-7.62</span></td><td><b><span style="color:#a00">$-2.20</span></b></td></tr>
+<tr><td>ZEC_1000BONK</td><td><span style="color:#0a0">$+44.85</span></td><td><span style="color:#0a0">$+42.02</span></td><td><b><span style="color:#a00">$-2.84</span></b></td></tr>
+<tr><td>XRP_VET</td><td><span style="color:#0a0">$+41.63</span></td><td><span style="color:#0a0">$+38.40</span></td><td><b><span style="color:#a00">$-3.23</span></b></td></tr>
+<tr><td>XRP_DASH</td><td><span style="color:#a00">$-3.03</span></td><td><span style="color:#a00">$-7.37</span></td><td><b><span style="color:#a00">$-4.34</span></b></td></tr>
+</table>
+<h2>Where autoflip hurt most vs orig</h2>
+<table><tr><th>pair</th><th>orig</th><th>autoflip</th><th>delta</th></tr>
+<tr><td>SUI_SAND</td><td><span style="color:#0a0">$+95.91</span></td><td><span style="color:#a00">$-170.53</span></td><td><b><span style="color:#a00">$-266.44</span></b></td></tr>
+<tr><td>PUMP_LDO</td><td><span style="color:#0a0">$+61.14</span></td><td><span style="color:#a00">$-142.61</span></td><td><b><span style="color:#a00">$-203.75</span></b></td></tr>
+<tr><td>PUMP_AVAX</td><td><span style="color:#0a0">$+71.64</span></td><td><span style="color:#a00">$-110.41</span></td><td><b><span style="color:#a00">$-182.06</span></b></td></tr>
+<tr><td>VET_AVAX</td><td><span style="color:#0a0">$+58.59</span></td><td><span style="color:#a00">$-120.54</span></td><td><b><span style="color:#a00">$-179.13</span></b></td></tr>
+<tr><td>VET_1000BONK</td><td><span style="color:#0a0">$+48.76</span></td><td><span style="color:#a00">$-106.29</span></td><td><b><span style="color:#a00">$-155.05</span></b></td></tr>
+<tr><td>DASH_1000BONK</td><td><span style="color:#0a0">$+35.43</span></td><td><span style="color:#a00">$-76.86</span></td><td><b><span style="color:#a00">$-112.29</span></b></td></tr>
+<tr><td>LTC_DASH</td><td><span style="color:#a00">$-15.69</span></td><td><span style="color:#a00">$-106.11</span></td><td><b><span style="color:#a00">$-90.42</span></b></td></tr>
+<tr><td>PUMP_1000BONK</td><td><span style="color:#0a0">$+11.51</span></td><td><span style="color:#a00">$-78.15</span></td><td><b><span style="color:#a00">$-89.66</span></b></td></tr>
+<tr><td>XRP_LDO</td><td><span style="color:#0a0">$+11.31</span></td><td><span style="color:#a00">$-66.79</span></td><td><b><span style="color:#a00">$-78.10</span></b></td></tr>
+<tr><td>SUI_1000BONK</td><td><span style="color:#0a0">$+12.69</span></td><td><span style="color:#a00">$-57.78</span></td><td><b><span style="color:#a00">$-70.47</span></b></td></tr>
+<tr><td>VET_SUI</td><td><span style="color:#a00">$-23.26</span></td><td><span style="color:#a00">$-92.18</span></td><td><b><span style="color:#a00">$-68.92</span></b></td></tr>
+<tr><td>VET_LTC</td><td><span style="color:#0a0">$+17.89</span></td><td><span style="color:#a00">$-45.43</span></td><td><b><span style="color:#a00">$-63.32</span></b></td></tr>
+<tr><td>PUMP_LTC</td><td><span style="color:#0a0">$+31.28</span></td><td><span style="color:#a00">$-26.55</span></td><td><b><span style="color:#a00">$-57.83</span></b></td></tr>
+<tr><td>XLM_VET</td><td><span style="color:#a00">$-7.27</span></td><td><span style="color:#a00">$-59.06</span></td><td><b><span style="color:#a00">$-51.79</span></b></td></tr>
+<tr><td>XLM_AVAX</td><td><span style="color:#a00">$-21.24</span></td><td><span style="color:#a00">$-69.68</span></td><td><b><span style="color:#a00">$-48.44</span></b></td></tr>
+</table>
+<h2>Best variant per pair: count</h2><table><tr><th>variant</th><th>pairs won</th></tr>
+<tr><td>aws66_orig</td><td>11</td></tr>
+<tr><td>aws66_leaned</td><td>13</td></tr>
+<tr><td>fullstack</td><td>38</td></tr>
+<tr><td>autoflip</td><td>4</td></tr>
+</table>
+<p><a href="master_4way.csv">master_4way.csv</a></p></body></html>

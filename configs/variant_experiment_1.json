@@ -1,0 +1,97 @@
+{
+  "description": "VARIANT EXPERIMENT 1 — research-derived optimal config. Clone of live_vg_perm_v1_hl_xyz.json with 4 evidence-validated parameter changes: per-market band widening (SILVER 15→40, BRENT 21→150), faster fv (500ms→200ms), longer cooldown (90s→180s). Derived from 7-parameter exhaustive sweep on 86-day Tardis L2 backtest with noise-floor significance gating (2σ=$1,561). Combined config backtest result: +$5,762 / $3.3M / +17.21 bp/vol / Sharpe +4.36 / maxDD $1,310 over 86 days SILVER+BRENT. NVDA band carries placeholder 30 ticks (~13 bp), UNVALIDATED — needs separate sweep before live capital. Trades volume for PnL: 91% less notional turnover, 4.6× PnL, 70% less drawdown vs Permissive baseline.",
+
+  "venue":    "hyperliquid_native",
+  "strategy": "volume_generator",
+  "seed":     42,
+
+  "strategy_params": {
+    "n_markets": 3,
+
+    "fv_halflife_ns":     200000000,
+    "trend_halflife_ns":  30000000000,
+    "theta_fade":         0.0,
+    "theta_trend":        0.0,
+
+    "band_delta_ticks":    40,
+    "band_delta_ticks_per_market": {
+      "xyz:SILVER":   40,
+      "xyz:BRENTOIL": 150,
+      "xyz:NVDA":     30
+    },
+    "grid_spacing_ticks": 40,
+    "grid_spacing_ticks_per_market": {
+      "xyz:SILVER":   40,
+      "xyz:BRENTOIL": 150,
+      "xyz:NVDA":     30
+    },
+    "grid_levels":        3,
+    "base_qty_lots":      130,
+    "participation_cap":  0.10,
+    "flow_halflife_ns":   60000000000,
+
+    "max_inventory_lots": 900,
+    "hard_inventory_lots": 1350,
+
+    "requote_period_ns":  1000000000,
+    "startup_grace_ns":   30000000000,
+    "min_trades_per_mkt": 50,
+
+    "quote_hour_mask":    4193280,
+    "winddown_hour_mask": 0,
+
+    "fill_cooldown_ns":   180000000000,
+    "inv_skew":           0.0,
+    "inv_size_gain":      0.5,
+
+    "trend_pull_bps":     8,
+    "trend_one_sided_bps": 0,
+
+    "hold_quotes":        true,
+    "ofi_blend":          0.3,
+    "ofi_pull":           0.5
+  },
+
+  "risk": {
+    "max_position":        900,
+    "max_orders_session":  1000000000,
+    "max_order_rate":      50,
+    "max_spread_ticks":    50,
+    "price_dev_bps":       200
+  },
+
+  "kill_file": "/tmp/gb.kill",
+  "audit_log": "auto",
+  "manifest":  "auto",
+
+  "live": {
+    "post_only":          true,
+    "mainnet_confirmed":  true,
+    "heartbeat_ms":       1000,
+    "record_to":          "auto",
+    "starting_cash":      140,
+    "markets": [
+      {"symbol": "xyz:SILVER",   "tick": 0.001, "lot": 0.01,  "asset_idx": 110026, "sz_decimals": 2, "px_decimals": 3},
+      {"symbol": "xyz:BRENTOIL", "tick": 0.001, "lot": 0.01,  "asset_idx": 110049, "sz_decimals": 2, "px_decimals": 3},
+      {"symbol": "xyz:NVDA",     "tick": 0.01,  "lot": 0.001, "asset_idx": 110002, "sz_decimals": 3, "px_decimals": 2}
+    ]
+  },
+
+  "research_provenance": {
+    "noise_floor_dollars_2sigma": 1561,
+    "baseline_pnl_86d": 1239.95,
+    "combined_pnl_86d": 5761.97,
+    "delta_above_baseline": 4522.02,
+    "above_noise_floor": true,
+    "validated_markets": ["SILVER", "BRENTOIL"],
+    "unvalidated_markets": ["NVDA"],
+    "param_changes_with_evidence": {
+      "band_delta_silver":    {"baseline": 15,  "optimal": 40,  "delta_pnl": 1654, "significant": true,  "is_oos_consistent": true},
+      "band_delta_brent":     {"baseline": 21,  "optimal": 150, "delta_pnl": 5634, "significant": true,  "is_oos_consistent": true},
+      "fv_halflife_ns":       {"baseline": 500000000, "optimal": 200000000, "delta_pnl": 2322, "significant": true, "is_oos_consistent": true},
+      "fill_cooldown_ns":     {"baseline": 90000000000, "optimal": 180000000000, "delta_pnl": 1739, "significant": true, "is_oos_consistent": true}
+    },
+    "params_unchanged_because_below_noise_floor": ["ofi_blend", "ofi_pull", "trend_pull_bps"],
+    "framework_artifacts": "experiments/sweep_* + experiments/noise_winshift_n5_1780189702"
+  }
+}

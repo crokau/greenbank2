@@ -1,0 +1,104 @@
+{
+  "run_id": "hmm_walkforward_20260524T062440",
+  "config": "HMM gate honest walk-forward + null test",
+  "strategy": "analysis",
+  "scale": 20,
+  "net_usd": 0.0,
+  "net_scaled": 0.0,
+  "sharpe": 2.552203904213925,
+  "max_dd": 0.0,
+  "fills": 646,
+  "days": 189,
+  "trade_rows": 646,
+  "fees": 0,
+  "built_at": "2026-05-24T06:25:48Z",
+  "segments": [
+    {
+      "label": "IS train (baseline all)",
+      "n": 345,
+      "net": 517.2534840000002,
+      "win": 58.84057971014492,
+      "bps": 7.6977574198962175,
+      "sharpe": 0.4764261519643909
+    },
+    {
+      "label": "IS train (IS-HMM gate state1)",
+      "n": 96,
+      "net": -280.32491600000003,
+      "win": 52.083333333333336,
+      "bps": -14.23373843632669,
+      "sharpe": -0.5046848824890118
+    },
+    {
+      "label": "IS train (WF-HMM gate state1)",
+      "n": 193,
+      "net": -188.15984399999994,
+      "win": 55.95854922279793,
+      "bps": -4.683058902486119,
+      "sharpe": -0.25288500764408134
+    },
+    {
+      "label": "OOS test (baseline all)",
+      "n": 301,
+      "net": 475.74552799999964,
+      "win": 50.83056478405316,
+      "bps": 7.895945621284082,
+      "sharpe": 0.8011905632789953
+    },
+    {
+      "label": "OOS test (IS-HMM gate state1)",
+      "n": 83,
+      "net": 745.502256,
+      "win": 53.01204819277109,
+      "bps": 44.78153928990645,
+      "sharpe": 2.3279000361402926
+    },
+    {
+      "label": "OOS test (WF-HMM gate state1)",
+      "n": 167,
+      "net": 1120.6864759999999,
+      "win": 56.886227544910184,
+      "bps": 33.51629388791525,
+      "sharpe": 2.552203904213925
+    },
+    {
+      "label": "FULL year (baseline)",
+      "n": 646,
+      "net": 992.9990120000002,
+      "win": 55.10835913312694,
+      "bps": 7.790102077199234,
+      "sharpe": 0.5657097484084502
+    },
+    {
+      "label": "FULL year (IS-HMM gate state1)",
+      "n": 179,
+      "net": 465.17733999999973,
+      "win": 52.513966480446925,
+      "bps": 13.130887548462976,
+      "sharpe": 0.511784972308689
+    },
+    {
+      "label": "FULL year (WF-HMM gate state1)",
+      "n": 360,
+      "net": 932.5266320000001,
+      "win": 56.388888888888886,
+      "bps": 13.037196419727849,
+      "sharpe": 0.7599912067223163
+    }
+  ],
+  "null": {
+    "sim_n": 1000,
+    "kept_per_sim": 167,
+    "n_oos": 301,
+    "net_mean": 265.7505183919999,
+    "net_std": 266.3464908167236,
+    "sharpe_mean": 0.6998864582498493,
+    "sharpe_std": 0.7131572770040006,
+    "actual_net": 1120.6864759999999,
+    "actual_sharpe": 2.552203904213925,
+    "z_net": 3.209863794287015,
+    "z_sharpe": 2.5973477459919194,
+    "pct_net": 99.8,
+    "pct_sharpe": 99.2
+  }
+}

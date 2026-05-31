@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_XRP_PUMP__2026-05-25T0209",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: XRPUSDT/PUMPUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -56.2631,
+  "net_scaled": -1125.262,
+  "sharpe": -1.3091,
+  "max_dd": 58.0961,
+  "fills": 872,
+  "days": 793,
+  "trade_rows": 206,
+  "fees": 23.5168,
+  "built_at": "2026-05-25T04:09:50Z"
+}

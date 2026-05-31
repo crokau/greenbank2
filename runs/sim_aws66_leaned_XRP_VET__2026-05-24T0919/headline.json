@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_XRP_VET__2026-05-24T0919",
+  "config": "leaned: XRPUSDT/VETUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 47.7504,
+  "net_scaled": 955.008,
+  "sharpe": 0.657,
+  "max_dd": 24.0734,
+  "fills": 648,
+  "days": 795,
+  "trade_rows": 159,
+  "fees": 23.2397,
+  "built_at": "2026-05-24T10:30:55Z"
+}

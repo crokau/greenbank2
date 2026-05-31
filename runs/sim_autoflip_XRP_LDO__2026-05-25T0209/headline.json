@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_XRP_LDO__2026-05-25T0209",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: XRPUSDT/LDOUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -66.7855,
+  "net_scaled": -1335.71,
+  "sharpe": -1.0313,
+  "max_dd": 68.395,
+  "fills": 880,
+  "days": 797,
+  "trade_rows": 215,
+  "fees": 27.3303,
+  "built_at": "2026-05-25T04:09:48Z"
+}

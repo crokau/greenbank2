@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_SUI_1000BONK__2026-05-25T0031",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: SUIUSDT/1000BONKUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -57.7854,
+  "net_scaled": -1155.708,
+  "sharpe": -0.9816,
+  "max_dd": 90.9014,
+  "fills": 736,
+  "days": 749,
+  "trade_rows": 178,
+  "fees": 26.6373,
+  "built_at": "2026-05-25T04:09:19Z"
+}

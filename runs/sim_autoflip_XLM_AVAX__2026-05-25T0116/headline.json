@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_XLM_AVAX__2026-05-25T0116",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: XLMUSDT/AVAXUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -69.6678,
+  "net_scaled": -1393.356,
+  "sharpe": -0.9777,
+  "max_dd": 73.1922,
+  "fills": 592,
+  "days": 755,
+  "trade_rows": 142,
+  "fees": 21.2509,
+  "built_at": "2026-05-25T04:09:36Z"
+}

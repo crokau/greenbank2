@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_SUI_LDO__2026-05-24T1125",
+  "config": "orig: SUIUSDT/LDOUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -64.7854,
+  "net_scaled": -1295.7079999999999,
+  "sharpe": -1.8544,
+  "max_dd": 66.712,
+  "fills": 788,
+  "days": 737,
+  "trade_rows": 190,
+  "fees": 28.7783,
+  "built_at": "2026-05-24T14:04:23Z"
+}

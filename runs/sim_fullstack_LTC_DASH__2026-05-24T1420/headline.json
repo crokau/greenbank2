@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_fullstack_LTC_DASH__2026-05-24T1420",
+  "config": "full-stack: vol-scaled + \u00b1$10 TPSL + size-mult lean (7d) + ZEC bull: LTCUSDT/DASHUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -13.1344,
+  "net_scaled": -262.688,
+  "sharpe": -1.126,
+  "max_dd": 13.7874,
+  "fills": 624,
+  "days": 749,
+  "trade_rows": 150,
+  "fees": 10.2037,
+  "built_at": "2026-05-24T23:13:02Z"
+}

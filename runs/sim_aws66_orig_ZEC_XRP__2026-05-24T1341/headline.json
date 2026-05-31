@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_ZEC_XRP__2026-05-24T1341",
+  "config": "orig: ZECUSDT/XRPUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 45.5886,
+  "net_scaled": 911.7719999999999,
+  "sharpe": 1.0144,
+  "max_dd": 13.4119,
+  "fills": 648,
+  "days": 841,
+  "trade_rows": 156,
+  "fees": 22.7347,
+  "built_at": "2026-05-24T14:05:17Z"
+}

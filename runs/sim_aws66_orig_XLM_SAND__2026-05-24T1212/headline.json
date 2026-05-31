@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_XLM_SAND__2026-05-24T1212",
+  "config": "orig: XLMUSDT/SANDUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -1.8666,
+  "net_scaled": -37.332,
+  "sharpe": -0.0713,
+  "max_dd": 12.7181,
+  "fills": 500,
+  "days": 723,
+  "trade_rows": 121,
+  "fees": 18.8085,
+  "built_at": "2026-05-24T14:04:46Z"
+}

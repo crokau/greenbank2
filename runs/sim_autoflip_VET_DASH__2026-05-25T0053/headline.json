@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_VET_DASH__2026-05-25T0053",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: VETUSDT/DASHUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -54.2182,
+  "net_scaled": -1084.364,
+  "sharpe": -2.1715,
+  "max_dd": 57.8367,
+  "fills": 612,
+  "days": 721,
+  "trade_rows": 144,
+  "fees": 19.683,
+  "built_at": "2026-05-25T04:09:29Z"
+}

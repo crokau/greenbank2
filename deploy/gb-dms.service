@@ -1,0 +1,22 @@
+[Unit]
+Description=GreenBank2 dead-mans-switch (auto-cancel orders if gb dies)
+After=network-online.target gb.service
+PartOf=gb.service
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/greenbank2
+EnvironmentFile=/home/ubuntu/gb_hl.env
+ExecStart=/usr/bin/python3 /home/ubuntu/greenbank2/scripts/hl_dms.py \
+  --interval 15 --deadline 60 --watch-process gb --key-env-var GB_HL_PRIVKEY
+
+Restart=always
+RestartSec=10
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=gb-dms
+
+[Install]
+WantedBy=multi-user.target

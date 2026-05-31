@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_LDO_DASH__2026-05-24T0704",
+  "config": "leaned: LDOUSDT/DASHUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -37.1881,
+  "net_scaled": -743.762,
+  "sharpe": -1.3524,
+  "max_dd": 38.9928,
+  "fills": 720,
+  "days": 727,
+  "trade_rows": 177,
+  "fees": 25.0372,
+  "built_at": "2026-05-24T10:29:55Z"
+}

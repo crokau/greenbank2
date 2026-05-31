@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_XLM_VET__2026-05-25T0141",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: XLMUSDT/VETUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -59.0525,
+  "net_scaled": -1181.05,
+  "sharpe": -1.0044,
+  "max_dd": 65.0414,
+  "fills": 544,
+  "days": 723,
+  "trade_rows": 131,
+  "fees": 20.9648,
+  "built_at": "2026-05-25T04:09:44Z"
+}

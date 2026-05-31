@@ -1,0 +1,56 @@
+[Unit]
+Description=GreenBank2 volume_generator on HL builder dex
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/greenbank2
+EnvironmentFile=/home/ubuntu/gb_hl.env
+Environment=GB_LOG=venue=info,strategy=info,risk=info
+# Launch line — replace at install time with the current Week-N config.
+ExecStart=/home/ubuntu/greenbank2/build/default/gb run \
+  --venue hyperliquid_native --strategy volume_generator \
+  --native-post-only \
+  --markets xyz:SILVER \
+  --ticks 0.001 --lots 0.01 \
+  --native-asset-idxs 110026 \
+  --native-sz-decimals 2 --native-px-decimals 3 \
+  --vg-band-delta-ticks 15 --vg-grid-spacing-ticks 15 --vg-grid-levels 3 \
+  --vg-base-qty-lots 65 \
+  --vg-max-inventory-lots 450 \
+  --vg-hard-inventory-lots 700 \
+  --vg-participation-cap 0.10 \
+  --vg-fv-halflife-ns 500000000 --vg-requote-period-ns 1000000000 \
+  --vg-trend-halflife-ns 30000000000 --vg-trend-pull-bps 8 \
+  --vg-fill-cooldown-ns 90000000000 --vg-hold-quotes \
+  --vg-ofi-blend 0.5 --vg-ofi-pull 0.3 \
+  --vg-min-trades-per-mkt 50 \
+  --startup-grace-ns 30000000000 \
+  --max-position 700 --max-orders-session 1000000000 --max-order-rate 50 \
+  --max-daily-loss 50 \
+  --starting-cash 140 --heartbeat-ms 1000 \
+  --kill-file /home/ubuntu/gb-state/gb.kill \
+  --record-to /home/ubuntu/gb-state/cap \
+  --audit-log /home/ubuntu/gb-state/audit
+
+# Restart on crash but NOT if kill-file caused the exit (auto-loss-kill).
+Restart=on-failure
+RestartSec=15
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/home/ubuntu/gb-state /home/ubuntu/greenbank2
+PrivateTmp=true
+
+# Send logs to journald
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=gb-volgen
+
+[Install]
+WantedBy=multi-user.target

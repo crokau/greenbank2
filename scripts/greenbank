@@ -219,12 +219,16 @@ def gb_common_flags(cfg: dict, audit: str, manifest: str) -> list[str]:
         ("--pair-lock-cooldown-ns","pair_lock_cooldown_ns"),
         ("--pair-flip-window",    "pair_flip_window"),
         ("--pair-flip-min-bps",   "pair_flip_min_bps"),
+        ("--pair-lean-window-bars", "pair_lean_window_bars"),
+        ("--pair-lean-min-align", "pair_lean_min_align"),
+        ("--pair-lean-mode-size", "pair_lean_mode_size"),
         ("--pair-vol-floor",      "pair_vol_scaling_floor"),
         ("--pair-vol-cap",        "pair_vol_scaling_cap"),
         ("--pair-vol-ref",        "pair_vol_scaling_ref_override"),
         ("--pair-vol-warmup-min", "pair_vol_scaling_warmup_min"),
         ("--pair-max-hold-ns",   "pair_max_hold_ns"),
         ("--pair-max-loss-usd",  "pair_max_loss_usd"),
+        ("--pair-max-gain-usd",  "pair_max_gain_usd"),
         ("--pair-entry-spread-min-bps", "pair_entry_spread_min_bps"),
         ("--pair-entry-spread-max-bps", "pair_entry_spread_max_bps"),
         ("--pair-hod-peak-start", "pair_hod_peak_start_utc"),
@@ -248,6 +252,10 @@ def gb_common_flags(cfg: dict, audit: str, manifest: str) -> list[str]:
         out += ["--pair-vol-scaling"]
     if sp.get("pair_skip_saturday"):
         out += ["--pair-skip-saturday"]
+    if sp.get("pair_lean_force_bull_a"):
+        out += ["--pair-lean-force-bull-a"]
+    if sp.get("pair_lean_force_bull_b"):
+        out += ["--pair-lean-force-bull-b"]
     # Risk
     for flag, key in [
         ("--max-position",        "max_position"),

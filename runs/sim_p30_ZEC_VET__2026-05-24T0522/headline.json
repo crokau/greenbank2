@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_p30_ZEC_VET__2026-05-24T0522",
+  "config": "30-pair v6: ZECUSDT/VETUSDT vol-scaled + \u00b1$12 TP/SL, 3-month",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 7.9648,
+  "net_scaled": 159.296,
+  "sharpe": 1.5709,
+  "max_dd": 2.3913,
+  "fills": 52,
+  "days": 191,
+  "trade_rows": 13,
+  "fees": 2.4791,
+  "built_at": "2026-05-24T05:37:39Z"
+}

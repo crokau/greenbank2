@@ -1,0 +1,81 @@
+<!doctype html>
+<html><head>
+<meta charset="utf-8">
+<title>30-pair v6: ZECUSDT/VETUSDT vol-scaled + ±$12 TP/SL, 3-month — sim_p30_ZEC_VET__2026-05-24T0522</title>
+<style>
+body { font-family: -apple-system,Helvetica,Arial,sans-serif; max-width: 1300px;
+        margin: 20px auto; padding: 0 20px; color: #222; }
+h1 { margin-bottom: 4px; }
+.meta { color: #666; margin-bottom: 16px; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 24px;
+        margin: 16px 0; }
+.grid > div { display: flex; justify-content: space-between;
+              border-bottom: 1px dashed #ddd; padding: 4px 0; }
+.grid label { color: #666; }
+.grid b { font-feature-settings: 'tnum'; }
+img { max-width: 100%; border: 1px solid #eee; margin: 8px 0; }
+section { margin: 28px 0; }
+section h2 { border-bottom: 2px solid #1f77b4; padding-bottom: 4px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { border: 1px solid #e0e0e0; padding: 4px 8px; text-align: right;
+        font-feature-settings: 'tnum'; }
+th:first-child, td:first-child { text-align: left; }
+th { background: #f7f7f7; }
+.pos { color: #2ca02c; }
+.neg { color: #d62728; }
+a.back { display: inline-block; padding: 6px 12px; background: #f0f0f0;
+          border-radius: 4px; text-decoration: none; color: #333; }
+pre { background: #f7f7f7; padding: 10px; border-radius: 4px;
+       overflow: auto; font-size: 12px; max-height: 300px; }
+.files a { display: inline-block; padding: 4px 8px; background: #eef;
+            margin: 0 4px 4px 0; border-radius: 3px; text-decoration: none;
+            color: #336; font-size: 12px; }
+</style>
+</head><body>
+<a class="back" href="../index.html">← all runs</a>
+<h1>30-pair v6: ZECUSDT/VETUSDT vol-scaled + ±$12 TP/SL, 3-month</h1>
+<div class="meta">run_id <code>sim_p30_ZEC_VET__2026-05-24T0522</code> · strategy <code>pair_dispersion_fade</code></div>
+
+<section>
+<h2>Headline metrics</h2>
+<div class="grid">
+<div><label>total_pnl_usd</label><b>$+7.96</b></div><div><label>net @ 20× ($2k/leg)</label><b>$+159.30</b></div><div><label>daily_sharpe_ann</label><b>+1.57</b></div><div><label>max_drawdown_usd</label><b>$2.39</b></div><div><label>fills</label><b>52</b></div><div><label>total_fees_usd</label><b>$2.48</b></div><div><label>days_sampled</label><b>191</b></div><div><label>trades observed</label><b>570,516,747</b></div><div><label>trade_rows</label><b>13</b></div>
+</div>
+</section>
+
+<section>
+<h2>Cumulative PnL</h2>
+<img src="cumulative.png">
+</section>
+
+<section>
+<h2>Weekly breakdown</h2>
+<img src="weekly.png">
+<table>
+<thead><tr><th>week</th><th>trades</th><th>winrate</th>
+<th>net ($20×)</th><th>avg bps</th></tr></thead>
+<tbody><tr><td>2026-03-02</td><td>1</td><td>100%</td><td class="pos">$+5.65</td><td>+41.0</td></tr><tr><td>2026-03-09</td><td>4</td><td>75%</td><td class="pos">$+34.55</td><td>+45.3</td></tr><tr><td>2026-03-23</td><td>1</td><td>100%</td><td class="pos">$+44.23</td><td>+210.8</td></tr><tr><td>2026-03-30</td><td>2</td><td>0%</td><td class="neg">$-35.62</td><td>-74.5</td></tr><tr><td>2026-04-06</td><td>2</td><td>100%</td><td class="pos">$+155.61</td><td>+194.4</td></tr><tr><td>2026-04-13</td><td>1</td><td>0%</td><td class="neg">$-21.83</td><td>-126.8</td></tr><tr><td>2026-04-20</td><td>1</td><td>100%</td><td class="pos">$+3.97</td><td>+21.9</td></tr><tr><td>2026-05-04</td><td>1</td><td>0%</td><td class="neg">$-27.28</td><td>-96.7</td></tr></tbody>
+</table>
+</section>
+
+<section>
+<h2>Entry z-score</h2>
+<img src="z_distribution.png">
+</section>
+
+<section>
+<h2>Strategy parameters</h2>
+<table><thead><tr><th>parameter</th><th>value</th></tr></thead>
+<tbody><tr><td>pair_btc_z_thresh</td><td>+0.00</td></tr><tr><td>pair_corr_max</td><td>+1.00</td></tr><tr><td>pair_corr_window</td><td>1440</td></tr><tr><td>pair_exit_z_thresh</td><td>+0.50</td></tr><tr><td>pair_k_btc</td><td>60</td></tr><tr><td>pair_k_sig</td><td>30</td></tr><tr><td>pair_label</td><td>ZEC_VET</td></tr><tr><td>pair_max_gain_usd</td><td>+12.00</td></tr><tr><td>pair_max_hold_ns</td><td>1800000000000</td></tr><tr><td>pair_max_loss_usd</td><td>+12.00</td></tr><tr><td>pair_stop_z_thresh</td><td>+8.00</td></tr><tr><td>pair_trade_log_csv</td><td>results/p30_ZEC_VET.csv</td></tr><tr><td>pair_vol_scaling_cap</td><td>+3.00</td></tr><tr><td>pair_vol_scaling_enabled</td><td>True</td></tr><tr><td>pair_vol_scaling_floor</td><td>+0.50</td></tr><tr><td>pair_z_thresh</td><td>+5.00</td></tr><tr><td>pair_z_window</td><td>1440</td></tr><tr><td>startup_grace_ns</td><td>1800000000000</td></tr><tr><td>trigger_cooldown_ns</td><td>0</td></tr><tr><td>usd_per_leg</td><td>100</td></tr></tbody></table>
+</section>
+
+<section>
+<h2>Artifacts</h2>
+<div class="files">
+<a href="config.json">config.json</a>
+<a href="summary.json">summary.json</a>
+<a href="trades.csv">trades.csv</a>
+<a href="weekly.csv">weekly.csv</a>
+</div>
+</section>
+</body></html>

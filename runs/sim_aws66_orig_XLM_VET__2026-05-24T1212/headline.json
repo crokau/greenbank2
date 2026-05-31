@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_XLM_VET__2026-05-24T1212",
+  "config": "orig: XLMUSDT/VETUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -7.2688,
+  "net_scaled": -145.376,
+  "sharpe": -0.355,
+  "max_dd": 35.5355,
+  "fills": 544,
+  "days": 723,
+  "trade_rows": 131,
+  "fees": 20.9654,
+  "built_at": "2026-05-24T14:04:49Z"
+}

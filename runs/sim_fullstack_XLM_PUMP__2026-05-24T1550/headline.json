@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_fullstack_XLM_PUMP__2026-05-24T1550",
+  "config": "full-stack: vol-scaled + \u00b1$10 TPSL + size-mult lean (7d) + ZEC bull: XLMUSDT/PUMPUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 23.5535,
+  "net_scaled": 471.07,
+  "sharpe": 0.4989,
+  "max_dd": 36.4131,
+  "fills": 592,
+  "days": 731,
+  "trade_rows": 132,
+  "fees": 9.8668,
+  "built_at": "2026-05-24T23:13:37Z"
+}

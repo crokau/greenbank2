@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_p30_ADA_VET__2026-05-24T0522",
+  "config": "30-pair v6: ADAUSDT/VETUSDT vol-scaled + \u00b1$12 TP/SL, 3-month",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -4.6229,
+  "net_scaled": -92.458,
+  "sharpe": -2.7757,
+  "max_dd": 4.4946,
+  "fills": 64,
+  "days": 185,
+  "trade_rows": 16,
+  "fees": 2.5596,
+  "built_at": "2026-05-24T05:37:24Z"
+}

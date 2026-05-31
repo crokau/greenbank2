@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_AVAX_1000BONK__2026-05-24T2352",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: AVAXUSDT/1000BONKUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -38.8973,
+  "net_scaled": -777.946,
+  "sharpe": -1.501,
+  "max_dd": 44.2531,
+  "fills": 632,
+  "days": 737,
+  "trade_rows": 152,
+  "fees": 21.8554,
+  "built_at": "2026-05-25T04:08:56Z"
+}

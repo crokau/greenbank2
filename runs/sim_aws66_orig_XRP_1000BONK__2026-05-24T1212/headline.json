@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_XRP_1000BONK__2026-05-24T1212",
+  "config": "orig: XRPUSDT/1000BONKUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -21.7405,
+  "net_scaled": -434.81,
+  "sharpe": -1.205,
+  "max_dd": 30.956,
+  "fills": 880,
+  "days": 803,
+  "trade_rows": 214,
+  "fees": 26.7599,
+  "built_at": "2026-05-24T14:04:50Z"
+}

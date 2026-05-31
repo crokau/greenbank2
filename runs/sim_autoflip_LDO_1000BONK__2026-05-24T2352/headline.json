@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_LDO_1000BONK__2026-05-24T2352",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: LDOUSDT/1000BONKUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -39.5643,
+  "net_scaled": -791.2860000000001,
+  "sharpe": -1.1124,
+  "max_dd": 80.2983,
+  "fills": 872,
+  "days": 689,
+  "trade_rows": 213,
+  "fees": 31.5282,
+  "built_at": "2026-05-25T04:08:59Z"
+}

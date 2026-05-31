@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_XRP_1000BONK__2026-05-25T0141",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: XRPUSDT/1000BONKUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -41.7125,
+  "net_scaled": -834.25,
+  "sharpe": -1.5246,
+  "max_dd": 43.6253,
+  "fills": 880,
+  "days": 803,
+  "trade_rows": 214,
+  "fees": 26.7605,
+  "built_at": "2026-05-25T04:09:45Z"
+}

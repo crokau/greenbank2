@@ -1,0 +1,26 @@
+[Unit]
+Description=GreenBank2 metrics shipper + alerter
+After=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/greenbank2
+EnvironmentFile=-/home/ubuntu/gb_metrics.env
+ExecStart=/usr/bin/python3 /home/ubuntu/greenbank2/scripts/metrics_ship.py \
+  --audit /home/ubuntu/gb-state/audit \
+  --state-dir /home/ubuntu/gb-state \
+  --interval 60 \
+  --pnl-alert-down -30 \
+  --inv-alert 500 \
+  --no-heartbeat-secs 180
+
+Restart=always
+RestartSec=5
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=gb-metrics
+
+[Install]
+WantedBy=multi-user.target

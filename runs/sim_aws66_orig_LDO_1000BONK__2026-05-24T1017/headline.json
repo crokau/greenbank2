@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_LDO_1000BONK__2026-05-24T1017",
+  "config": "orig: LDOUSDT/1000BONKUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -17.647,
+  "net_scaled": -352.93999999999994,
+  "sharpe": -0.5333,
+  "max_dd": 41.6128,
+  "fills": 872,
+  "days": 689,
+  "trade_rows": 213,
+  "fees": 31.5274,
+  "built_at": "2026-05-24T14:03:54Z"
+}

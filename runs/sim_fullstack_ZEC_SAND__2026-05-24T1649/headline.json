@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_fullstack_ZEC_SAND__2026-05-24T1649",
+  "config": "full-stack: vol-scaled + \u00b1$10 TPSL + size-mult lean (7d) + ZEC bull: ZECUSDT/SANDUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 12.5902,
+  "net_scaled": 251.80399999999997,
+  "sharpe": 0.5423,
+  "max_dd": 11.6404,
+  "fills": 420,
+  "days": 761,
+  "trade_rows": 98,
+  "fees": 9.9079,
+  "built_at": "2026-05-24T23:13:58Z"
+}

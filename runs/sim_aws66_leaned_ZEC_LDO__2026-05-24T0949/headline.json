@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_ZEC_LDO__2026-05-24T0949",
+  "config": "leaned: ZECUSDT/LDOUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 42.8886,
+  "net_scaled": 857.7719999999999,
+  "sharpe": 1.5288,
+  "max_dd": 6.5471,
+  "fills": 488,
+  "days": 765,
+  "trade_rows": 116,
+  "fees": 14.4642,
+  "built_at": "2026-05-24T10:31:01Z"
+}

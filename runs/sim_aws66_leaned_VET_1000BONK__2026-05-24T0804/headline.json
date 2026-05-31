@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_VET_1000BONK__2026-05-24T0804",
+  "config": "leaned: VETUSDT/1000BONKUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 49.2218,
+  "net_scaled": 984.436,
+  "sharpe": 0.6007,
+  "max_dd": 18.6641,
+  "fills": 516,
+  "days": 689,
+  "trade_rows": 125,
+  "fees": 16.0343,
+  "built_at": "2026-05-24T10:30:24Z"
+}

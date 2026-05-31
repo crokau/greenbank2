@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_p30_DASH_XRP__2026-05-24T0522",
+  "config": "30-pair v6: DASHUSDT/XRPUSDT vol-scaled + \u00b1$12 TP/SL, 3-month",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 4.8644,
+  "net_scaled": 97.288,
+  "sharpe": 0.5436,
+  "max_dd": 9.1344,
+  "fills": 64,
+  "days": 193,
+  "trade_rows": 15,
+  "fees": 2.9516,
+  "built_at": "2026-05-24T05:37:26Z"
+}

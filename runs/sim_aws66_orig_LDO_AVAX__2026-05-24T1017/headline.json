@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_LDO_AVAX__2026-05-24T1017",
+  "config": "orig: LDOUSDT/AVAXUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 22.8946,
+  "net_scaled": 457.892,
+  "sharpe": 0.3121,
+  "max_dd": 31.6021,
+  "fills": 864,
+  "days": 725,
+  "trade_rows": 209,
+  "fees": 36.6586,
+  "built_at": "2026-05-24T14:03:56Z"
+}

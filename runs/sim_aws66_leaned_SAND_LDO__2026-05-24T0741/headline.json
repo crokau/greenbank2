@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_SAND_LDO__2026-05-24T0741",
+  "config": "leaned: SANDUSDT/LDOUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -48.8033,
+  "net_scaled": -976.066,
+  "sharpe": -1.2608,
+  "max_dd": 60.405,
+  "fills": 636,
+  "days": 681,
+  "trade_rows": 148,
+  "fees": 21.5578,
+  "built_at": "2026-05-24T10:30:12Z"
+}

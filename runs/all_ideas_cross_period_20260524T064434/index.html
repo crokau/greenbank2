@@ -1,0 +1,47 @@
+<!doctype html><html><head><meta charset="utf-8">
+<title>All ideas vs HMM gate — cross-period comparison</title>
+<style>
+body{font-family:-apple-system,Helvetica,Arial,sans-serif;max-width:1500px;
+     margin:20px auto;padding:0 20px;color:#222;}
+img{max-width:100%;border:1px solid #eee;margin:8px 0;}
+table{border-collapse:collapse;width:100%;font-size:13px;}
+th,td{border:1px solid #e0e0e0;padding:6px 10px;text-align:right;
+      font-feature-settings:'tnum';}
+th:first-child,td:first-child{text-align:left;}
+th{background:#f0f0f0;}
+.pos{color:#2ca02c;font-weight:600;}
+.neg{color:#d62728;font-weight:600;}
+section{margin:28px 0;}
+section h2{border-bottom:2px solid #1f77b4;padding-bottom:4px;}
+a.back{display:inline-block;padding:6px 12px;background:#f0f0f0;
+       border-radius:4px;text-decoration:none;color:#333;}
+.summary{background:#eef;padding:12px 18px;border-radius:6px;line-height:1.6;}
+</style></head><body>
+<a class="back" href="../index.html">← all runs</a>
+<h1>Every idea vs HMM gate — cross-period comparison</h1>
+<div class="summary">
+Each variant evaluated on GOLDEN (Jul-Sep 25), STALL (Feb-May 26), and FULL year.<br>
+HMM = 2-state Gaussian Baum-Welch on |BTC daily ret|, Viterbi-decoded.<br>
+KL = Khandani-Lo rolling 30-trade avg-bps gate (≥ 0).<br>
+corr = rolling 7d avg(alt-to-BTC correlation) &lt; 0.70.<br>
+lean = MA(7d) momentum lean per leg, ZEC/HYPE forced bullish, align score ≥ 0.<br>
+TP/SL = post-hoc ±$12 clip per trade.
+</div>
+
+<section><h2>Cross-period scoreboard (sorted by OOS Sharpe)</h2>
+<p><b>OOS = trades after 2025-11-13</b> (the HMM was trained only on data BEFORE that date — honest test).
+The OOS columns are the only ones that should drive deployment decisions.
+GOLDEN/STALL/FULL are shown for context.</p>
+<table><thead><tr>
+<th>variant</th>
+<th>OOS n</th><th>OOS $</th><th>OOS Sh</th>
+<th>GOLD n</th><th>GOLD $</th><th>Sh</th>
+<th>STALL n</th><th>STALL $</th><th>Sh</th>
+<th>FULL $</th><th>Sh</th>
+</tr></thead><tbody><tr><td>I. A + D  (HMM + lean align>=0)</td><td>146</td><td class="pos">$+963</td><td>+2.75</td><td>52</td><td class="pos">$+979</td><td>+3.55</td><td>93</td><td class="pos">$+407</td><td>+1.73</td><td class="pos">$+1,711</td><td>+1.53</td></tr><tr><td>A. HMM gate state-1 only</td><td>167</td><td class="pos">$+1,121</td><td>+2.55</td><td>78</td><td class="pos">$+428</td><td>+1.77</td><td>107</td><td class="pos">$+411</td><td>+1.35</td><td class="pos">$+933</td><td>+0.76</td></tr><tr><td>J. A + F  (HMM + TP/SL)</td><td>167</td><td class="pos">$+273</td><td>+2.39</td><td>78</td><td class="pos">$+62</td><td>+0.81</td><td>107</td><td class="pos">$+52</td><td>+0.68</td><td class="pos">$+423</td><td>+1.49</td></tr><tr><td>H. A + B  (HMM + Khandani)</td><td>97</td><td class="pos">$+889</td><td>+2.06</td><td>68</td><td class="pos">$+94</td><td>+0.41</td><td>69</td><td class="pos">$+380</td><td>+1.26</td><td class="neg">$-106</td><td>-0.07</td></tr><tr><td>baseline (all trades)</td><td>301</td><td class="pos">$+476</td><td>+0.80</td><td>155</td><td class="pos">$+458</td><td>+0.78</td><td>176</td><td class="pos">$+385</td><td>+1.09</td><td class="pos">$+993</td><td>+0.57</td></tr><tr><td>D. momentum lean align>=0</td><td>260</td><td class="pos">$+173</td><td>+0.35</td><td>111</td><td class="pos">$+793</td><td>+1.35</td><td>153</td><td class="pos">$+73</td><td>+0.27</td><td class="pos">$+1,431</td><td>+0.87</td></tr><tr><td>F. ±$12 TP/SL post-hoc clip</td><td>301</td><td class="pos">$+53</td><td>+0.35</td><td>155</td><td class="pos">$+211</td><td>+1.89</td><td>176</td><td class="neg">$-5</td><td>-0.06</td><td class="pos">$+661</td><td>+1.72</td></tr><tr><td>G. A + C  (HMM + low-corr)</td><td>57</td><td class="pos">$+66</td><td>+0.29</td><td>38</td><td class="pos">$+316</td><td>+3.63</td><td>39</td><td class="neg">$-354</td><td>-2.87</td><td class="pos">$+769</td><td>+1.56</td></tr><tr><td>C. corr-to-BTC < 0.70</td><td>125</td><td class="pos">$+42</td><td>+0.13</td><td>89</td><td class="pos">$+29</td><td>+0.06</td><td>72</td><td class="neg">$-327</td><td>-1.67</td><td class="pos">$+936</td><td>+0.77</td></tr><tr><td>B. Khandani rolling-30 ≥0 bps</td><td>161</td><td class="neg">$-111</td><td>-0.20</td><td>105</td><td class="pos">$+223</td><td>+0.85</td><td>108</td><td class="pos">$+54</td><td>+0.17</td><td class="neg">$-186</td><td>-0.11</td></tr><tr><td>K. ALL combined (HMM+KL+corr+lean+TPSL)</td><td>33</td><td class="neg">$-24</td><td>-0.45</td><td>14</td><td class="pos">$+71</td><td>+2.64</td><td>21</td><td class="neg">$-99</td><td>-3.47</td><td class="pos">$+105</td><td>+0.84</td></tr><tr><td>E. momentum lean align==+2</td><td>35</td><td class="neg">$-221</td><td>-1.62</td><td>15</td><td class="pos">$+366</td><td>+2.72</td><td>20</td><td class="neg">$-70</td><td>-1.03</td><td class="pos">$+183</td><td>+0.37</td></tr></tbody></table>
+</section>
+
+<section><h2>Cumulative equity overlay (selected variants)</h2>
+<img src="basket_equity.png">
+</section>
+</body></html>

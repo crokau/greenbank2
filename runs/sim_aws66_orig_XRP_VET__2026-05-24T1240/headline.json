@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_XRP_VET__2026-05-24T1240",
+  "config": "orig: XRPUSDT/VETUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 41.6375,
+  "net_scaled": 832.75,
+  "sharpe": 0.5715,
+  "max_dd": 29.7707,
+  "fills": 748,
+  "days": 795,
+  "trade_rows": 184,
+  "fees": 26.8555,
+  "built_at": "2026-05-24T14:05:01Z"
+}

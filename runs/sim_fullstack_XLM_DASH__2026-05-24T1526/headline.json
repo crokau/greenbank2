@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_fullstack_XLM_DASH__2026-05-24T1526",
+  "config": "full-stack: vol-scaled + \u00b1$10 TPSL + size-mult lean (7d) + ZEC bull: XLMUSDT/DASHUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -4.6369,
+  "net_scaled": -92.738,
+  "sharpe": -0.3062,
+  "max_dd": 8.7163,
+  "fills": 472,
+  "days": 747,
+  "trade_rows": 116,
+  "fees": 8.6555,
+  "built_at": "2026-05-24T23:13:34Z"
+}

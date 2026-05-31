@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_VET_DASH__2026-05-24T1148",
+  "config": "orig: VETUSDT/DASHUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -15.2175,
+  "net_scaled": -304.34999999999997,
+  "sharpe": -0.9736,
+  "max_dd": 32.6203,
+  "fills": 612,
+  "days": 721,
+  "trade_rows": 144,
+  "fees": 19.6843,
+  "built_at": "2026-05-24T14:04:31Z"
+}

@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_LTC_LDO__2026-05-24T0722",
+  "config": "leaned: LTCUSDT/LDOUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -19.6572,
+  "net_scaled": -393.144,
+  "sharpe": -1.6291,
+  "max_dd": 32.4472,
+  "fills": 552,
+  "days": 717,
+  "trade_rows": 129,
+  "fees": 17.4482,
+  "built_at": "2026-05-24T10:30:00Z"
+}

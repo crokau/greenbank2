@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_SAND_PUMP__2026-05-24T0741",
+  "config": "leaned: SANDUSDT/PUMPUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -48.4017,
+  "net_scaled": -968.034,
+  "sharpe": -1.5857,
+  "max_dd": 71.9068,
+  "fills": 636,
+  "days": 705,
+  "trade_rows": 146,
+  "fees": 17.5997,
+  "built_at": "2026-05-24T10:30:14Z"
+}

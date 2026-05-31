@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_LTC_AVAX__2026-05-24T1043",
+  "config": "orig: LTCUSDT/AVAXUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -68.533,
+  "net_scaled": -1370.66,
+  "sharpe": -1.5641,
+  "max_dd": 69.2548,
+  "fills": 692,
+  "days": 745,
+  "trade_rows": 168,
+  "fees": 25.4522,
+  "built_at": "2026-05-24T14:04:00Z"
+}

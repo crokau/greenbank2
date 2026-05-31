@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_XLM_LDO__2026-05-24T1212",
+  "config": "orig: XLMUSDT/LDOUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 12.0537,
+  "net_scaled": 241.07399999999998,
+  "sharpe": 0.2986,
+  "max_dd": 20.7467,
+  "fills": 632,
+  "days": 727,
+  "trade_rows": 153,
+  "fees": 20.2399,
+  "built_at": "2026-05-24T14:04:42Z"
+}

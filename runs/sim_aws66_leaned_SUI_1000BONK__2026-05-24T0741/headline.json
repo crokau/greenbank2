@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_SUI_1000BONK__2026-05-24T0741",
+  "config": "leaned: SUIUSDT/1000BONKUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 11.2166,
+  "net_scaled": 224.332,
+  "sharpe": 0.2392,
+  "max_dd": 54.6799,
+  "fills": 700,
+  "days": 749,
+  "trade_rows": 169,
+  "fees": 25.3396,
+  "built_at": "2026-05-24T10:30:15Z"
+}

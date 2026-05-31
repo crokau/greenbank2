@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_PUMP_LDO__2026-05-24T0722",
+  "config": "leaned: PUMPUSDT/LDOUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 57.558,
+  "net_scaled": 1151.16,
+  "sharpe": 0.7597,
+  "max_dd": 18.1249,
+  "fills": 700,
+  "days": 707,
+  "trade_rows": 158,
+  "fees": 22.1358,
+  "built_at": "2026-05-24T10:30:05Z"
+}

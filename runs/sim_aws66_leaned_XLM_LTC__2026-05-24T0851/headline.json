@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_XLM_LTC__2026-05-24T0851",
+  "config": "leaned: XLMUSDT/LTCUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -33.4262,
+  "net_scaled": -668.524,
+  "sharpe": -1.7835,
+  "max_dd": 40.793,
+  "fills": 476,
+  "days": 745,
+  "trade_rows": 113,
+  "fees": 18.3552,
+  "built_at": "2026-05-24T10:30:39Z"
+}

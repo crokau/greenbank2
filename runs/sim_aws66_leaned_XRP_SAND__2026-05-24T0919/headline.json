@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_XRP_SAND__2026-05-24T0919",
+  "config": "leaned: XRPUSDT/SANDUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 8.4219,
+  "net_scaled": 168.43800000000002,
+  "sharpe": 0.2733,
+  "max_dd": 12.4625,
+  "fills": 616,
+  "days": 791,
+  "trade_rows": 151,
+  "fees": 21.8567,
+  "built_at": "2026-05-24T10:30:52Z"
+}

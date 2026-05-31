@@ -1,0 +1,11 @@
+angle,hypothesis,pre_mean,post_mean,delta_pct,t_stat,p_value,verdict
+1. Vol regime,"Vol declines post-Feb → smaller signals, MR weaker",0.8235996415917115,0.7462150996956927,-9.395893100009534,1.9384854551995605,0.05344075903042771,INCONCLUSIVE
+2. Cross-asset correlation to BTC,Alts decouple from BTC post-Feb → more idiosyncratic → MORE MR (this should HELP),0.6679128571830586,0.7280988177501369,9.011049857748542,-6.850253092410216,7.450791975678583e-11,HIGH-CORR REGIME (bad for MR)
+3. Spread mean-reversion half-life (OU),Half-life lengthens → spreads take longer to revert → more timeouts,573.2437075989521,147.11894591258948,-74.33570679235164,,,SHORTENED (good for MR)
+4. Lo-MacKinlay VR(30) on spread,VR > 1 = trending; VR < 1 = mean-reverting,0.9336685875332184,0.7697814051107688,-17.553035907038993,,,STILL MR
+5. BTC return-magnitude / vol (directional thrust),High |ret|/σ means trends dominate → bad for alt-MR,0.7391398385080415,0.6860359591931416,-7.184551088748026,,,SAME OR LESS-TRENDY
+6. |entry_z| distribution KS test,Z-distribution shifts → strategy entering different signal regime,5.5139444273504274,5.475876584269663,-0.6903922152704189,0.11572073369826179,0.057452600579093745,STABLE
+7. Hit-rate pre vs post Feb,Hit-rate drops → individual trade alpha gone,57.26495726495726,49.43820224719101,-13.66761697132316,,,HIT-RATE COLLAPSED
+8. Hour-of-day & DOW edge persistence,If pre/post hour-bps correlation drops → edge pattern shifted,-0.2321703271045116,0.3299584830001235,,,,PATTERN BROKE
+9. BTC 24h $-volume (liquidity proxy),Volume drop → liquidity squeeze → wider effective spreads,15.000334901387333,13.028568346616426,-13.14481688397866,,,VOLUME STABLE
+10. 2-state HMM (low/high BTC-vol) + gate,Restricting to highest-edge regime improves Sharpe,0.7833195392751304,1.5165389603032842,93.60412759608442,5.742991586072444,13.130887548462974,"GATE STATE-1: Sh +0.78→+1.52, edge: state0=+5.7 bps, state1=+13.1 bps"

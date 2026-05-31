@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_ZEC_1000BONK__2026-05-25T0209",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: ZECUSDT/1000BONKUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 42.0305,
+  "net_scaled": 840.6100000000001,
+  "sharpe": 1.0445,
+  "max_dd": 20.9218,
+  "fills": 644,
+  "days": 769,
+  "trade_rows": 153,
+  "fees": 18.7255,
+  "built_at": "2026-05-25T04:09:56Z"
+}

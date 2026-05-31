@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_fullstack_XRP_SUI__2026-05-24T1618",
+  "config": "full-stack: vol-scaled + \u00b1$10 TPSL + size-mult lean (7d) + ZEC bull: XRPUSDT/SUIUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 4.3068,
+  "net_scaled": 86.136,
+  "sharpe": 0.2222,
+  "max_dd": 12.0128,
+  "fills": 688,
+  "days": 815,
+  "trade_rows": 168,
+  "fees": 12.894,
+  "built_at": "2026-05-24T23:13:49Z"
+}

@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_p30_SUI_ADA__2026-05-24T0522",
+  "config": "30-pair v6: SUIUSDT/ADAUSDT vol-scaled + \u00b1$12 TP/SL, 3-month",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -4.6211,
+  "net_scaled": -92.422,
+  "sharpe": -1.2523,
+  "max_dd": 8.3759,
+  "fills": 84,
+  "days": 195,
+  "trade_rows": 21,
+  "fees": 3.6654,
+  "built_at": "2026-05-24T05:37:37Z"
+}

@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_VET_AVAX__2026-05-24T1125",
+  "config": "orig: VETUSDT/AVAXUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 58.5558,
+  "net_scaled": 1171.116,
+  "sharpe": 0.6266,
+  "max_dd": 14.2553,
+  "fills": 560,
+  "days": 729,
+  "trade_rows": 136,
+  "fees": 19.1179,
+  "built_at": "2026-05-24T14:04:29Z"
+}

@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_SUI_1000BONK__2026-05-24T1103",
+  "config": "orig: SUIUSDT/1000BONKUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 12.6842,
+  "net_scaled": 253.68400000000003,
+  "sharpe": 0.2708,
+  "max_dd": 54.2911,
+  "fills": 736,
+  "days": 749,
+  "trade_rows": 178,
+  "fees": 26.6376,
+  "built_at": "2026-05-24T14:04:19Z"
+}

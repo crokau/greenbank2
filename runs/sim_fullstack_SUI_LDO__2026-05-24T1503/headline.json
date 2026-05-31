@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_fullstack_SUI_LDO__2026-05-24T1503",
+  "config": "full-stack: vol-scaled + \u00b1$10 TPSL + size-mult lean (7d) + ZEC bull: SUIUSDT/LDOUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -11.3919,
+  "net_scaled": -227.838,
+  "sharpe": -0.821,
+  "max_dd": 46.7676,
+  "fills": 692,
+  "days": 737,
+  "trade_rows": 163,
+  "fees": 14.7976,
+  "built_at": "2026-05-24T23:13:19Z"
+}

@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_DASH_1000BONK__2026-05-24T0704",
+  "config": "leaned: DASHUSDT/1000BONKUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -2.6396,
+  "net_scaled": -52.792,
+  "sharpe": -0.1054,
+  "max_dd": 14.3225,
+  "fills": 472,
+  "days": 737,
+  "trade_rows": 114,
+  "fees": 13.7699,
+  "built_at": "2026-05-24T10:29:50Z"
+}

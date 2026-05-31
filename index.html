@@ -1,0 +1,48 @@
+<!doctype html><html><head><meta charset="utf-8">
+<title>HMM gate — cross-period effect</title>
+<style>
+body{font-family:-apple-system,Helvetica,Arial,sans-serif;max-width:1400px;
+     margin:20px auto;padding:0 20px;color:#222;}
+img{max-width:100%;border:1px solid #eee;margin:8px 0;}
+table{border-collapse:collapse;width:100%;font-size:13px;}
+th,td{border:1px solid #e0e0e0;padding:6px 10px;text-align:right;
+      font-feature-settings:'tnum';}
+th:first-child,td:first-child{text-align:left;}
+th{background:#f0f0f0;}
+.pos{color:#2ca02c;font-weight:600;}
+.neg{color:#d62728;font-weight:600;}
+section{margin:28px 0;} section h2{border-bottom:2px solid #1f77b4;padding-bottom:4px;}
+.summary{background:#eef;padding:12px 18px;border-radius:6px;line-height:1.6;}
+a.back{display:inline-block;padding:6px 12px;background:#f0f0f0;
+       border-radius:4px;text-decoration:none;color:#333;}
+</style></head><body>
+<a class="back" href="../index.html">← all runs</a>
+<h1>HMM gate — cross-period effect (Jul-Sep 25 vs Feb-May 26)</h1>
+<div class="summary">
+HMM state-1 = high BTC vol days (μ=3.53% daily ret, σ=2.25);
+state-0 = low (μ=1.07%, σ=0.76). Persistence A[1→1]=0.22, A[0→0]=0.80.
+<br><b>Goal:</b> preserve gains in golden period; restore expectancy in stall.
+</div>
+
+<section><h2>Periods × variants — net PnL @ $2k/leg</h2>
+<table><thead><tr><th>variant</th><th>period</th><th>n</th><th>win%</th>
+<th>bps/trade</th><th>NET</th><th>Sharpe</th></tr></thead><tbody><tr><td>BASELINE all</td><td>GOLDEN (Jul-Sep 25)</td><td>155</td><td>56.1%</td><td>+14.96</td><td class="pos">$+458</td><td>+0.78</td></tr><tr><td>HMM gate state 1</td><td>GOLDEN (Jul-Sep 25)</td><td>47</td><td>53.2%</td><td>+47.31</td><td class="pos">$+446</td><td>+4.54</td></tr><tr><td>HMM gate state 0</td><td>GOLDEN (Jul-Sep 25)</td><td>108</td><td>57.4%</td><td>+0.88</td><td class="pos">$+12</td><td>+0.02</td></tr><tr><td>BASELINE all</td><td>STALL (Feb-May 26)</td><td>176</td><td>48.9%</td><td>+10.91</td><td class="pos">$+385</td><td>+1.09</td></tr><tr><td>HMM gate state 1</td><td>STALL (Feb-May 26)</td><td>54</td><td>51.9%</td><td>+39.58</td><td class="pos">$+429</td><td>+2.08</td></tr><tr><td>HMM gate state 0</td><td>STALL (Feb-May 26)</td><td>122</td><td>47.5%</td><td>-1.77</td><td class="neg">$-44</td><td>-0.18</td></tr></tbody></table>
+</section>
+
+<section><h2>Monthly NET — baseline vs gated</h2>
+<table><thead><tr><th>month</th><th>baseline NET</th><th>HMM gate s-1</th>
+<th>(state-0 only)</th><th>Δ gain vs baseline</th></tr></thead><tbody><tr><td>2025-05</td><td class="neg">$-193</td><td class="neg">$-96</td><td>$-97</td><td class="pos">$+97</td></tr><tr><td>2025-06</td><td class="pos">$+99</td><td class="neg">$-30</td><td>$+129</td><td class="neg">$-129</td></tr><tr><td>2025-07</td><td class="neg">$-19</td><td class="pos">$+180</td><td>$-200</td><td class="pos">$+200</td></tr><tr><td>2025-08</td><td class="pos">$+306</td><td class="pos">$+265</td><td>$+40</td><td class="neg">$-40</td></tr><tr><td>2025-09</td><td class="pos">$+171</td><td class="pos">$+0</td><td>$+171</td><td class="neg">$-171</td></tr><tr><td>2025-10</td><td class="neg">$-22</td><td class="neg">$-674</td><td>$+652</td><td class="neg">$-652</td></tr><tr><td>2025-11</td><td class="pos">$+555</td><td class="pos">$+251</td><td>$+305</td><td class="neg">$-305</td></tr><tr><td>2025-12</td><td class="neg">$-224</td><td class="pos">$+16</td><td>$-239</td><td class="pos">$+239</td></tr><tr><td>2026-01</td><td class="neg">$-85</td><td class="pos">$+124</td><td>$-209</td><td class="pos">$+209</td></tr><tr><td>2026-02</td><td class="pos">$+668</td><td class="pos">$+445</td><td>$+223</td><td class="neg">$-223</td></tr><tr><td>2026-03</td><td class="pos">$+104</td><td class="pos">$+73</td><td>$+32</td><td class="neg">$-32</td></tr><tr><td>2026-04</td><td class="neg">$-18</td><td class="neg">$-88</td><td>$+70</td><td class="neg">$-70</td></tr><tr><td>2026-05</td><td class="neg">$-351</td><td class="pos">$+0</td><td>$-351</td><td class="pos">$+351</td></tr></tbody></table>
+</section>
+
+<section><h2>Visual: monthly + cumulative</h2><img src="basket_equity.png"></section>
+
+<section><h2>How to read it</h2>
+<ul>
+<li><b>Baseline</b> column = no filter — straight strategy PnL aggregated by month.</li>
+<li><b>HMM gate s-1</b> = only trades whose entry day was classified as high-vol regime (state 1).</li>
+<li>If gating PRESERVES the GOLDEN bars (≈100% of base) AND turns red STALL bars positive,
+    the gate is a real edge restorer. If it CUTS the GOLDEN bars too, the cost is real and we should
+    look at a refined gate (3-state HMM, intraday Bayesian).</li>
+</ul>
+</section>
+</body></html>

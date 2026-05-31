@@ -1,0 +1,51 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Deep regime analysis — why does the strat stall?</title>
+<style>
+body { font-family:-apple-system,Helvetica,Arial,sans-serif; max-width:1400px;
+        margin:20px auto; padding:0 20px; color:#222; }
+img { max-width:100%; border:1px solid #eee; margin:8px 0; }
+table { border-collapse:collapse; width:100%; font-size:13px; }
+th, td { border:1px solid #e0e0e0; padding:6px 10px; text-align:right;
+        font-feature-settings:'tnum'; }
+th:first-child, td:first-child { text-align:left; max-width:380px; }
+th { background:#f0f0f0; }
+.pos { color:#2ca02c; font-weight:600; }
+.neg { color:#d62728; font-weight:600; }
+.neutral { color:#888; }
+section { margin:32px 0; }
+section h2 { border-bottom:2px solid #1f77b4; padding-bottom:4px; }
+.summary { background:#eef; padding:14px 18px; border-radius:6px; line-height:1.6; }
+a.back { display:inline-block; padding:6px 12px; background:#f0f0f0;
+          border-radius:4px; text-decoration:none; color:#333; }
+</style></head><body>
+<a class="back" href="../index.html">← all runs</a>
+<h1>Deep regime analysis — why does the pair-MR basket stall post Feb 2026?</h1>
+<div class="summary">
+10 angles tested + HMM regime gate. Pre/post split at 2026-02-01.
+<br>Each row's verdict is colour-coded: <span class="pos">green</span> = stable/positive,
+<span class="neg">red</span> = a real driver of decay, <span class="neutral">grey</span> = inconclusive.
+</div>
+
+<section><h2>Findings table</h2>
+<table><thead><tr>
+<th>Angle &amp; hypothesis</th><th>pre</th><th>post</th><th>Δ%</th><th>p-value</th><th>verdict</th>
+</tr></thead><tbody><tr><td><b>1. Vol regime</b><br><i>Vol declines post-Feb → smaller signals, MR weaker</i></td><td>0.824</td><td>0.746</td><td>-9.4%</td><td>0.0534</td><td class="neutral">INCONCLUSIVE</td></tr><tr><td><b>2. Cross-asset correlation to BTC</b><br><i>Alts decouple from BTC post-Feb → more idiosyncratic → MORE MR (this should HELP)</i></td><td>0.668</td><td>0.728</td><td>+9.0%</td><td>0.0000</td><td class="neutral">HIGH-CORR REGIME (bad for MR)</td></tr><tr><td><b>3. Spread mean-reversion half-life (OU)</b><br><i>Half-life lengthens → spreads take longer to revert → more timeouts</i></td><td>573.244</td><td>147.119</td><td>-74.3%</td><td>n/a</td><td class="neutral">SHORTENED (good for MR)</td></tr><tr><td><b>4. Lo-MacKinlay VR(30) on spread</b><br><i>VR > 1 = trending; VR < 1 = mean-reverting</i></td><td>0.934</td><td>0.770</td><td>-17.6%</td><td>n/a</td><td class="neutral">STILL MR</td></tr><tr><td><b>5. BTC return-magnitude / vol (directional thrust)</b><br><i>High |ret|/σ means trends dominate → bad for alt-MR</i></td><td>0.739</td><td>0.686</td><td>-7.2%</td><td>n/a</td><td class="neutral">SAME OR LESS-TRENDY</td></tr><tr><td><b>6. |entry_z| distribution KS test</b><br><i>Z-distribution shifts → strategy entering different signal regime</i></td><td>5.514</td><td>5.476</td><td>-0.7%</td><td>0.0575</td><td class="pos">STABLE</td></tr><tr><td><b>7. Hit-rate pre vs post Feb</b><br><i>Hit-rate drops → individual trade alpha gone</i></td><td>57.265</td><td>49.438</td><td>-13.7%</td><td>n/a</td><td class="neg">HIT-RATE COLLAPSED</td></tr><tr><td><b>8. Hour-of-day & DOW edge persistence</b><br><i>If pre/post hour-bps correlation drops → edge pattern shifted</i></td><td>-0.232</td><td>0.330</td><td>n/a</td><td>n/a</td><td class="neg">PATTERN BROKE</td></tr><tr><td><b>9. BTC 24h $-volume (liquidity proxy)</b><br><i>Volume drop → liquidity squeeze → wider effective spreads</i></td><td>15.000</td><td>13.029</td><td>-13.1%</td><td>n/a</td><td class="pos">VOLUME STABLE</td></tr><tr><td><b>10. 2-state HMM (low/high BTC-vol) + gate</b><br><i>Restricting to highest-edge regime improves Sharpe</i></td><td>0.783</td><td>1.517</td><td>+93.6%</td><td>13.1309</td><td class="neutral">GATE STATE-1: Sh +0.78→+1.52, edge: state0=+5.7 bps, state1=+13.1 bps</td></tr></tbody></table>
+</section>
+
+<section><h2>A1 — Volatility regime</h2><img src="a1_vol_regime.png"></section>
+<section><h2>A2 — Cross-asset correlation to BTC</h2><img src="a2_correlation.png"></section>
+<section><h2>A3 — Spread mean-reversion half-life (Ornstein-Uhlenbeck)</h2><img src="a3_halflife.png"></section>
+<section><h2>A7 — Monthly hit rate &amp; NET PnL</h2><img src="a7_monthly.png"></section>
+<section><h2>A8 — Time-of-day &amp; day-of-week edge</h2><img src="a8_tod_dow.png"></section>
+<section><h2>A9 — BTC $-volume (liquidity proxy)</h2><img src="a9_liquidity.png"></section>
+<section><h2>A10 — HMM regime gate</h2><img src="a10_hmm.png"></section>
+
+<section><h2>Method notes</h2>
+<ul>
+<li>A1 vol = 24h rolling std of 1-min log returns × √(365×24×60). Pre/post means; Welch t-test.</li>
+<li>A3 OU fit: Δs_t = -θ·(s_{t-1} - μ) + ε, half-life = ln(2)/θ. Hourly spread.</li>
+<li>A4 Lo-MacKinlay VR(30): if &gt; 1 spread is trending, &lt; 1 mean-reverting.</li>
+<li>A10 HMM: 2-state Gaussian, Baum-Welch trained on |BTC daily return|.
+    Viterbi decoded path; per-trade entry day mapped to state; best-state gating tested.</li>
+</ul></section>
+</body></html>

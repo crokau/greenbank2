@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_p30_LTC_VET__2026-05-24T0522",
+  "config": "30-pair v6: LTCUSDT/VETUSDT vol-scaled + \u00b1$12 TP/SL, 3-month",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 0.0078,
+  "net_scaled": 0.156,
+  "sharpe": 0.0076,
+  "max_dd": 1.3148,
+  "fills": 60,
+  "days": 177,
+  "trade_rows": 15,
+  "fees": 2.1801,
+  "built_at": "2026-05-24T05:37:34Z"
+}

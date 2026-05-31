@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_SAND_PUMP__2026-05-25T0031",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: SANDUSDT/PUMPUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -24.6833,
+  "net_scaled": -493.666,
+  "sharpe": -0.9737,
+  "max_dd": 65.7337,
+  "fills": 708,
+  "days": 705,
+  "trade_rows": 164,
+  "fees": 19.5915,
+  "built_at": "2026-05-25T04:09:18Z"
+}

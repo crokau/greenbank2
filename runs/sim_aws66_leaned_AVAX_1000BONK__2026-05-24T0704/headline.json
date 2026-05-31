@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_AVAX_1000BONK__2026-05-24T0704",
+  "config": "leaned: AVAXUSDT/1000BONKUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -28.6917,
+  "net_scaled": -573.8340000000001,
+  "sharpe": -1.1316,
+  "max_dd": 34.0476,
+  "fills": 584,
+  "days": 737,
+  "trade_rows": 140,
+  "fees": 20.1736,
+  "built_at": "2026-05-24T10:29:49Z"
+}

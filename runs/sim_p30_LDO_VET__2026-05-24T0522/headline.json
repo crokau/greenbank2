@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_p30_LDO_VET__2026-05-24T0522",
+  "config": "30-pair v6: LDOUSDT/VETUSDT vol-scaled + \u00b1$12 TP/SL, 3-month",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -6.2665,
+  "net_scaled": -125.33,
+  "sharpe": -1.3648,
+  "max_dd": 6.7679,
+  "fills": 84,
+  "days": 169,
+  "trade_rows": 21,
+  "fees": 4.4452,
+  "built_at": "2026-05-24T05:37:31Z"
+}

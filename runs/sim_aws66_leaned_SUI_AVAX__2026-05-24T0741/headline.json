@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_SUI_AVAX__2026-05-24T0741",
+  "config": "leaned: SUIUSDT/AVAXUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -11.6201,
+  "net_scaled": -232.40200000000002,
+  "sharpe": -0.6225,
+  "max_dd": 48.9186,
+  "fills": 552,
+  "days": 759,
+  "trade_rows": 130,
+  "fees": 23.5619,
+  "built_at": "2026-05-24T10:30:17Z"
+}

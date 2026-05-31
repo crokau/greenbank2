@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_DASH_AVAX__2026-05-24T1017",
+  "config": "orig: DASHUSDT/AVAXUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 41.4059,
+  "net_scaled": 828.118,
+  "sharpe": 0.4378,
+  "max_dd": 23.3527,
+  "fills": 604,
+  "days": 751,
+  "trade_rows": 144,
+  "fees": 19.2317,
+  "built_at": "2026-05-24T14:03:53Z"
+}

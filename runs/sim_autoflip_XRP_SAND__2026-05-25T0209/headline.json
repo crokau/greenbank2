@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_XRP_SAND__2026-05-25T0209",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: XRPUSDT/SANDUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 2.8096,
+  "net_scaled": 56.192,
+  "sharpe": 0.0775,
+  "max_dd": 17.7583,
+  "fills": 744,
+  "days": 791,
+  "trade_rows": 183,
+  "fees": 26.4237,
+  "built_at": "2026-05-25T04:09:51Z"
+}

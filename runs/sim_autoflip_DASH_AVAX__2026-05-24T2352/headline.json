@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_DASH_AVAX__2026-05-24T2352",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: DASHUSDT/AVAXUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 8.0955,
+  "net_scaled": 161.91,
+  "sharpe": 0.0857,
+  "max_dd": 43.7716,
+  "fills": 604,
+  "days": 751,
+  "trade_rows": 144,
+  "fees": 19.2295,
+  "built_at": "2026-05-25T04:08:58Z"
+}

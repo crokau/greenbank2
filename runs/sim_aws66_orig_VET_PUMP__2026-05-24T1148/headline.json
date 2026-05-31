@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_orig_VET_PUMP__2026-05-24T1148",
+  "config": "orig: VETUSDT/PUMPUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -35.5584,
+  "net_scaled": -711.168,
+  "sharpe": -1.5195,
+  "max_dd": 43.3403,
+  "fills": 656,
+  "days": 703,
+  "trade_rows": 150,
+  "fees": 17.7506,
+  "built_at": "2026-05-24T14:04:35Z"
+}

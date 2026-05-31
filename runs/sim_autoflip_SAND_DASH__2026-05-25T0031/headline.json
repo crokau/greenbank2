@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_SAND_DASH__2026-05-25T0031",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: SANDUSDT/DASHUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -24.6977,
+  "net_scaled": -493.954,
+  "sharpe": -0.9127,
+  "max_dd": 59.6195,
+  "fills": 720,
+  "days": 725,
+  "trade_rows": 166,
+  "fees": 24.0968,
+  "built_at": "2026-05-25T04:09:15Z"
+}

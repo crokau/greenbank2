@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_XRP_LDO__2026-05-24T0919",
+  "config": "leaned: XRPUSDT/LDOUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 15.794,
+  "net_scaled": 315.88,
+  "sharpe": 0.3183,
+  "max_dd": 19.3336,
+  "fills": 756,
+  "days": 797,
+  "trade_rows": 184,
+  "fees": 23.4844,
+  "built_at": "2026-05-24T10:30:49Z"
+}

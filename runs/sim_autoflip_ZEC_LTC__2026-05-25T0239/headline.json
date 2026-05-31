@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_autoflip_ZEC_LTC__2026-05-25T0239",
+  "config": "auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: ZECUSDT/LTCUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 37.9497,
+  "net_scaled": 758.994,
+  "sharpe": 0.7121,
+  "max_dd": 24.2454,
+  "fills": 672,
+  "days": 777,
+  "trade_rows": 163,
+  "fees": 22.273,
+  "built_at": "2026-05-25T04:10:00Z"
+}

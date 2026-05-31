@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_aws66_leaned_PUMP_1000BONK__2026-05-24T0722",
+  "config": "leaned: PUMPUSDT/1000BONKUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -3.1582,
+  "net_scaled": -63.164,
+  "sharpe": -0.1056,
+  "max_dd": 17.7081,
+  "fills": 716,
+  "days": 715,
+  "trade_rows": 168,
+  "fees": 22.7264,
+  "built_at": "2026-05-24T10:30:01Z"
+}

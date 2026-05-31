@@ -1,0 +1,81 @@
+<!doctype html>
+<html><head>
+<meta charset="utf-8">
+<title>auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: VETUSDT/DASHUSDT — sim_autoflip_VET_DASH__2026-05-25T0053</title>
+<style>
+body { font-family: -apple-system,Helvetica,Arial,sans-serif; max-width: 1300px;
+        margin: 20px auto; padding: 0 20px; color: #222; }
+h1 { margin-bottom: 4px; }
+.meta { color: #666; margin-bottom: 16px; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 24px;
+        margin: 16px 0; }
+.grid > div { display: flex; justify-content: space-between;
+              border-bottom: 1px dashed #ddd; padding: 4px 0; }
+.grid label { color: #666; }
+.grid b { font-feature-settings: 'tnum'; }
+img { max-width: 100%; border: 1px solid #eee; margin: 8px 0; }
+section { margin: 28px 0; }
+section h2 { border-bottom: 2px solid #1f77b4; padding-bottom: 4px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { border: 1px solid #e0e0e0; padding: 4px 8px; text-align: right;
+        font-feature-settings: 'tnum'; }
+th:first-child, td:first-child { text-align: left; }
+th { background: #f7f7f7; }
+.pos { color: #2ca02c; }
+.neg { color: #d62728; }
+a.back { display: inline-block; padding: 6px 12px; background: #f0f0f0;
+          border-radius: 4px; text-decoration: none; color: #333; }
+pre { background: #f7f7f7; padding: 10px; border-radius: 4px;
+       overflow: auto; font-size: 12px; max-height: 300px; }
+.files a { display: inline-block; padding: 4px 8px; background: #eef;
+            margin: 0 4px 4px 0; border-radius: 3px; text-decoration: none;
+            color: #336; font-size: 12px; }
+</style>
+</head><body>
+<a class="back" href="../index.html">← all runs</a>
+<h1>auto-flip: pair_flip_window=10 pair_flip_min_bps=-15: VETUSDT/DASHUSDT</h1>
+<div class="meta">run_id <code>sim_autoflip_VET_DASH__2026-05-25T0053</code> · strategy <code>pair_dispersion_fade</code></div>
+
+<section>
+<h2>Headline metrics</h2>
+<div class="grid">
+<div><label>total_pnl_usd</label><b>$-54.22</b></div><div><label>net @ 20× ($2k/leg)</label><b>$-1,084.36</b></div><div><label>daily_sharpe_ann</label><b>-2.17</b></div><div><label>max_drawdown_usd</label><b>$57.84</b></div><div><label>fills</label><b>612</b></div><div><label>total_fees_usd</label><b>$19.68</b></div><div><label>days_sampled</label><b>721</b></div><div><label>trades observed</label><b>1,633,518,218</b></div><div><label>trade_rows</label><b>144</b></div>
+</div>
+</section>
+
+<section>
+<h2>Cumulative PnL</h2>
+<img src="cumulative.png">
+</section>
+
+<section>
+<h2>Weekly breakdown</h2>
+<img src="weekly.png">
+<table>
+<thead><tr><th>week</th><th>trades</th><th>winrate</th>
+<th>net ($20×)</th><th>avg bps</th></tr></thead>
+<tbody><tr><td>2025-05-12</td><td>1</td><td>0%</td><td class="neg">$-6.69</td><td>-33.5</td></tr><tr><td>2025-05-19</td><td>2</td><td>0%</td><td class="neg">$-15.76</td><td>-39.4</td></tr><tr><td>2025-05-26</td><td>4</td><td>25%</td><td class="neg">$-18.22</td><td>-22.8</td></tr><tr><td>2025-06-02</td><td>1</td><td>100%</td><td class="pos">$+10.97</td><td>+54.7</td></tr><tr><td>2025-06-09</td><td>2</td><td>0%</td><td class="neg">$-31.22</td><td>-78.1</td></tr><tr><td>2025-06-16</td><td>3</td><td>0%</td><td class="neg">$-31.20</td><td>-52.0</td></tr><tr><td>2025-06-23</td><td>2</td><td>0%</td><td class="neg">$-10.72</td><td>-26.8</td></tr><tr><td>2025-06-30</td><td>1</td><td>0%</td><td class="neg">$-11.76</td><td>-58.8</td></tr><tr><td>2025-07-07</td><td>1</td><td>0%</td><td class="neg">$-8.23</td><td>-41.1</td></tr><tr><td>2025-07-14</td><td>2</td><td>0%</td><td class="neg">$-48.32</td><td>-120.8</td></tr><tr><td>2025-07-28</td><td>2</td><td>0%</td><td class="neg">$-22.66</td><td>-56.6</td></tr><tr><td>2025-08-04</td><td>1</td><td>0%</td><td class="neg">$-0.08</td><td>-0.4</td></tr><tr><td>2025-08-18</td><td>6</td><td>33%</td><td class="neg">$-52.34</td><td>-43.6</td></tr><tr><td>2025-08-25</td><td>3</td><td>67%</td><td class="neg">$-22.22</td><td>-37.0</td></tr><tr><td>2025-09-01</td><td>4</td><td>50%</td><td class="pos">$+2.98</td><td>+3.7</td></tr><tr><td>2025-09-08</td><td>1</td><td>0%</td><td class="neg">$-28.48</td><td>-142.5</td></tr><tr><td>2025-09-15</td><td>1</td><td>0%</td><td class="neg">$-1.21</td><td>-6.1</td></tr><tr><td>2025-09-22</td><td>2</td><td>0%</td><td class="neg">$-30.45</td><td>-76.1</td></tr><tr><td>2025-09-29</td><td>10</td><td>50%</td><td class="neg">$-13.47</td><td>-6.7</td></tr><tr><td>2025-10-06</td><td>12</td><td>25%</td><td class="neg">$-262.12</td><td>-108.7</td></tr><tr><td>2025-10-13</td><td>1</td><td>100%</td><td class="pos">$+0.34</td><td>+1.7</td></tr><tr><td>2025-10-20</td><td>3</td><td>67%</td><td class="pos">$+3.16</td><td>+5.3</td></tr><tr><td>2025-10-27</td><td>3</td><td>33%</td><td class="pos">$+11.10</td><td>+18.4</td></tr><tr><td>2025-11-03</td><td>1</td><td>100%</td><td class="pos">$+35.38</td><td>+177.0</td></tr><tr><td>2025-11-10</td><td>2</td><td>50%</td><td class="pos">$+2.09</td><td>+5.2</td></tr><tr><td>2025-11-17</td><td>1</td><td>100%</td><td class="pos">$+9.93</td><td>+49.7</td></tr><tr><td>2025-12-01</td><td>3</td><td>0%</td><td class="neg">$-52.03</td><td>-86.7</td></tr><tr><td>2025-12-08</td><td>2</td><td>100%</td><td class="pos">$+12.12</td><td>+30.3</td></tr><tr><td>2025-12-15</td><td>5</td><td>80%</td><td class="pos">$+58.58</td><td>+58.6</td></tr><tr><td>2025-12-22</td><td>2</td><td>50%</td><td class="neg">$-2.80</td><td>-7.0</td></tr><tr><td>2026-01-05</td><td>1</td><td>0%</td><td class="neg">$-26.86</td><td>-134.2</td></tr><tr><td>2026-01-12</td><td>2</td><td>0%</td><td class="neg">$-27.48</td><td>-68.6</td></tr><tr><td>2026-01-19</td><td>3</td><td>67%</td><td class="pos">$+19.98</td><td>+33.2</td></tr><tr><td>2026-01-26</td><td>3</td><td>33%</td><td class="neg">$-12.13</td><td>-20.3</td></tr><tr><td>2026-02-02</td><td>6</td><td>17%</td><td class="neg">$-78.52</td><td>-65.4</td></tr><tr><td>2026-02-09</td><td>2</td><td>50%</td><td class="neg">$-12.19</td><td>-30.4</td></tr><tr><td>2026-02-16</td><td>2</td><td>50%</td><td class="neg">$-11.93</td><td>-29.8</td></tr><tr><td>2026-02-23</td><td>6</td><td>33%</td><td class="pos">$+8.74</td><td>+7.3</td></tr><tr><td>2026-03-02</td><td>1</td><td>0%</td><td class="neg">$-21.74</td><td>-108.7</td></tr><tr><td>2026-03-09</td><td>3</td><td>33%</td><td class="neg">$-27.57</td><td>-46.0</td></tr><tr><td>2026-03-16</td><td>4</td><td>25%</td><td class="neg">$-53.33</td><td>-66.6</td></tr><tr><td>2026-03-23</td><td>9</td><td>22%</td><td class="neg">$-30.72</td><td>-17.1</td></tr><tr><td>2026-03-30</td><td>3</td><td>67%</td><td class="pos">$+4.59</td><td>+7.6</td></tr><tr><td>2026-04-06</td><td>3</td><td>100%</td><td class="pos">$+11.36</td><td>+18.9</td></tr><tr><td>2026-04-13</td><td>2</td><td>0%</td><td class="neg">$-28.68</td><td>-71.8</td></tr><tr><td>2026-04-20</td><td>1</td><td>0%</td><td class="neg">$-5.98</td><td>-29.9</td></tr><tr><td>2026-04-27</td><td>3</td><td>67%</td><td class="pos">$+7.38</td><td>+12.3</td></tr><tr><td>2026-05-04</td><td>5</td><td>60%</td><td class="pos">$+23.75</td><td>+23.7</td></tr><tr><td>2026-05-11</td><td>1</td><td>100%</td><td class="pos">$+0.58</td><td>+2.9</td></tr></tbody>
+</table>
+</section>
+
+<section>
+<h2>Entry z-score</h2>
+<img src="z_distribution.png">
+</section>
+
+<section>
+<h2>Strategy parameters</h2>
+<table><thead><tr><th>parameter</th><th>value</th></tr></thead>
+<tbody><tr><td>pair_btc_z_thresh</td><td>+0.00</td></tr><tr><td>pair_corr_max</td><td>+1.00</td></tr><tr><td>pair_corr_window</td><td>1440</td></tr><tr><td>pair_exit_z_thresh</td><td>+0.50</td></tr><tr><td>pair_flip_min_bps</td><td>-15.00</td></tr><tr><td>pair_flip_window</td><td>10</td></tr><tr><td>pair_k_btc</td><td>60</td></tr><tr><td>pair_k_sig</td><td>30</td></tr><tr><td>pair_label</td><td>VET_DASH</td></tr><tr><td>pair_max_hold_ns</td><td>1800000000000</td></tr><tr><td>pair_stop_z_thresh</td><td>+8.00</td></tr><tr><td>pair_trade_log_csv</td><td>results/autoflip_VET_DASH.csv</td></tr><tr><td>pair_z_thresh</td><td>+5.00</td></tr><tr><td>pair_z_window</td><td>1440</td></tr><tr><td>startup_grace_ns</td><td>1800000000000</td></tr><tr><td>trigger_cooldown_ns</td><td>0</td></tr><tr><td>usd_per_leg</td><td>100</td></tr></tbody></table>
+</section>
+
+<section>
+<h2>Artifacts</h2>
+<div class="files">
+<a href="config.json">config.json</a>
+<a href="summary.json">summary.json</a>
+<a href="trades.csv">trades.csv</a>
+<a href="weekly.csv">weekly.csv</a>
+</div>
+</section>
+</body></html>

@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_p30_1000BONK_XRP__2026-05-24T0522",
+  "config": "30-pair v6: 1000BONKUSDT/XRPUSDT vol-scaled + \u00b1$12 TP/SL, 3-month",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": -1.2849,
+  "net_scaled": -25.698,
+  "sharpe": -0.7123,
+  "max_dd": 6.8281,
+  "fills": 64,
+  "days": 191,
+  "trade_rows": 16,
+  "fees": 2.7486,
+  "built_at": "2026-05-24T05:37:22Z"
+}

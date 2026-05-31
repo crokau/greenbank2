@@ -1,0 +1,15 @@
+{
+  "run_id": "sim_fullstack_SAND_AVAX__2026-05-24T1440",
+  "config": "full-stack: vol-scaled + \u00b1$10 TPSL + size-mult lean (7d) + ZEC bull: SANDUSDT/AVAXUSDT",
+  "strategy": "pair_dispersion_fade",
+  "scale": 20,
+  "net_usd": 38.1989,
+  "net_scaled": 763.9780000000001,
+  "sharpe": 0.6355,
+  "max_dd": 35.0412,
+  "fills": 620,
+  "days": 723,
+  "trade_rows": 140,
+  "fees": 13.4884,
+  "built_at": "2026-05-24T23:13:10Z"
+}
