@@ -1,6 +1,6 @@
 # Greenbank2
 
-Greenbank2 is an event-driven C++20 trading engine. Backtests, recorded sessions and live exchange feeds share the same strategy interface. A venue adapter supplies market data and handles orders.
+Greenbank2 is an event-driven C++20 trading engine for historical backtesting, session replay and live execution. Venue adapters supply market data and handle orders.
 
 [Offline demo](#run-the-offline-demo) · [Order lifecycle](#trace-an-order) · [Risk controls](#risk-controls) · [Tests](#check-the-simulator) · [Configuration](#configuration-and-data)
 

@@ -7,9 +7,8 @@
 
 ## Mission
 
-greenbank2 is a **single-binary quantitative trading core**. Backtest and
-live trading run the *same* C++20 code; only the `Venue` swaps. Strategy
-authors can't tell whether they're in sim or live.
+Greenbank2 is an event-driven C++20 trading engine for historical backtesting,
+session replay and live execution. Venue adapters supply market data and handle orders.
 
 ## Non-negotiables (the laws — don't break without explicit user approval)
 
