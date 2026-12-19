@@ -1,5 +1,5 @@
 {
-  "description": "LIVE production config — spacex_xventue_mr fuller-revert variant against Hyperliquid native venue. Wires the same strategy code + risk-check tuple that runs in sim; only the venue swaps. Requires HL_NATIVE_PRIV and HL_NATIVE_ADDR env vars to be set. SEE deploy/spacex_fuller_revert_runbook.md BEFORE LAUNCHING.",
+  "description": "Reference parameters for the cross-venue strategy. Order submission disabled. The native asset indices are placeholders.",
   "venue": "hyperliquid_native",
   "strategy": "spacex_xventue_mr",
   "seed": 42,
@@ -40,11 +40,12 @@
   "manifest":  "auto",
   "summary":   "results/live_spacex_fuller_revert/summary.json",
 
-  "live": {
+  "live_native": {
     "_comment_creds": "priv_env / addr_env name the env vars that hold the wallet hex. Never commit secrets to this file.",
     "priv_env":     "HL_NATIVE_PRIV",
     "addr_env":     "HL_NATIVE_ADDR",
     "is_mainnet":   true,
+    "no_trade":     true,
     "heartbeat_ms": 1000,
     "record_to":    "results/live_spacex_fuller_revert/recording.gbn",
 

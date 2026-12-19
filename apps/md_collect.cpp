@@ -10,7 +10,7 @@
 //       --markets BTC,ETH,SOL,XRP,DOGE,BNB,LTC \
 //       --ticks   1,0.1,0.01,0.0001,0.00001,0.01,0.01 \
 //       --lots    0.00001,0.0001,0.01,1,1,0.01,0.01 \
-//       --record-root /home/ubuntu/greenbank2-data/hl \
+//       --record-root data/recordings/hl \
 //       [--testnet] [--duration-sec N] [--no-rotate-utc]
 //
 // Output layout — one chronological flat tree plus a per-symbol mirror.

@@ -23,7 +23,7 @@ import time
 from pathlib import Path
 from copy import deepcopy
 
-ROOT = Path("/Users/order66/Documents/GitHub/greenbank2")
+ROOT = Path(__file__).resolve().parents[2]
 BIN  = ROOT / "build" / "default" / "gb_spacex_mr"
 BASE = ROOT / "configs" / "sim_spacex_xventue_mr.json"
 CFGDIR = ROOT / "configs" / "sim_spacex_variants"

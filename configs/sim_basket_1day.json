@@ -1,5 +1,5 @@
 {
-  "description": "DEBUG: 1 day of binance-futures basket. ~1 min/cycle including ingest.",
+  "description": "Simulation for BTCUSDT, ETHUSDT, SOLUSDT, XRPUSDT, DOGEUSDT, BNBUSDT from 2026-05-15 to 2026-05-15.",
   "venue": "sim",
   "strategy": "kyle_basket",
   "seed": 42,
@@ -29,7 +29,6 @@
     "date_end": "2026-05-15",
     "raw_dir": "data/raw",
     "data_dir": "data/canonical",
-    "download_script": "../GreenBank/scripts/download_tardis.sh",
     "synthesize_book_from_trades": true,
     "markets": [
       {

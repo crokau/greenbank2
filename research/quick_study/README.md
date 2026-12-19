@@ -29,5 +29,4 @@ proper Tardis L2 backtest in the main repo.
 `fetch_klines.py` is idempotent: re-runs only fill the gap between the
 end of the local cache and `--end`. Safe to ctrl-C and resume.
 
-Venv: reuses `/Users/order66/Documents/GitHub/GreenBank/.venv`
-(Python 3.9, pandas 2.3, pyarrow 21, requests).
+Use a Python 3.9 environment with pandas 2.3, pyarrow 21 and requests.

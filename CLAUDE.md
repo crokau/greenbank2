@@ -11,11 +11,6 @@ greenbank2 is a **single-binary quantitative trading core**. Backtest and
 live trading run the *same* C++20 code; only the `Venue` swaps. Strategy
 authors can't tell whether they're in sim or live.
 
-The user is **Lachlan**, a quantitative trader. Talk to him as a peer; he
-doesn't need surface-level explanations.
-
----
-
 ## Non-negotiables (the laws — don't break without explicit user approval)
 
 1. **One binary.** `gb run --venue {sim|hyperliquid|binance|mock} --strategy <name>`.
@@ -94,7 +89,7 @@ doesn't need surface-level explanations.
     │                           #   (writes the SAME schema as live Recorder)
     │
     ├── apps/run.cpp            # `gb` binary entry
-    └── tests/                  # 1093 unit assertions across 16 suites
+    └── tests/                  # offline tests and mock gateways
 
 ---
 
@@ -118,7 +113,7 @@ the Tardis date range. The launcher does the rest:
     scripts/greenbank list                      # available configs
     scripts/greenbank run sim_basket_30day      # backtest
     scripts/greenbank run live_basket_hl_dryrun # real HL feed, fake fills
-    scripts/greenbank run live_basket_hl_strict # prod, real money
+    scripts/greenbank run live_basket_hl_strict # strict caps, dry-run by default
 
 The launcher invokes `build/default/gb` under the hood — direct CLI use
 is still supported but configs are the canonical entry point. When the
@@ -163,41 +158,6 @@ preserve `exchange_ts` and `recv_ts` distinctly (non-negotiable #4).
 - Don't write `.gbn` from the hot loop. Recorder buffers via `FILE*`,
   patches header on close.
 
----
+## Cloud workflow
 
-## Cloud workflow — local edits, cloud data
-
-Code edits happen **locally first**, then sync to AWS. Data lives **only**
-in the cloud. The laptop is the source-of-truth for code; the EC2 box is
-the compute + storage layer.
-
-- AWS host: `ec2-35-173-131-12.compute-1.amazonaws.com`, user `ubuntu`,
-  key `~/.ssh/trader1.pem`, code path `~/greenbank2/`.
-- Instance: r7i.2xlarge — 8 vCPU Sapphire Rapids, 61 GB RAM, 2.9 TB disk.
-- One-way rsync, laptop → AWS:
-  ```
-  rsync -az --delete \
-    -e "ssh -i ~/.ssh/trader1.pem" \
-    --exclude=data --exclude=build --exclude=results --exclude=.venv \
-    --exclude=.git --exclude='*.csv' --exclude='*.png' \
-    ~/Documents/GitHub/greenbank2/ \
-    ubuntu@ec2-35-173-131-12.compute-1.amazonaws.com:~/greenbank2/
-  ```
-- **Never reverse-sync code from AWS back to the laptop.** Cloud-only
-  build patches (e.g. gcc-15 fixes) belong in the local CMakeLists.txt.
-- **Never bulk-sync the cloud `data/` or `results/` directories.** To
-  inspect a specific CSV/PNG, scp the single file you want.
-
----
-
-## Working with Lachlan
-
-- He's deeply technical. Explain at the level of "queue-position model
-  with FIFO consumption and no-cancel-advance" not "the matcher
-  simulates how orders interact".
-- Terse, structured responses with concrete file paths and code refs.
-- Don't ask permission for routine work. DO ask before destructive or
-  shared-state operations (force-pushes, deletes, sends).
-- Save memories that future-you needs: surprising findings, validated
-  decisions, project-level facts that aren't in the code. Don't save
-  things derivable from `git log` or current code state.
+See [the deployment guide](deploy/aws/README.md) for the SSH alias and data layout.

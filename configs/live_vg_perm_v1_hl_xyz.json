@@ -1,76 +1,78 @@
 {
-  "description": "STRAT-001 vg-perm-v1 — Permissive volume_generator on HL builder-dex (xyz): SILVER + BRENTOIL + NVDA, OFI 0.3/0.5, time filter 10-22 UTC, hold-quotes. Based on 86-day Tardis L2 backtest: +$3,792 / $48.5M / +0.78 bp/vol (post matcher-snapshot fix). Live size starts conservative ($140 cap, base_qty as per live spec); ramp via separate sizing config.",
-
-  "venue":    "hyperliquid_native",
+  "description": "Paper example for xyz:SILVER, xyz:BRENTOIL, xyz:NVDA. Order submission disabled.",
+  "venue": "hyperliquid_native",
   "strategy": "volume_generator",
-  "seed":     42,
-
+  "seed": 42,
   "strategy_params": {
     "n_markets": 3,
-
-    "fv_halflife_ns":     500000000,
-    "trend_halflife_ns":  30000000000,
-    "theta_fade":         0.0,
-    "theta_trend":        0.0,
-
-    "band_delta_ticks":   15,
+    "fv_halflife_ns": 500000000,
+    "trend_halflife_ns": 30000000000,
+    "theta_fade": 0.0,
+    "theta_trend": 0.0,
+    "band_delta_ticks": 15,
     "grid_spacing_ticks": 15,
-    "grid_levels":        3,
-    "base_qty_lots":      130,
-    "participation_cap":  0.10,
-    "flow_halflife_ns":   60000000000,
-
+    "grid_levels": 3,
+    "base_qty_lots": 130,
+    "participation_cap": 0.1,
+    "flow_halflife_ns": 60000000000,
     "max_inventory_lots": 900,
     "hard_inventory_lots": 1350,
-
-    "requote_period_ns":  1000000000,
-    "startup_grace_ns":   30000000000,
+    "requote_period_ns": 1000000000,
+    "startup_grace_ns": 30000000000,
     "min_trades_per_mkt": 50,
-
-    "quote_hour_mask":    4193280,
+    "quote_hour_mask": 4193280,
     "winddown_hour_mask": 0,
-
-    "fill_cooldown_ns":   90000000000,
-    "inv_skew":           0.0,
-    "inv_size_gain":      0.5,
-
-    "trend_pull_bps":     8,
+    "fill_cooldown_ns": 90000000000,
+    "inv_skew": 0.0,
+    "inv_size_gain": 0.5,
+    "trend_pull_bps": 8,
     "trend_one_sided_bps": 0,
-
-    "hold_quotes":        true,
-    "ofi_blend":          0.3,
-    "ofi_pull":           0.5
+    "hold_quotes": true,
+    "ofi_blend": 0.3,
+    "ofi_pull": 0.5,
+    "requote_band_ticks": 5,
+    "hard_exit_max_walks": 6
   },
-
   "risk": {
-    "max_position":        900,
-    "max_orders_session":  1000000000,
-    "max_order_rate":      50,
-    "max_spread_ticks":    50,
-    "price_dev_bps":       200
+    "max_position": 900,
+    "max_orders_session": 1000000000,
+    "max_order_rate": 50,
+    "max_spread_ticks": 50,
+    "price_dev_bps": 200
   },
-
-  "kill_file": "/tmp/gb.kill",
+  "kill_file": "/tmp/greenbank.kill",
   "audit_log": "auto",
-  "manifest":  "auto",
-
-  "live": {
-    "post_only":          true,
-    "mainnet_confirmed":  true,
-    "heartbeat_ms":       1000,
-    "record_to":          "auto",
-    "starting_cash":      140,
+  "manifest": "auto",
+  "live_native": {
+    "post_only": true,
+    "heartbeat_ms": 1000,
+    "record_to": "auto",
     "markets": [
-      {"symbol": "xyz:SILVER",   "tick": 0.001, "lot": 0.01, "asset_idx": 110026, "sz_decimals": 2, "px_decimals": 3},
-      {"symbol": "xyz:BRENTOIL", "tick": 0.001, "lot": 0.01, "asset_idx": 110049, "sz_decimals": 2, "px_decimals": 3},
-      {"symbol": "xyz:NVDA",     "tick": 0.01,  "lot": 0.001, "asset_idx": 110002, "sz_decimals": 3, "px_decimals": 2}
-    ]
-  },
-
-  "notes": {
-    "asset_idx_nvda": "Resolved 2026-05-31: xyz:NVDA = uni_idx 2, asset_idx 110002, szDecimals 3 (lot=0.001)",
-    "ramp_schedule": "Week 1 base_qty 65 (half), Week 2 130 (live default), Week 3 260 (2x), Week 4 390 (3x). Stop ramp if any week breaches max-DD trigger (-$300 weekly).",
-    "kill_triggers": "1) total realized loss > $1000 (10% of $10k cap) auto-halt + flatten via hard_inventory_lots, 2) /tmp/gb.kill file presence, 3) manual SIGTERM (now auto-cancels exchange-side orders via cancel_all_open(), verified 2026-05-31)",
-    "validation_done": "10-phase multi-market validation passed 2026-05-31 on Tokyo test account. See greenbank2-multimkt-validation-2026-05-31 memory."
+      {
+        "symbol": "xyz:SILVER",
+        "tick": 0.001,
+        "lot": 0.01,
+        "asset_idx": 110026,
+        "sz_decimals": 2,
+        "px_decimals": 3
+      },
+      {
+        "symbol": "xyz:BRENTOIL",
+        "tick": 0.001,
+        "lot": 0.01,
+        "asset_idx": 110049,
+        "sz_decimals": 2,
+        "px_decimals": 3
+      },
+      {
+        "symbol": "xyz:NVDA",
+        "tick": 0.01,
+        "lot": 0.001,
+        "asset_idx": 110002,
+        "sz_decimals": 3,
+        "px_decimals": 2
+      }
+    ],
+    "no_trade": true
   }
 }

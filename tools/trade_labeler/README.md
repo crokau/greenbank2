@@ -24,7 +24,7 @@ ground truth.
 
 ```bash
 cd tools/trade_labeler
-/Users/order66/Documents/GitHub/GreenBank/.venv/bin/python server.py --port 5057
+python3 server.py --port 5057
 ```
 
 Open <http://localhost:5057>.
@@ -37,7 +37,7 @@ loads Plotly from CDN.
 Either from the UI ("Discover trades" button) or CLI:
 
 ```bash
-/Users/order66/Documents/GitHub/GreenBank/.venv/bin/python discover.py \
+python3 discover.py \
     --asset PUMPUSDT --min-move 2.0 --min-pnl 2.0 --max-trades 300
 ```
 

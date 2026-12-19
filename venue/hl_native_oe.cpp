@@ -76,6 +76,31 @@ std::string fmt_px(double x, int px_decimals) {
     return fmt_dec(x, px_decimals);
 }
 
+// Validate a formatted price string against HL's rules. Returns true if the
+// string is safe to submit. Used as a pre-submit guard to fail fast on prices
+// that would otherwise consume the exchange request budget.
+// Catches: empty, negative, NaN/inf, >5 sig figs, >px_decimals decimals,
+// pathological scientific-notation outputs from fmt_dec edge cases.
+bool fmt_px_valid(const std::string& s, int px_decimals) {
+    if (s.empty() || s == "0" || s[0] == '-') return false;
+    if (s.find('e') != std::string::npos || s.find('E') != std::string::npos) return false;
+    int sig_digits = 0;
+    int decimals_seen = 0;
+    bool past_dot = false;
+    bool seen_nonzero = false;
+    for (char c : s) {
+        if (c == '.') { if (past_dot) return false; past_dot = true; continue; }
+        if (c < '0' || c > '9') return false;
+        if (past_dot) ++decimals_seen;
+        if (c != '0') seen_nonzero = true;
+        if (seen_nonzero) ++sig_digits;
+    }
+    if (!seen_nonzero) return false;
+    if (sig_digits > 5) return false;
+    if (decimals_seen > px_decimals) return false;
+    return true;
+}
+
 // -----------------------------------------------------------------------------
 // Minimal MsgPack encoder for HL action shape.
 // Spec subset:
@@ -146,9 +171,16 @@ struct OrderItem {
     std::string  tif;          // "Ioc" | "Gtc" | "Alo"
 };
 
-std::vector<std::uint8_t> msgpack_order_action(const std::vector<OrderItem>& items) {
+// builder_addr must be LOWERCASE (HL's action hash is case-sensitive). When
+// non-empty + fee>0, the action gets a 4th top-level key {"builder":{"b","f"}}
+// AFTER "grouping" — matching the HL python SDK's insertion order, which the
+// signature verification depends on.
+std::vector<std::uint8_t> msgpack_order_action(const std::vector<OrderItem>& items,
+                                               const std::string& builder_addr = "",
+                                               int builder_fee = 0) {
+    const bool has_builder = !builder_addr.empty() && builder_fee > 0;
     Mp m;
-    m.map_hdr(3);                       // {type, orders, grouping}
+    m.map_hdr(has_builder ? 4 : 3);     // {type, orders, grouping[, builder]}
     m.str("type");      m.str("order");
     m.str("orders");
     m.arr_hdr(items.size());
@@ -166,6 +198,12 @@ std::vector<std::uint8_t> msgpack_order_action(const std::vector<OrderItem>& ite
                 m.str("tif"); m.str(o.tif);
     }
     m.str("grouping"); m.str("na");
+    if (has_builder) {
+        m.str("builder");
+        m.map_hdr(2);                   // {b, f}
+        m.str("b"); m.str(builder_addr);
+        m.str("f"); m.int_(builder_fee);
+    }
     return std::move(m.b);
 }
 
@@ -300,8 +338,15 @@ void OeClient::dispatch_ws_frame(const std::string& json) {
                      ? Side::Bid : Side::Ask;
         ev.maker   = f["liquidation"].is_bool() ? false : true;   // crude default
         ev.fee_usd = f["fee"].is_string() ? std::stod(f["fee"].as_string()) : 0.0;
-        GB_LOG_INFO("venue", "hl_native_oe FILL %s %s sz=%g px=%g tid=%llu (%s)",
+        // Builder fee (#A9): HL reports the builder-code fee separately. Fold it
+        // into fee_usd (it's a real cost leaving the account) and log it so the
+        // operator can confirm the builder code is actually being applied.
+        const double builder_fee = f["builderFee"].is_string()
+            ? std::stod(f["builderFee"].as_string()) : 0.0;
+        ev.fee_usd += builder_fee;
+        GB_LOG_INFO("venue", "hl_native_oe FILL %s %s sz=%g px=%g fee=%g builderFee=%g tid=%llu (%s)",
                     ev.side == Side::Bid ? "BUY" : "SELL", coin.c_str(), sz, px,
+                    ev.fee_usd, builder_fee,
                     static_cast<unsigned long long>(tid), ch.c_str());
         if (cfg_.sink) cfg_.sink(Event{ev});
     }
@@ -312,6 +357,38 @@ std::uint64_t OeClient::submit(const OrderIntent& oi) {
     const OeMarket* m = nullptr;
     for (const auto& mm : cfg_.markets) if (mm.id.v == oi.mkt.v) { m = &mm; break; }
     if (!m) return 0;
+
+    // Adaptive rate-limit backoff. If we're inside a throttle window, skip
+    // the round-trip and emit a Reject ack immediately so the strategy can
+    // release its pending slot without retrying on the network.
+    const std::int64_t now0 = now_ns();
+    const std::int64_t gate = next_ok_submit_ns_.load(std::memory_order_relaxed);
+    if (now0 < gate) {
+        Ack a;
+        a.ts        = TsNs{now0};
+        a.mkt       = oi.mkt;
+        a.client_id = oi.client_id;
+        a.state     = AckState::Reject;
+        a.reason    = 0xBAE; // sentinel: "throttled by adaptive backoff"
+        if (cfg_.sink) cfg_.sink(Event{a});
+        return 0;
+    }
+    // Reserve a submission slot atomically. A local rejection (0xBAF)
+    // releases the strategy slot for the next quote cycle.
+    if (cfg_.submit_min_interval_ns > 0) {
+        const std::int64_t last = last_submit_ns_.load(std::memory_order_relaxed);
+        if (last > 0 && now0 - last < cfg_.submit_min_interval_ns) {
+            Ack a;
+            a.ts        = TsNs{now0};
+            a.mkt       = oi.mkt;
+            a.client_id = oi.client_id;
+            a.state     = AckState::Reject;
+            a.reason    = 0xBAF; // sentinel: "throttled by pre-emptive pacing"
+            if (cfg_.sink) cfg_.sink(Event{a});
+            return 0;
+        }
+    }
+    last_submit_ns_.store(now0, std::memory_order_relaxed);
 
     // For market orders, HL uses IOC limit at a price aggressive enough to
     // cross. We just pass through whatever the strategy set, with a `slip_cap_bps`
@@ -328,15 +405,32 @@ std::uint64_t OeClient::submit(const OrderIntent& oi) {
     // GTC would silently take liquidity if a quote is priced through the touch.
     const char* tif = (oi.type == OrderType::Market) ? "Ioc"
                     : (cfg_.post_only               ? "Alo" : "Gtc");
+    const std::string px_str = fmt_px(px, m->px_decimals);
+    if (!fmt_px_valid(px_str, m->px_decimals)) {
+        GB_LOG_WARN("venue",
+            "hl_native_oe: REFUSING submit, fmt_px produced invalid '%s' "
+            "(px=%.6f px_decimals=%d mkt=%u side=%s qty=%.6f) — would be rejected by HL",
+            px_str.c_str(), px, m->px_decimals, oi.mkt.v,
+            oi.side == Side::Bid ? "bid" : "ask", sz);
+        // Emit a synthetic Reject ack so the strategy can clean up its slot.
+        Ack a;
+        a.ts        = TsNs{now_ns()};
+        a.mkt       = oi.mkt;
+        a.client_id = oi.client_id;
+        a.state     = AckState::Reject;
+        a.reason    = 0xBAD; // sentinel: "invalid price, pre-submit guarded"
+        if (cfg_.sink) cfg_.sink(Event{a});
+        return false;
+    }
     OrderItem item{
         /*a=*/ m->asset_idx,
         /*b=*/ oi.side == Side::Bid,
-        /*p=*/ fmt_px(px, m->px_decimals),
+        /*p=*/ px_str,
         /*s=*/ fmt_dec(sz, m->sz_decimals),
         /*r=*/ oi.reduce_only,
         /*tif=*/ tif,
     };
-    auto action_mp = msgpack_order_action({item});
+    auto action_mp = msgpack_order_action({item}, cfg_.builder_address, cfg_.builder_fee_tenths_bps);
     const std::uint64_t nonce = static_cast<std::uint64_t>(now_ms());
     auto conn = connection_id(action_mp, nonce);
     auto digest = hlsign::hash_hl_agent(cfg_.is_mainnet ? "a" : "b", conn);
@@ -372,7 +466,14 @@ std::uint64_t OeClient::submit(const OrderIntent& oi) {
     body << R"("s":")" << item.s << R"(",)";
     body << R"("r":)" << (item.r ? "true" : "false") << R"(,)";
     body << R"("t":{"limit":{"tif":")" << item.tif << R"("}})";
-    body << R"(}],"grouping":"na"})";
+    body << R"(}],"grouping":"na")";
+    // Builder code (#A9): MUST mirror the msgpack key order (after grouping) and
+    // values exactly, or HL's signature check on the re-derived action fails.
+    if (!cfg_.builder_address.empty() && cfg_.builder_fee_tenths_bps > 0) {
+        body << R"(,"builder":{"b":")" << cfg_.builder_address
+             << R"(","f":)" << cfg_.builder_fee_tenths_bps << R"(})";
+    }
+    body << R"(})";                       // close action object
     body << R"(,"nonce":)" << nonce;
     body << R"(,"signature":{)";
     body << R"("r":")" << hlsign::hex_encode(std::span(sig.r.data(), 32)) << R"(",)";
@@ -397,7 +498,20 @@ std::uint64_t OeClient::submit(const OrderIntent& oi) {
     CURLcode rc = curl_easy_perform(h);
     curl_slist_free_all(hdrs);
     if (rc != CURLE_OK) {
-        GB_LOG_WARN("venue", "hl_native_oe: curl error: %s\n", curl_easy_strerror(rc));
+        // SLOT-LEAK FIX (2026-06-03 incident): if the REST POST fails (timeout,
+        // TLS hiccup, network blip) we MUST still emit a Reject ack — otherwise
+        // the strategy's slot stays Pending forever, find_empty() returns null
+        // after slots fill, and the bot goes silent. Previously 102/114 of one
+        // run's submits got no ack and the bot stopped quoting after 53s.
+        GB_LOG_WARN("venue", "hl_native_oe: curl error: %s (emitting synth Reject)",
+                     curl_easy_strerror(rc));
+        Ack a;
+        a.ts        = TsNs{now_ns()};
+        a.mkt       = oi.mkt;
+        a.client_id = oi.client_id;
+        a.state     = AckState::Reject;
+        a.reason    = 0xCE2;  // sentinel: "curl error, transport failure"
+        if (cfg_.sink) cfg_.sink(Event{a});
         return 0;
     }
 
@@ -405,6 +519,52 @@ std::uint64_t OeClient::submit(const OrderIntent& oi) {
     std::uint64_t oid = 0;
     try {
         auto rv = mj::parse(resp);
+        // HL has TWO top-level shapes:
+        //   success: {"status":"ok","response":{"type":"order","data":{"statuses":[...]}}}
+        //   error  : {"status":"err","response":"<string error message>"}
+        // The error form is used for whole-request rejects (rate-limit /
+        // builder-dex routing / signing failure). We must handle it FIRST,
+        // else `response.data.statuses` lookup returns Null and we fall into
+        // the "unexpected response" branch instead of recognising the throttle.
+        if (rv["status"].is_string() && rv["status"].as_string() == "err") {
+            const std::string err = rv["response"].is_string()
+                                  ? rv["response"].as_string()
+                                  : std::string{};
+            Ack a;
+            a.ts        = TsNs{now_ns()};
+            a.mkt       = oi.mkt;
+            a.client_id = oi.client_id;
+            a.state     = AckState::Reject;
+            a.reason    = 1;
+            // Broader RL detector: HL phrasings include "Too many cumulative
+            // requests" and "1 request per USDC traded".
+            const bool is_rl = err.find("rate limit") != std::string::npos
+                            || err.find("rate-limit") != std::string::npos
+                            || err.find("Too many") != std::string::npos
+                            || err.find("too many") != std::string::npos
+                            || err.find("cumulative requests") != std::string::npos
+                            || err.find("USDC traded") != std::string::npos
+                            || err.find("throttle") != std::string::npos;
+            if (is_rl) {
+                const int n = ++consecutive_rl_hits_;
+                std::int64_t backoff_ms = 500LL * (1LL << std::min(n - 1, 6));
+                if (backoff_ms > 30'000LL) backoff_ms = 30'000LL;
+                next_ok_submit_ns_.store(
+                    now_ns() + backoff_ms * 1'000'000LL,
+                    std::memory_order_relaxed);
+                a.reason = 0xBAE;
+                GB_LOG_WARN("venue",
+                    "hl_native_oe RATE-LIMIT (n=%d): backing off %lldms — %.*s",
+                    n, (long long)backoff_ms,
+                    std::min<int>(200,(int)err.size()), err.data());
+            } else {
+                GB_LOG_WARN("venue",
+                    "hl_native_oe whole-action REJECT: %.*s",
+                    std::min<int>(300,(int)err.size()), err.data());
+            }
+            if (cfg_.sink) cfg_.sink(Event{a});
+            return 0;
+        }
         const auto& statuses = rv["response"]["data"]["statuses"];
         if (statuses.is_array() && statuses.size() > 0) {
             const auto& st = statuses[0];
@@ -421,13 +581,42 @@ std::uint64_t OeClient::submit(const OrderIntent& oi) {
             if (st["error"].is_string()) {
                 a.state = AckState::Reject;
                 a.reason = 1;
-                GB_LOG_WARN("venue", "hl_native_oe REJECT: %s | resp=%.*s",
-                            st["error"].as_string().c_str(),
-                            std::min<int>(300, (int)resp.size()), resp.data());
+                const std::string& err = st["error"].as_string();
+                // Adaptive rate-limit backoff. HL signals throttling via
+                // various phrasings; we match conservatively. On hit, set
+                // next_ok_submit_ns_ to now+backoff. Backoff doubles every
+                // consecutive rate-limit reject, capped at 30 s.
+                // Narrow match: "exceeded" alone was catching "Order would
+                // exceed available margin" — a margin reject, not a throttle.
+                // Stick to literal rate-limit phrasings HL actually returns.
+                const bool is_rl = err.find("rate limit") != std::string::npos
+                                || err.find("rate-limit") != std::string::npos
+                                || err.find("Too many requests") != std::string::npos
+                                || err.find("too many requests") != std::string::npos
+                                || err.find("throttle") != std::string::npos;
+                if (is_rl) {
+                    const int n = ++consecutive_rl_hits_;
+                    // 500ms * 2^(n-1), cap 30s. n=1 → 500ms; n=6 → 16s; n>=7 → 30s.
+                    std::int64_t backoff_ms = 500LL * (1LL << std::min(n - 1, 6));
+                    if (backoff_ms > 30'000LL) backoff_ms = 30'000LL;
+                    next_ok_submit_ns_.store(
+                        now_ns() + backoff_ms * 1'000'000LL,
+                        std::memory_order_relaxed);
+                    a.reason = 0xBAE; // throttled, surfaces to strategy
+                    GB_LOG_WARN("venue",
+                        "hl_native_oe RATE-LIMIT (n=%d): backing off %lldms — %s",
+                        n, (long long)backoff_ms, err.c_str());
+                } else {
+                    GB_LOG_WARN("venue", "hl_native_oe REJECT: %s | resp=%.*s",
+                                err.c_str(),
+                                std::min<int>(300, (int)resp.size()), resp.data());
+                }
             } else if (st["filled"].is_object()) {
                 a.state = AckState::Filled;
             } else if (st["resting"].is_object()) {
                 a.state = AckState::Resting;
+                // Clean submission → clear the RL streak.
+                consecutive_rl_hits_.store(0, std::memory_order_relaxed);
                 // Track as open for cancel_all_open() on shutdown.
                 if (oid != 0) {
                     std::lock_guard<std::mutex> g(open_mu_);
@@ -441,12 +630,28 @@ std::uint64_t OeClient::submit(const OrderIntent& oi) {
             }
             if (cfg_.sink) cfg_.sink(Event{a});
         } else {
-            GB_LOG_WARN("venue", "hl_native_oe: unexpected response: %.*s\n",
+            // Same slot-leak rule as the curl-error path: must emit an ack
+            // even if statuses[] is missing/empty, else strategy slot lingers.
+            GB_LOG_WARN("venue", "hl_native_oe: unexpected response (synth Reject): %.*s",
                           std::min<int>(200, (int)resp.size()), resp.data());
+            Ack a;
+            a.ts        = TsNs{now_ns()};
+            a.mkt       = oi.mkt;
+            a.client_id = oi.client_id;
+            a.state     = AckState::Reject;
+            a.reason    = 0xC0F;  // sentinel: "unexpected HL response"
+            if (cfg_.sink) cfg_.sink(Event{a});
         }
     } catch (const std::exception& e) {
-        GB_LOG_WARN("venue", "hl_native_oe: parse failed: %s on %.*s\n",
+        GB_LOG_WARN("venue", "hl_native_oe: parse failed (synth Reject): %s on %.*s",
                       e.what(), std::min<int>(200, (int)resp.size()), resp.data());
+        Ack a;
+        a.ts        = TsNs{now_ns()};
+        a.mkt       = oi.mkt;
+        a.client_id = oi.client_id;
+        a.state     = AckState::Reject;
+        a.reason    = 0xC0E;  // sentinel: "parse error"
+        if (cfg_.sink) cfg_.sink(Event{a});
     }
     return oid;
 }
@@ -604,6 +809,195 @@ void OeClient::cancel_all_open() {
     }
     GB_LOG_INFO("venue", "hl_native_oe cancel_all_open ok: %.*s",
                  std::min<int>(300, (int)resp.size()), resp.data());
+}
+
+OeClient::AccountSnapshot OeClient::poll_account_state() noexcept {
+    AccountSnapshot s;
+    if (!curl_) return s;
+    std::lock_guard<std::mutex> g(http_mu_);
+
+    auto parse_num = [](const mj::Value& v) -> double {
+        if (v.is_number()) return v.as_double();
+        if (v.is_string()) {
+            try { return std::stod(v.as_string()); }
+            catch (...) { return 0.0; }
+        }
+        return 0.0;
+    };
+
+    // Shared one-shot /info POST helper. Returns parsed Value or empty Null.
+    auto post_info = [&](const std::string& type) -> std::string {
+        std::ostringstream body;
+        body << R"({"type":")" << type << R"(","user":")"
+             << cfg_.addr_hex << R"("})";
+        const std::string body_str = body.str();
+        const std::string url = std::string("https://") + cfg_.rest_host + "/info";
+        std::string resp;
+        auto* h = static_cast<CURL*>(curl_);
+        struct curl_slist* hdrs = nullptr;
+        hdrs = curl_slist_append(hdrs, "Content-Type: application/json");
+        curl_easy_setopt(h, CURLOPT_URL, url.c_str());
+        curl_easy_setopt(h, CURLOPT_POST, 1L);
+        curl_easy_setopt(h, CURLOPT_POSTFIELDS,    body_str.c_str());
+        curl_easy_setopt(h, CURLOPT_POSTFIELDSIZE, static_cast<long>(body_str.size()));
+        curl_easy_setopt(h, CURLOPT_HTTPHEADER,    hdrs);
+        curl_easy_setopt(h, CURLOPT_WRITEFUNCTION, curl_write_cb);
+        curl_easy_setopt(h, CURLOPT_WRITEDATA,     &resp);
+        curl_easy_setopt(h, CURLOPT_TIMEOUT,       5L);
+        CURLcode rc = curl_easy_perform(h);
+        curl_slist_free_all(hdrs);
+        if (rc != CURLE_OK) {
+            GB_LOG_WARN("venue", "hl_native_oe poll_account_state [%s] curl: %s",
+                         type.c_str(), curl_easy_strerror(rc));
+            return std::string{};
+        }
+        return resp;
+    };
+
+    // 1) Perps (main dex) clearinghouseState.
+    double perps_acct = 0.0, perps_margin = 0.0, perps_withdrawable = 0.0;
+    {
+        const std::string resp = post_info("clearinghouseState");
+        if (!resp.empty()) {
+            try {
+                auto rv = mj::parse(resp);
+                const auto& ms = rv["marginSummary"];
+                if (ms.is_object()) {
+                    perps_acct = parse_num(ms["accountValue"]);
+                    perps_margin = parse_num(ms["totalMarginUsed"]);
+                }
+                perps_withdrawable = parse_num(rv["withdrawable"]);
+            } catch (...) {
+                GB_LOG_WARN("venue",
+                    "hl_native_oe poll_account_state perps parse: %.*s",
+                    std::min<int>(300,(int)resp.size()), resp.data());
+            }
+        }
+    }
+
+    // 2) Spot USDC balance. Under HL unified-margin mode the spot USDC is
+    // available as collateral for perps. A perps-only snapshot can miss it.
+    double spot_usdc = 0.0;
+    {
+        const std::string resp = post_info("spotClearinghouseState");
+        if (!resp.empty()) {
+            try {
+                auto rv = mj::parse(resp);
+                const auto& bals = rv["balances"];
+                if (bals.is_array()) {
+                    for (std::size_t i = 0; i < bals.size(); ++i) {
+                        const auto& b = bals[i];
+                        if (b["coin"].is_string() && b["coin"].as_string() == "USDC") {
+                            spot_usdc = parse_num(b["total"]);
+                            break;
+                        }
+                    }
+                }
+            } catch (...) {
+                GB_LOG_WARN("venue",
+                    "hl_native_oe poll_account_state spot parse: %.*s",
+                    std::min<int>(300,(int)resp.size()), resp.data());
+            }
+        }
+    }
+
+    // 3) Builder-dex (xyz) clearinghouseState — separate margin pool for
+    // builder-dex assets. Aggregate accountValue + margin_used + scrape
+    // assetPositions for inventory reconciliation against POMS.
+    double bdex_acct = 0.0, bdex_margin = 0.0;
+    auto fetch_dex_clearinghouse = [&](const char* dex) -> std::string {
+        std::ostringstream body;
+        body << R"({"type":"clearinghouseState","user":")"
+             << cfg_.addr_hex << R"(","dex":")" << dex << R"("})";
+        const std::string body_str = body.str();
+        const std::string url = std::string("https://") + cfg_.rest_host + "/info";
+        std::string resp;
+        auto* h = static_cast<CURL*>(curl_);
+        struct curl_slist* hdrs = nullptr;
+        hdrs = curl_slist_append(hdrs, "Content-Type: application/json");
+        curl_easy_setopt(h, CURLOPT_URL, url.c_str());
+        curl_easy_setopt(h, CURLOPT_POST, 1L);
+        curl_easy_setopt(h, CURLOPT_POSTFIELDS,    body_str.c_str());
+        curl_easy_setopt(h, CURLOPT_POSTFIELDSIZE, static_cast<long>(body_str.size()));
+        curl_easy_setopt(h, CURLOPT_HTTPHEADER,    hdrs);
+        curl_easy_setopt(h, CURLOPT_WRITEFUNCTION, curl_write_cb);
+        curl_easy_setopt(h, CURLOPT_WRITEDATA,     &resp);
+        curl_easy_setopt(h, CURLOPT_TIMEOUT,       5L);
+        CURLcode rc = curl_easy_perform(h);
+        curl_slist_free_all(hdrs);
+        return (rc == CURLE_OK) ? resp : std::string{};
+    };
+    auto scrape_positions = [&](const std::string& resp) {
+        if (resp.empty()) return;
+        try {
+            auto rv = mj::parse(resp);
+            const auto& ms = rv["marginSummary"];
+            if (ms.is_object()) {
+                bdex_acct   = parse_num(ms["accountValue"]);
+                bdex_margin = parse_num(ms["totalMarginUsed"]);
+            }
+            const auto& ap = rv["assetPositions"];
+            if (ap.is_array()) {
+                for (std::size_t i = 0; i < ap.size(); ++i) {
+                    const auto& p = ap[i]["position"];
+                    if (!p.is_object()) continue;
+                    PositionRow pr;
+                    if (p["coin"].is_string())     pr.coin     = p["coin"].as_string();
+                    pr.szi      = parse_num(p["szi"]);
+                    pr.entry_px = parse_num(p["entryPx"]);
+                    if (pr.coin.empty() || pr.szi == 0.0) continue;
+                    s.positions.push_back(std::move(pr));
+                }
+            }
+        } catch (...) {
+            GB_LOG_WARN("venue",
+                "hl_native_oe poll_account_state bdex parse: %.*s",
+                std::min<int>(300,(int)resp.size()), resp.data());
+        }
+    };
+    scrape_positions(fetch_dex_clearinghouse("xyz"));
+
+    // 4) Open orders count — catches HL-side orders the bot doesn't know
+    // about (orphan rests from missed acks, manual UI orders, leftover
+    // post-shutdown orders that cancel_all_open didn't clean up).
+    {
+        const std::string resp = post_info("openOrders");
+        if (!resp.empty()) {
+            try {
+                auto rv = mj::parse(resp);
+                if (rv.is_array()) {
+                    s.open_orders_count = static_cast<int>(rv.size());
+                }
+            } catch (...) {
+                GB_LOG_WARN("venue",
+                    "hl_native_oe poll_account_state openOrders parse: %.*s",
+                    std::min<int>(300,(int)resp.size()), resp.data());
+            }
+        }
+    }
+
+    // Aggregate. Under unified margin, the operational "what can I trade
+    // against" is perps + spot USDC + builder-dex equity. We report all three
+    // so the heartbeat log makes the breakdown visible.
+    s.account_value_usd = perps_acct + spot_usdc + bdex_acct;
+    s.margin_used_usd   = perps_margin + bdex_margin;
+    s.withdrawable_usd  = perps_withdrawable + spot_usdc;
+    s.ts_ns             = now_ns();
+    s.valid             = (perps_acct + spot_usdc + bdex_acct) > 0.0
+                       || (perps_withdrawable + spot_usdc) > 0.0;
+    GB_LOG_INFO("venue",
+        "hl_native acct: total=%.2f (perps=%.2f spot_usdc=%.2f bdex=%.2f) "
+        "margin_used=%.2f (perps=%.2f bdex=%.2f) open_orders=%d "
+        "positions=%zu",
+        s.account_value_usd, perps_acct, spot_usdc, bdex_acct,
+        s.margin_used_usd, perps_margin, bdex_margin,
+        s.open_orders_count, s.positions.size());
+    for (const auto& p : s.positions) {
+        GB_LOG_INFO("venue",
+            "hl_native pos: %s szi=%.4f entry=%.4f",
+            p.coin.c_str(), p.szi, p.entry_px);
+    }
+    return s;
 }
 
 } // namespace gb::venue::hlnative

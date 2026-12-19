@@ -1,0 +1,92 @@
+{
+  "description": "Paper example for xyz:BRENTOIL. Order submission disabled.",
+  "venue": "hyperliquid_native",
+  "strategy": "volume_generator",
+  "seed": 42,
+  "strategy_params": {
+    "n_markets": 1,
+    "fv_halflife_ns": 200000000,
+    "trend_halflife_ns": 30000000000,
+    "theta_fade": 0.0,
+    "theta_trend": 0.0,
+    "band_delta_ticks": 60,
+    "grid_spacing_ticks": 60,
+    "grid_levels": 3,
+    "base_qty_lots": 660,
+    "participation_cap": 0.25,
+    "flow_halflife_ns": 60000000000,
+    "max_inventory_lots": 3600,
+    "hard_inventory_lots": 4000,
+    "flatten_chunk_lots": 375,
+    "hard_exit_max_walks": 6,
+    "requote_period_ns": 2000000000,
+    "startup_grace_ns": 30000000000,
+    "min_trades_per_mkt": 20,
+    "quote_hour_mask": 0,
+    "winddown_hour_mask": 0,
+    "weekdays_only": true,
+    "fill_cooldown_ns": 180000000000,
+    "inv_skew": 0.275,
+    "inv_size_gain": 0.5,
+    "trend_pull_bps": 8,
+    "trend_one_sided_bps": 0,
+    "hold_quotes": true,
+    "requote_band_ticks": 15,
+    "ofi_blend": 0.3,
+    "ofi_pull": 0.7,
+    "pnl_size_enabled": true,
+    "pnl_size_gain": 1.0,
+    "pnl_size_ref_usd": 35.0,
+    "pnl_size_fast_halflife_ns": 7200000000000,
+    "pnl_size_slow_halflife_ns": 43200000000000,
+    "pnl_size_mult_min": 0.25,
+    "pnl_size_mult_max": 3.0,
+    "band_regime_enabled": true,
+    "band_vol_ref": 200.0,
+    "band_vol_clamp_lo": 0.6,
+    "band_vol_clamp_hi": 2.0,
+    "band_regime_mult_min": 0.5,
+    "band_regime_mult_max": 2.5,
+    "band_hour_schedule_off": true,
+    "requote_vol_enabled": false,
+    "band_delta_ticks_per_market": {
+      "xyz:BRENTOIL": 60
+    },
+    "grid_spacing_ticks_per_market": {
+      "xyz:BRENTOIL": 60
+    },
+    "min_notional_usd_per_market": {
+      "xyz:BRENTOIL": 11
+    }
+  },
+  "risk": {
+    "max_position": 4000,
+    "max_orders_session": 1000000000,
+    "max_order_rate": 50,
+    "max_spread_ticks": 50,
+    "price_dev_bps": 200,
+    "daily_mtm_stop_usd": 400
+  },
+  "kill_file": "/tmp/greenbank.kill",
+  "audit_log": "auto",
+  "manifest": "auto",
+  "live_native": {
+    "post_only": true,
+    "heartbeat_ms": 1000,
+    "record_to": "auto",
+    "account_poll_ms": 5000,
+    "account_drift_warn_usd": 10,
+    "submit_min_interval_ms": 500,
+    "markets": [
+      {
+        "symbol": "xyz:BRENTOIL",
+        "tick": 0.001,
+        "lot": 0.01,
+        "asset_idx": 110049,
+        "sz_decimals": 2,
+        "px_decimals": 3
+      }
+    ],
+    "no_trade": true
+  }
+}

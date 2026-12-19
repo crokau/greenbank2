@@ -51,6 +51,7 @@ Notebook structure
 [8]   Output: trade log, equity curve, per-day breakdown
 """
 
+from pathlib import Path
 import os
 import sys
 import warnings
@@ -68,7 +69,7 @@ import statsmodels.api as sm
 warnings.filterwarnings("ignore")
 
 SRC = "/tmp/purrdat_hype_full.csv"
-OUT = "/Users/order66/Documents/GitHub/greenbank2/results/purrdat_hype_book"
+OUT = str(Path(__file__).resolve().parents[2] / "results/purrdat_hype_book")
 os.makedirs(OUT, exist_ok=True)
 
 

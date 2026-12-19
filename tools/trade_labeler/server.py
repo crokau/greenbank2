@@ -18,7 +18,7 @@ from flask import Flask, jsonify, render_template, request, send_from_directory
 import discover
 
 ROOT = Path(__file__).resolve().parent
-CANONICAL_DIR = Path(os.environ.get("GBN_CANONICAL", "/Users/order66/Documents/GitHub/greenbank2/data/canonical"))
+CANONICAL_DIR = Path(os.environ.get("GBN_CANONICAL", str(Path(__file__).resolve().parents[2] / "data/canonical")))
 CACHE_DIR = ROOT / "cache"
 LABEL_DIR = ROOT / "labels"
 CACHE_DIR.mkdir(exist_ok=True)

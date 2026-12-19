@@ -1,30 +1,45 @@
-# Build artifacts
-build/
+# Build output and local tool settings
+/build/
+/cmake-build-*/
+CMakeUserPresets.json
 *.o
 *.a
 *.dylib
 *.so
-
-# IDE / editor
 .vscode/
 .idea/
 *.swp
 .DS_Store
-
-# Recordings / results (large binary)
-data/
-*.gbn
-*.audit
-*.params.json
-
-# Python (research layer)
 __pycache__/
 *.pyc
 .venv/
 .pytest_cache/
 
-# Secrets
+# Credentials and local configuration
 .env
 .env.*
+*.env
 !.env.example
-results/
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+/secrets/
+/configs/local/
+*.local.json
+
+# Market data, account reports and generated artifacts
+/data/
+/runs/
+/results/
+/experiments/_scratch/
+**/cache/
+*.gbn
+*.audit
+*.params.json
+*.parquet
+*.log
+*.csv.gz
+*.jsonl
+hl_directional_traders.json

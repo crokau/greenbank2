@@ -1,0 +1,96 @@
+{
+  "description": "Paper example for xyz:BRENTOIL. Order submission disabled.",
+  "venue": "hyperliquid_native",
+  "strategy": "volume_generator",
+  "seed": 42,
+  "strategy_params": {
+    "n_markets": 1,
+    "fv_halflife_ns": 200000000,
+    "trend_halflife_ns": 30000000000,
+    "theta_fade": 0.0,
+    "theta_trend": 0.0,
+    "band_delta_ticks": 150,
+    "grid_spacing_ticks": 150,
+    "grid_levels": 3,
+    "base_qty_lots": 130,
+    "participation_cap": 0.1,
+    "flow_halflife_ns": 60000000000,
+    "max_inventory_lots": 900,
+    "hard_inventory_lots": 1350,
+    "flatten_chunk_lots": 100,
+    "hard_exit_max_walks": 6,
+    "requote_period_ns": 1000000000,
+    "startup_grace_ns": 30000000000,
+    "min_trades_per_mkt": 50,
+    "quote_hour_mask": 0,
+    "winddown_hour_mask": 0,
+    "fill_cooldown_ns": 180000000000,
+    "inv_skew": 0.0,
+    "inv_size_gain": 0.5,
+    "trend_pull_bps": 8,
+    "trend_one_sided_bps": 0,
+    "hold_quotes": true,
+    "requote_band_ticks": 5,
+    "ofi_blend": 0.3,
+    "ofi_pull": 0.5,
+    "min_notional_usd_per_market": {
+      "xyz:BRENTOIL": 11
+    },
+    "live_overrides_poll_ms": 1000,
+    "fade_enabled": false,
+    "fade_tier_thresholds_usd": [
+      -30,
+      -75,
+      -150
+    ],
+    "fade_tier_size_mult": [
+      0.75,
+      0.5,
+      0.25
+    ],
+    "fade_tier_skew_mult": [
+      1.5,
+      2.5,
+      4.0
+    ],
+    "fade_tier_band_add": [
+      5,
+      15,
+      30
+    ],
+    "fade_tier_cooldown_mult": [
+      1.5,
+      2.5,
+      5.0
+    ]
+  },
+  "risk": {
+    "max_position": 900,
+    "max_orders_session": 1000000000,
+    "max_order_rate": 50,
+    "max_spread_ticks": 50,
+    "price_dev_bps": 200
+  },
+  "kill_file": "/tmp/greenbank.kill",
+  "audit_log": "auto",
+  "manifest": "auto",
+  "live_native": {
+    "post_only": true,
+    "heartbeat_ms": 1000,
+    "record_to": "auto",
+    "account_poll_ms": 5000,
+    "account_drift_warn_usd": 10,
+    "submit_min_interval_ms": 500,
+    "markets": [
+      {
+        "symbol": "xyz:BRENTOIL",
+        "tick": 0.001,
+        "lot": 0.01,
+        "asset_idx": 110049,
+        "sz_decimals": 2,
+        "px_decimals": 3
+      }
+    ],
+    "no_trade": true
+  }
+}

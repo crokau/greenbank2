@@ -1,5 +1,5 @@
 {
-  "description": "Production: 6-market kyle_basket on HL mainnet, strict caps.",
+  "description": "Dry-run basket example with strict caps.",
 
   "venue":    "hyperliquid",
   "strategy": "kyle_basket",
@@ -33,8 +33,8 @@
   "live": {
     "gateway_path":       "../GreenBank/gateway/gateway.py",
     "python":             "../GreenBank/.venv/bin/python",
-    "gateway_mode":       "live",
-    "mainnet_confirmed":  true,
+    "gateway_mode":       "dry-run",
+    "mainnet_confirmed":  false,
     "backfill_trades":    3000,
     "heartbeat_ms":       1000,
     "record_to":          "auto",

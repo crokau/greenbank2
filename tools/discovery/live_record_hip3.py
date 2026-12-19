@@ -136,7 +136,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dexes", default="vntl,xyz",
                     help="comma-separated HIP-3 dex names to subscribe to")
-    ap.add_argument("--out", default="/Users/order66/Documents/GitHub/greenbank2/data/raw/hl_live",
+    ap.add_argument("--out", default=str(Path(__file__).resolve().parents[2] / "data/raw/hl_live"),
                     help="output root; <out>/<dex>/<channel>/<date>.jsonl")
     args = ap.parse_args()
     try:

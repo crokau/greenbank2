@@ -36,6 +36,7 @@
 #   python3 tools/birdeye/collect.py \
 #       --address PreANxuXjsy2pvisWWMNB6YaJNzr7681wJJr2rHsfTh \
 #       --symbol SPACEX --chain solana \
+#       [--pair-address <POOL_ADDRESS>] \
 #       --out-dir data/raw \
 #       [--since 2026-01-01] [--until 2026-05-24] \
 #       [--api-key $BIRDEYE_API_KEY] \
@@ -72,6 +73,7 @@ import urllib.request
 
 BIRDEYE_BASE = "https://public-api.birdeye.so"
 TXS_ENDPOINT = "/defi/v3/token/txs"
+PAIR_TXS_ENDPOINT = "/defi/txs/pair"
 US_PER_SEC = 1_000_000
 
 
@@ -185,7 +187,11 @@ def row_from_birdeye(
       - price/amount can't be derived,
       - block_unix_time is missing.
     """
+    # The v3 token endpoint uses snake_case while the pool-scoped endpoint
+    # still returns the older camelCase shape.
     block_ts = item.get("block_unix_time")
+    if block_ts is None:
+        block_ts = item.get("blockUnixTime")
     if block_ts is None:
         return None
     frm = item.get("from") or {}
@@ -207,6 +213,8 @@ def row_from_birdeye(
 
     price = leg.get("price")
     amount = leg.get("ui_amount")
+    if amount is None:
+        amount = leg.get("uiAmount")
     if price is None or amount is None:
         return None
     try:
@@ -219,10 +227,10 @@ def row_from_birdeye(
 
     ts_us = int(block_ts) * US_PER_SEC
     tid = _stable_trade_id(
-        item.get("tx_hash") or "",
-        item.get("pool_id") or "",
-        int(item.get("ins_index") or 0),
-        int(item.get("inner_ins_index") or 0),
+        item.get("tx_hash") or item.get("txHash") or "",
+        item.get("pool_id") or item.get("poolId") or item.get("address") or "",
+        int(item.get("ins_index") or item.get("insIndex") or 0),
+        int(item.get("inner_ins_index") or item.get("innerInsIndex") or 0),
     )
     return TardisRow(
         exchange=exchange,
@@ -258,15 +266,16 @@ class DailyTardisWriter:
         self.by_day: dict[dt.date, list[TardisRow]] = {}
         self.seen_ids: dict[dt.date, set[int]] = {}
 
-    def add(self, row: TardisRow) -> None:
+    def add(self, row: TardisRow) -> bool:
         day = dt.datetime.fromtimestamp(
             row.timestamp_us / US_PER_SEC, tz=dt.timezone.utc
         ).date()
         ids = self.seen_ids.setdefault(day, set())
         if row.id in ids:
-            return
+            return False
         ids.add(row.id)
         self.by_day.setdefault(day, []).append(row)
+        return True
 
     def days(self) -> list[dt.date]:
         return sorted(self.by_day.keys())
@@ -327,6 +336,7 @@ class CollectConfig:
     address: str
     symbol: str
     chain: str
+    pair_address: str | None    # optional pool address; limits results to one pair
     out_dir: pathlib.Path
     api_key: str
     since_ts: int | None        # unix seconds, inclusive lower bound, or None
@@ -343,6 +353,9 @@ def collect_token(cfg: CollectConfig) -> dict[str, t.Any]:
 
     Returns a summary dict.
     """
+    if cfg.pair_address:
+        return collect_pair(cfg)
+
     exchange = f"birdeye-{cfg.chain}"
     symbol_csv = f"{cfg.symbol}USD"
     writer = DailyTardisWriter(cfg.out_dir, exchange=exchange, symbol=symbol_csv)
@@ -358,7 +371,7 @@ def collect_token(cfg: CollectConfig) -> dict[str, t.Any]:
     while True:
         if cfg.since_ts is not None and t_hi <= cfg.since_ts:
             break
-        if empty_streak >= cfg.max_empty_windows:
+        if cfg.since_ts is None and empty_streak >= cfg.max_empty_windows:
             sys.stderr.write(
                 f"stopping: {empty_streak} consecutive empty {cfg.window_seconds}s windows\n"
             )
@@ -403,6 +416,7 @@ def collect_token(cfg: CollectConfig) -> dict[str, t.Any]:
     elapsed = time.monotonic() - started_at
     summary = {
         "address": cfg.address,
+        "pair_address": cfg.pair_address,
         "symbol": cfg.symbol,
         "chain": cfg.chain,
         "files_written": [str(p) for p in written],
@@ -411,6 +425,94 @@ def collect_token(cfg: CollectConfig) -> dict[str, t.Any]:
         "elapsed_seconds": round(elapsed, 2),
     }
     return summary
+
+
+def collect_pair(cfg: CollectConfig) -> dict[str, t.Any]:
+    """Page one pool newest-first under a fixed upper-time anchor.
+
+    A moving newest-first feed is unsafe with offset pagination: trades that
+    arrive while a backfill is running shift every later page and can create
+    both duplicates and omissions. Birdeye's legacy pair feed honors
+    ``before_time`` even on tiers without access to ``seek_by_time``. Anchoring
+    the first page at ``until_ts`` freezes the result set; the client-side
+    half-open range filter remains an independent boundary check.
+    """
+    assert cfg.pair_address is not None
+    exchange = f"birdeye-{cfg.chain}"
+    symbol_csv = f"{cfg.symbol}USD"
+    writer = DailyTardisWriter(cfg.out_dir, exchange=exchange, symbol=symbol_csv)
+    limiter = RateLimiter(cfg.rps)
+    page_limit = 50
+    # Keep a 10-row overlap between adjacent offset pages. Birdeye's legacy
+    # backend can reshuffle a few records at page boundaries even under a
+    # fixed before_time anchor; overlap plus ID dedup prevents those small
+    # shifts from becoming silent omissions.
+    page_step = page_limit - 10
+    offset = 0
+    total_rows = 0
+    started_at = time.monotonic()
+
+    while True:
+        if offset + page_limit > cfg.offset_cap:
+            raise BirdeyeError(
+                "pair history hit Birdeye's 10k offset cap before reaching "
+                "the requested lower bound or end of history; no files were written"
+            )
+
+        params: dict[str, t.Any] = {
+            "address": cfg.pair_address,
+            "limit": page_limit,
+            "offset": offset,
+            "sort_type": "desc",
+            "tx_type": "swap",
+            "before_time": cfg.until_ts,
+        }
+        data = birdeye_get(
+            PAIR_TXS_ENDPOINT,
+            params,
+            api_key=cfg.api_key,
+            chain=cfg.chain,
+            limiter=limiter,
+        )
+        items = data.get("items") or []
+        oldest_ts: int | None = None
+        for it in items:
+            raw_ts = it.get("block_unix_time")
+            if raw_ts is None:
+                raw_ts = it.get("blockUnixTime")
+            if raw_ts is None:
+                continue
+            item_ts = int(raw_ts)
+            oldest_ts = item_ts if oldest_ts is None else min(oldest_ts, item_ts)
+            if item_ts >= cfg.until_ts:
+                continue
+            if cfg.since_ts is not None and item_ts < cfg.since_ts:
+                continue
+            row = row_from_birdeye(
+                it, exchange=exchange, symbol=symbol_csv,
+                queried_address=cfg.address,
+            )
+            if row is not None and writer.add(row):
+                total_rows += 1
+
+        if cfg.since_ts is not None and oldest_ts is not None and oldest_ts < cfg.since_ts:
+            break
+        if not (data.get("has_next") or data.get("hasNext")) or not items:
+            break
+        offset += page_step
+
+    written = writer.flush_all(keep_latest_day=False)
+    elapsed = time.monotonic() - started_at
+    return {
+        "address": cfg.address,
+        "pair_address": cfg.pair_address,
+        "symbol": cfg.symbol,
+        "chain": cfg.chain,
+        "files_written": [str(p) for p in written],
+        "rows_total": total_rows,
+        "windows_at_cap": 0,
+        "elapsed_seconds": round(elapsed, 2),
+    }
 
 
 _FLUSH_EVERY = 200_000   # rows kept in memory before flushing completed days
@@ -435,8 +537,9 @@ def _drain_window(
     """
     offset = 0
     kept = 0
+    page_limit = cfg.page_limit
     while True:
-        if offset + cfg.page_limit > cfg.offset_cap:
+        if offset + page_limit > cfg.offset_cap:
             # We've drained 10k from this window but the API says there's
             # more. Caller will halve and retry.
             return kept, True
@@ -444,7 +547,7 @@ def _drain_window(
             TXS_ENDPOINT,
             {
                 "address": cfg.address,
-                "limit": cfg.page_limit,
+                "limit": page_limit,
                 "offset": offset,
                 "sort_type": "desc",
                 "before_time": t_hi,
@@ -456,18 +559,29 @@ def _drain_window(
         )
         items = data.get("items") or []
         for it in items:
+            raw_ts = it.get("block_unix_time")
+            if raw_ts is None:
+                raw_ts = it.get("blockUnixTime")
+            if raw_ts is None:
+                continue
+            item_ts = int(raw_ts)
+            if item_ts < t_lo or item_ts >= t_hi:
+                continue
+            if cfg.pair_address:
+                pool_id = it.get("pool_id") or it.get("poolId") or it.get("address")
+                if pool_id != cfg.pair_address:
+                    continue
             row = row_from_birdeye(
                 it, exchange=exchange, symbol=symbol_csv,
                 queried_address=cfg.address,
             )
-            if row is not None:
-                writer.add(row)
+            if row is not None and writer.add(row):
                 kept += 1
-        if not data.get("has_next"):
+        if not (data.get("has_next") or data.get("hasNext")):
             return kept, False
         if not items:
             return kept, False
-        offset += cfg.page_limit
+        offset += page_limit
 
 
 # ---------------------------------------------------------------------------
@@ -546,6 +660,8 @@ def main(argv: list[str]) -> int:
     p.add_argument("--address", help="token contract address")
     p.add_argument("--symbol", help="ticker (e.g. SPACEX) — appended with 'USD'")
     p.add_argument("--tokens", help="JSON file: list of {address,symbol} objects")
+    p.add_argument("--pair-address",
+                   help="DEX pool address; use Birdeye's pair feed instead of all token swaps")
     p.add_argument("--chain", default="solana")
     p.add_argument("--out-dir", default="data/raw")
     p.add_argument("--since", default=None,
@@ -595,6 +711,7 @@ def main(argv: list[str]) -> int:
             address=addr,
             symbol=sym,
             chain=args.chain,
+            pair_address=args.pair_address,
             out_dir=out_dir,
             api_key=args.api_key,
             since_ts=since_ts,

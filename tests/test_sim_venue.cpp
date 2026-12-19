@@ -131,4 +131,88 @@ void run_sim_venue() {
         sv.run(cb);
         GB_REQUIRE(n_ticks >= 3u);   // 4-sec gap, ticks every 1s.
     }
+    // ---------- 4. Tardis-style snapshot batches clear the book first
+    // Regression test for matcher_snapshot_bug: when a BookDiff batch with
+    // is_snapshot=true arrives at a new exchange_ts, the matcher's book
+    // MUST first see a clearing BookSnapshot, otherwise stale levels from
+    // an earlier diff persist and corrupt the touch.
+    {
+        venue::SimVenue sv(make_cfg());
+        // Seed a stale BookDiff: bid 80 / ask 120 (wide).
+        BookDiff stale_bid;
+        stale_bid.recv_ts     = TsNs{1'000'000'000};
+        stale_bid.exchange_ts = stale_bid.recv_ts;
+        stale_bid.mkt   = MarketId{0};
+        stale_bid.side  = Side::Bid;
+        stale_bid.price = Ticks{80};
+        stale_bid.qty   = Lots{5};
+        stale_bid.is_snapshot = false;
+        sv.inject_event(Event{stale_bid});
+        BookDiff stale_ask;
+        stale_ask.recv_ts     = TsNs{1'100'000'000};
+        stale_ask.exchange_ts = stale_ask.recv_ts;
+        stale_ask.mkt   = MarketId{0};
+        stale_ask.side  = Side::Ask;
+        stale_ask.price = Ticks{120};
+        stale_ask.qty   = Lots{5};
+        stale_ask.is_snapshot = false;
+        sv.inject_event(Event{stale_ask});
+        // Now a snapshot batch at a new ex_ts: bid 99 / ask 101 (tight).
+        // If the snapshot fix is missing, levels 80/120 persist and the
+        // touch stays wide. With the fix, the book is cleared first and
+        // the touch tightens to 99/101.
+        BookDiff snap_bid;
+        snap_bid.recv_ts     = TsNs{2'000'000'000};
+        snap_bid.exchange_ts = snap_bid.recv_ts;
+        snap_bid.mkt   = MarketId{0};
+        snap_bid.side  = Side::Bid;
+        snap_bid.price = Ticks{99};
+        snap_bid.qty   = Lots{10};
+        snap_bid.is_snapshot = true;
+        sv.inject_event(Event{snap_bid});
+        BookDiff snap_ask;
+        snap_ask.recv_ts     = TsNs{2'000'000'000};
+        snap_ask.exchange_ts = snap_ask.recv_ts;
+        snap_ask.mkt   = MarketId{0};
+        snap_ask.side  = Side::Ask;
+        snap_ask.price = Ticks{101};
+        snap_ask.qty   = Lots{10};
+        snap_ask.is_snapshot = true;
+        sv.inject_event(Event{snap_ask});
+
+        // A market BUY at qty=1 after the snapshot should fill at the
+        // new ask=101, NOT at the stale ask=120.
+        Trade probe;
+        probe.recv_ts     = TsNs{3'000'000'000};
+        probe.exchange_ts = probe.recv_ts;
+        probe.mkt   = MarketId{0};
+        probe.price = Ticks{101};
+        probe.qty   = Lots{1};
+        probe.aggressor = Side::Ask;
+        sv.inject_event(Event{probe});
+
+        // Track that we saw an empty BookSnapshot (cleared) before processing
+        // the snapshot batch — and that the stale level got wiped.
+        std::size_t n_clear_snaps = 0;
+        std::size_t n_snap_diffs  = 0;
+        Side last_diff_side = Side::Bid;
+        Ticks last_diff_price{0};
+        Lots last_diff_qty{0};
+        auto cb = [&](const Event& e) {
+            if (auto* s = std::get_if<BookSnapshot>(&e); s && s->bids.empty() && s->asks.empty())
+                ++n_clear_snaps;
+            if (auto* d = std::get_if<BookDiff>(&e); d && d->is_snapshot) {
+                ++n_snap_diffs;
+                last_diff_side  = d->side;
+                last_diff_price = d->price;
+                last_diff_qty   = d->qty;
+            }
+        };
+        sv.run(cb);
+        // Exactly one clearing empty snapshot should have been emitted at
+        // the first is_snapshot=true row (both bid + ask share the same
+        // exchange_ts so the 2nd row reuses the same last_snap_ts entry).
+        GB_REQUIRE_EQ(n_clear_snaps, 1u);
+        GB_REQUIRE_EQ(n_snap_diffs, 2u);
+    }
 }

@@ -55,6 +55,10 @@ public:
     bool connected() const noexcept { return connected_; }
     const std::string& last_error() const noexcept { return err_; }
 
+    // App-level keepalive payload sent on idle recv-timeout. Defaults to
+    // HL's `{"method":"ping"}`; RISEx uses `{"op":"ping"}`.
+    void set_keepalive_payload(std::string s) { keepalive_payload_ = std::move(s); }
+
 private:
     bool send_frame(std::uint8_t opcode, const std::uint8_t* data, std::size_t len);
     bool recv_frame(std::uint8_t& opcode, std::string& payload);
@@ -67,6 +71,7 @@ private:
     std::string                   err_;
     bool                          timed_out_ = false;             // last read hit the socket recv timeout
     bool                          frame_boundary_timeout_ = false; // idle timeout AT a frame boundary (safe to keepalive)
+    std::string                   keepalive_payload_ = R"({"method":"ping"})";
 };
 
 } // namespace gb::venue::ws

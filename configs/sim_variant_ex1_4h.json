@@ -1,0 +1,95 @@
+{
+  "description": "Simulation for xyz:SILVER, xyz:BRENTOIL from 2026-03-04 to 2026-05-28.",
+  "venue": "sim",
+  "strategy": "volume_generator",
+  "seed": 42,
+  "strategy_params": {
+    "n_markets": 2,
+    "fv_halflife_ns": 200000000,
+    "trend_halflife_ns": 30000000000,
+    "theta_fade": 0.0,
+    "theta_trend": 0.0,
+    "band_delta_ticks": 50,
+    "grid_spacing_ticks": 50,
+    "grid_levels": 2,
+    "base_qty_lots": 130,
+    "participation_cap": 0.1,
+    "flow_halflife_ns": 60000000000,
+    "max_inventory_lots": 900,
+    "hard_inventory_lots": 1350,
+    "flatten_chunk_lots": 100,
+    "hard_exit_max_walks": 6,
+    "requote_period_ns": 10000000000,
+    "startup_grace_ns": 30000000000,
+    "min_trades_per_mkt": 50,
+    "quote_hour_mask": 0,
+    "winddown_hour_mask": 0,
+    "fill_cooldown_ns": 180000000000,
+    "inv_skew": 0.0,
+    "inv_size_gain": 0.5,
+    "trend_pull_bps": 8,
+    "trend_one_sided_bps": 0,
+    "hold_quotes": true,
+    "requote_band_ticks": 5,
+    "ofi_blend": 0.3,
+    "ofi_pull": 0.5,
+    "band_delta_ticks_per_market": {
+      "xyz:SILVER": 40,
+      "xyz:BRENTOIL": 150
+    },
+    "grid_spacing_ticks_per_market": {
+      "xyz:SILVER": 40,
+      "xyz:BRENTOIL": 150
+    }
+  },
+  "risk": {
+    "max_position": 900,
+    "max_daily_loss": 1000000000.0,
+    "max_notional_today": 10000000000.0,
+    "max_orders_session": 1000000000,
+    "max_order_rate": 50,
+    "max_spread_ticks": 50,
+    "price_dev_bps": 200
+  },
+  "starting_balance": {
+    "cash_usd": 3000
+  },
+  "kill_file": "/tmp/greenbank.kill",
+  "audit_log": "/tmp/sim_variant_ex1_4h.audit",
+  "manifest": "/tmp/sim_variant_ex1_4h.params.json",
+  "summary": "data/results/sim_variant_ex1_4h_summary.json",
+  "sim": {
+    "tardis_exchange": "hyperliquid",
+    "date_start": "2026-03-04",
+    "date_end": "2026-05-28",
+    "raw_dir": "data/raw",
+    "data_dir": "data/canonical/rb_full",
+    "direct_canonical": true,
+    "synthesize_book_from_trades": false,
+    "funding": {
+      "rate_8h_default": 0.0
+    },
+    "latency": {
+      "md_ns": 100000000,
+      "place_ns": 1500000000,
+      "cancel_ns": 1500000000,
+      "fill_ns": 100000000
+    },
+    "markets": [
+      {
+        "symbol": "xyz:SILVER",
+        "tick": 0.001,
+        "lot": 0.01,
+        "maker_bps": 1.0,
+        "taker_bps": 3.5
+      },
+      {
+        "symbol": "xyz:BRENTOIL",
+        "tick": 0.001,
+        "lot": 0.01,
+        "maker_bps": 1.0,
+        "taker_bps": 3.5
+      }
+    ]
+  }
+}

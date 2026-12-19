@@ -40,8 +40,11 @@ int md_collect_main(int argc, char** argv);   // apps/md_collect.cpp
 #include "../strategies/momentum_solo.hpp"
 #include "../strategies/safety.hpp"
 #include "../strategies/volume_generator.hpp"
+#include "../strategies/volume_generator_rise.hpp"
 #include "../venue/binance_venue.hpp"
 #include "../venue/hl_native_venue.hpp"
+#include "../venue/hl_price_watch.hpp"
+#include "../venue/risex_native_venue.hpp"
 #include "../venue/hl_venue.hpp"
 #include "../venue/matcher.hpp"
 #include "../venue/sim_venue.hpp"
@@ -203,16 +206,88 @@ struct Flags {
     long long   vg_skip_dow_mask       = 0;
     long long   vg_winddown_hour_mask  = 0;
     long long   vg_hard_inventory_lots = 0;
+    long long   vg_flatten_chunk_lots   = 0;
+    std::string vg_live_overrides_path  = "";
+    long long   vg_live_overrides_poll_ms = 1000;
+    // Fade tiers (Jane St "increase fade on losing days"). Off by default.
+    bool        vg_fade_enabled         = false;
+    long long   vg_fade_override_tier   = -1;
+    std::string vg_fade_thresholds_csv  = "";   // 3 vals: tier1/tier2/tier3 daily PnL USD triggers (negative)
+    std::string vg_fade_size_mult_csv   = "";
+    std::string vg_fade_skew_mult_csv   = "";
+    std::string vg_fade_band_add_csv    = "";
+    std::string vg_fade_cooldown_mult_csv = "";
+    // Per-market overrides (CSV parallel to --markets). Empty = use scalar.
+    std::string vg_band_per_market         = "";
+    std::string vg_grid_spacing_per_market = "";
+    std::string vg_base_qty_per_market     = "";
+    std::string vg_min_notional_per_market = "";
     double      vg_winddown_size_gain_mult = 2.0;
     double      vg_winddown_participation_mult = 0.5;
     long long   vg_fill_cooldown_ns    = 0;
     double      vg_inv_skew            = 0.0;
+    double      vg_dir_pref            = 0.0;
     double      vg_inv_size_gain       = 0.0;
     double      vg_trend_pull_bps      = 0.0;
     double      vg_trend_one_sided_bps = 0.0;
     bool        vg_hold_quotes         = false;
+    long long   vg_requote_band_ticks  = 0;
+    long long   vg_hard_exit_max_walks = 0;
     double      vg_ofi_blend           = 0.0;
     double      vg_ofi_pull            = 0.0;
+
+    // ---- per-market rolling-PnL adaptive sizing (#A8). Defaults mirror the
+    // strategy Params defaults so the unconditional build-site assignments are
+    // a no-op when the operator doesn't pass the flags. ----
+    bool        vg_pnl_size_enabled    = false;
+    double      vg_pnl_size_gain       = 0.0;
+    long long   vg_pnl_size_fast_hl_ns = 7200000000000LL;
+    long long   vg_pnl_size_slow_hl_ns = 43200000000000LL;
+    double      vg_pnl_size_ref_usd    = 50.0;
+    double      vg_pnl_size_mult_min   = 0.25;
+    double      vg_pnl_size_mult_max   = 3.0;
+
+    // ---- time-of-week + vol band regime (#A10). Defaults mirror the strategy
+    // Params so the unconditional build-site assignment is a no-op when unset. ----
+    bool        vg_band_regime_enabled = false;
+    bool        vg_band_hour_schedule_off = false;
+    double      vg_band_vol_ref        = 200.0;
+    double      vg_band_vol_clamp_lo   = 0.6;
+    double      vg_band_vol_clamp_hi   = 1.6;
+    double      vg_band_regime_mult_min = 0.4;
+    double      vg_band_regime_mult_max = 2.5;
+
+    // ---- adaptive displacement back-off gate (#A13). Defaults mirror strategy
+    // Params so the unconditional build-site assignment is a no-op when unset. ----
+    bool        vg_disp_gate_enabled      = false;
+    double      vg_disp_anchor_halflife_ns = 1.8e12;
+    double      vg_disp_typ_halflife_ns    = 1.8e12;
+    double      vg_disp_ratio_thresh       = 3.0;
+    double      vg_disp_gain               = 1.0;
+    double      vg_disp_mult_max           = 4.0;
+    double      vg_disp_recover_per_sec    = 0.0015;
+    double      vg_disp_persist_ns         = 0.0;
+
+    // ---- vol-adaptive requote cadence (#A11). Defaults mirror strategy. ----
+    bool        vg_requote_vol_enabled  = false;
+    long long   vg_requote_period_min_ns = 1000000000LL;
+    long long   vg_requote_period_max_ns = 30000000000LL;
+    double      vg_requote_vol_ref       = 200.0;
+
+    // ---- take-profit-via-taker (#A12). Defaults mirror strategy. ----
+    bool        vg_tp_taker_enabled    = false;
+    double      vg_tp_take_profit_bps  = 15.0;
+    long long   vg_tp_min_inv_lots     = 1;
+    long long   vg_tp_chunk_lots       = 0;
+    long long   vg_tp_cooldown_ns      = 1000000000LL;
+
+    // ---- HL cross-venue defence (volume_generator_rise only) -------------
+    bool         vg_hl_pull_enabled       = false;
+    std::string  vg_hl_coin               = "BTC";
+    double       vg_hl_divergence_bps     = 8.0;
+    long long    vg_hl_pull_hold_ns       = 2'000'000'000LL;
+    long long    vg_hl_basis_halflife_ns  = 60'000'000'000LL;
+    long long    vg_hl_basis_warmup_ns    = 30'000'000'000LL;
 
     // Live-venue flags (Python-gateway path).
     std::string markets        = "";       // comma-separated symbols
@@ -230,6 +305,17 @@ struct Flags {
     bool        native_testnet      = false;
     bool        native_no_trade     = false;   // paper mode: sign+log, never POST
     bool        native_post_only    = false;   // limit orders use ALO (post-only)
+    long long   native_account_poll_ms      = 0;     // 0 = disabled
+    double      native_account_drift_warn_usd = 10.0;
+    long long   native_submit_min_interval_ms = 0;   // 0 = disabled, 500 = ≤2/s
+    std::string native_builder_address  = "";        // HL builder code (#A9); "" = off
+    long long   native_builder_fee_bps10 = 0;        // tenths of a bp; 25 = 2.5 bps
+
+    // Native-RISEx venue flags.
+    std::string risex_market_ids    = "";   // csv of RISEx numeric market_ids (parallel to markets)
+    std::string risex_priv_env      = "RISEX_SIGNER_PRIV";
+    std::string risex_addr_env      = "RISEX_SIGNER_ADDR";
+    std::string risex_account_env   = "RISEX_ACCOUNT";
 
     // ---- Safety strategy extras (volume_generator + hard overlays). ----
     double      safety_daily_mtm_stop_usd      = 0.0;
@@ -251,6 +337,20 @@ inline std::vector<std::string> split_csv(std::string_view s) {
 }
 
 bool match(std::string_view a, std::string_view b) noexcept { return a == b; }
+
+// Apply a CSV of per-market values to a fixed-size array on
+// strategies::VolumeGenerator::Params (or anything else with the same shape).
+// Empty CSV → no-op (scalar fallback in the strategy stays in effect).
+// Empty cell → 0 (also falls back to scalar in the strategy).
+template <class Arr, class Conv>
+inline void fill_per_market(Arr& dst, const std::string& csv, Conv conv) {
+    if (csv.empty()) return;
+    const auto items = split_csv(csv);
+    for (std::size_t i = 0; i < items.size() && i < dst.size(); ++i) {
+        if (items[i].empty()) { dst[i] = {}; continue; }
+        dst[i] = conv(items[i].c_str());
+    }
+}
 
 void usage() {
     std::fprintf(stderr,
@@ -426,6 +526,20 @@ bool parse_flags(int argc, char** argv, int start, Flags& f) {
         else if (match(a, "--vg-skip-dow-mask"))    { auto v = need(a); if (!v) return false; f.vg_skip_dow_mask   = std::atoll(v); }
         else if (match(a, "--vg-winddown-hour-mask")) { auto v = need(a); if (!v) return false; f.vg_winddown_hour_mask = std::atoll(v); }
         else if (match(a, "--vg-hard-inventory-lots")) { auto v = need(a); if (!v) return false; f.vg_hard_inventory_lots = std::atoll(v); }
+        else if (match(a, "--vg-flatten-chunk-lots")) { auto v = need(a); if (!v) return false; f.vg_flatten_chunk_lots = std::atoll(v); }
+        else if (match(a, "--vg-live-overrides"))     { auto v = need(a); if (!v) return false; f.vg_live_overrides_path = v; }
+        else if (match(a, "--vg-live-overrides-poll-ms")) { auto v = need(a); if (!v) return false; f.vg_live_overrides_poll_ms = std::atoll(v); }
+        else if (match(a, "--vg-fade"))                 { f.vg_fade_enabled = true; }
+        else if (match(a, "--vg-fade-override-tier"))   { auto v = need(a); if (!v) return false; f.vg_fade_override_tier = std::atoll(v); }
+        else if (match(a, "--vg-fade-thresholds-usd"))  { auto v = need(a); if (!v) return false; f.vg_fade_thresholds_csv = v; }
+        else if (match(a, "--vg-fade-size-mult"))       { auto v = need(a); if (!v) return false; f.vg_fade_size_mult_csv = v; }
+        else if (match(a, "--vg-fade-skew-mult"))       { auto v = need(a); if (!v) return false; f.vg_fade_skew_mult_csv = v; }
+        else if (match(a, "--vg-fade-band-add"))        { auto v = need(a); if (!v) return false; f.vg_fade_band_add_csv = v; }
+        else if (match(a, "--vg-fade-cooldown-mult"))   { auto v = need(a); if (!v) return false; f.vg_fade_cooldown_mult_csv = v; }
+        else if (match(a, "--vg-band-per-market"))    { auto v = need(a); if (!v) return false; f.vg_band_per_market = v; }
+        else if (match(a, "--vg-grid-spacing-per-market")) { auto v = need(a); if (!v) return false; f.vg_grid_spacing_per_market = v; }
+        else if (match(a, "--vg-base-qty-per-market")) { auto v = need(a); if (!v) return false; f.vg_base_qty_per_market = v; }
+        else if (match(a, "--vg-min-notional-per-market")) { auto v = need(a); if (!v) return false; f.vg_min_notional_per_market = v; }
         else if (match(a, "--safety-daily-mtm-stop-usd"))   { auto v = need(a); if (!v) return false; f.safety_daily_mtm_stop_usd      = std::atof(v); }
         else if (match(a, "--safety-velocity-trigger-bps")) { auto v = need(a); if (!v) return false; f.safety_velocity_trigger_bps    = std::atof(v); }
         else if (match(a, "--safety-velocity-window-ns"))   { auto v = need(a); if (!v) return false; f.safety_velocity_window_ns      = std::atoll(v); }
@@ -435,12 +549,52 @@ bool parse_flags(int argc, char** argv, int start, Flags& f) {
         else if (match(a, "--vg-winddown-participation-mult")) { auto v = need(a); if (!v) return false; f.vg_winddown_participation_mult = std::atof(v); }
         else if (match(a, "--vg-fill-cooldown-ns")) { auto v = need(a); if (!v) return false; f.vg_fill_cooldown_ns  = std::atoll(v); }
         else if (match(a, "--vg-inv-skew"))         { auto v = need(a); if (!v) return false; f.vg_inv_skew          = std::atof(v); }
+        else if (match(a, "--vg-dir-pref"))         { auto v = need(a); if (!v) return false; f.vg_dir_pref          = std::atof(v); }
         else if (match(a, "--vg-inv-size-gain"))    { auto v = need(a); if (!v) return false; f.vg_inv_size_gain     = std::atof(v); }
         else if (match(a, "--vg-trend-pull-bps"))   { auto v = need(a); if (!v) return false; f.vg_trend_pull_bps    = std::atof(v); }
         else if (match(a, "--vg-trend-one-sided-bps")){auto v = need(a); if (!v) return false; f.vg_trend_one_sided_bps = std::atof(v); }
         else if (match(a, "--vg-hold-quotes"))      { f.vg_hold_quotes = true; }
+        else if (match(a, "--vg-requote-band-ticks")){auto v = need(a); if (!v) return false; f.vg_requote_band_ticks = std::atoll(v); }
+        else if (match(a, "--vg-hard-exit-max-walks")){auto v = need(a); if (!v) return false; f.vg_hard_exit_max_walks = std::atoll(v); }
         else if (match(a, "--vg-ofi-blend"))        { auto v = need(a); if (!v) return false; f.vg_ofi_blend = std::atof(v); }
         else if (match(a, "--vg-ofi-pull"))         { auto v = need(a); if (!v) return false; f.vg_ofi_pull  = std::atof(v); }
+        else if (match(a, "--vg-pnl-size"))             { f.vg_pnl_size_enabled = true; }
+        else if (match(a, "--vg-pnl-size-gain"))        { auto v = need(a); if (!v) return false; f.vg_pnl_size_gain = std::atof(v); }
+        else if (match(a, "--vg-pnl-size-fast-hl-ns"))  { auto v = need(a); if (!v) return false; f.vg_pnl_size_fast_hl_ns = std::atoll(v); }
+        else if (match(a, "--vg-pnl-size-slow-hl-ns"))  { auto v = need(a); if (!v) return false; f.vg_pnl_size_slow_hl_ns = std::atoll(v); }
+        else if (match(a, "--vg-pnl-size-ref-usd"))     { auto v = need(a); if (!v) return false; f.vg_pnl_size_ref_usd = std::atof(v); }
+        else if (match(a, "--vg-pnl-size-mult-min"))    { auto v = need(a); if (!v) return false; f.vg_pnl_size_mult_min = std::atof(v); }
+        else if (match(a, "--vg-pnl-size-mult-max"))    { auto v = need(a); if (!v) return false; f.vg_pnl_size_mult_max = std::atof(v); }
+        else if (match(a, "--vg-band-regime"))          { f.vg_band_regime_enabled = true; }
+        else if (match(a, "--vg-band-hour-schedule-off")) { f.vg_band_hour_schedule_off = true; }
+        else if (match(a, "--vg-band-vol-ref"))         { auto v = need(a); if (!v) return false; f.vg_band_vol_ref = std::atof(v); }
+        else if (match(a, "--vg-band-vol-clamp-lo"))    { auto v = need(a); if (!v) return false; f.vg_band_vol_clamp_lo = std::atof(v); }
+        else if (match(a, "--vg-band-vol-clamp-hi"))    { auto v = need(a); if (!v) return false; f.vg_band_vol_clamp_hi = std::atof(v); }
+        else if (match(a, "--vg-band-regime-mult-min")) { auto v = need(a); if (!v) return false; f.vg_band_regime_mult_min = std::atof(v); }
+        else if (match(a, "--vg-band-regime-mult-max")) { auto v = need(a); if (!v) return false; f.vg_band_regime_mult_max = std::atof(v); }
+        else if (match(a, "--vg-disp-gate"))            { f.vg_disp_gate_enabled = true; }
+        else if (match(a, "--vg-disp-anchor-hl-ns"))    { auto v = need(a); if (!v) return false; f.vg_disp_anchor_halflife_ns = std::atof(v); }
+        else if (match(a, "--vg-disp-typ-hl-ns"))       { auto v = need(a); if (!v) return false; f.vg_disp_typ_halflife_ns = std::atof(v); }
+        else if (match(a, "--vg-disp-ratio-thresh"))    { auto v = need(a); if (!v) return false; f.vg_disp_ratio_thresh = std::atof(v); }
+        else if (match(a, "--vg-disp-gain"))            { auto v = need(a); if (!v) return false; f.vg_disp_gain = std::atof(v); }
+        else if (match(a, "--vg-disp-mult-max"))        { auto v = need(a); if (!v) return false; f.vg_disp_mult_max = std::atof(v); }
+        else if (match(a, "--vg-disp-recover-per-sec")) { auto v = need(a); if (!v) return false; f.vg_disp_recover_per_sec = std::atof(v); }
+        else if (match(a, "--vg-disp-persist-ns"))      { auto v = need(a); if (!v) return false; f.vg_disp_persist_ns = std::atof(v); }
+        else if (match(a, "--vg-requote-vol"))          { f.vg_requote_vol_enabled = true; }
+        else if (match(a, "--vg-requote-period-min-ns")){ auto v = need(a); if (!v) return false; f.vg_requote_period_min_ns = std::atoll(v); }
+        else if (match(a, "--vg-requote-period-max-ns")){ auto v = need(a); if (!v) return false; f.vg_requote_period_max_ns = std::atoll(v); }
+        else if (match(a, "--vg-requote-vol-ref"))      { auto v = need(a); if (!v) return false; f.vg_requote_vol_ref = std::atof(v); }
+        else if (match(a, "--vg-tp-taker"))             { f.vg_tp_taker_enabled = true; }
+        else if (match(a, "--vg-tp-take-profit-bps"))   { auto v = need(a); if (!v) return false; f.vg_tp_take_profit_bps = std::atof(v); }
+        else if (match(a, "--vg-tp-min-inv-lots"))      { auto v = need(a); if (!v) return false; f.vg_tp_min_inv_lots = std::atoll(v); }
+        else if (match(a, "--vg-tp-chunk-lots"))        { auto v = need(a); if (!v) return false; f.vg_tp_chunk_lots = std::atoll(v); }
+        else if (match(a, "--vg-tp-cooldown-ns"))       { auto v = need(a); if (!v) return false; f.vg_tp_cooldown_ns = std::atoll(v); }
+        else if (match(a, "--vg-hl-pull"))          { f.vg_hl_pull_enabled = true; }
+        else if (match(a, "--vg-hl-coin"))          { auto v = need(a); if (!v) return false; f.vg_hl_coin = v; }
+        else if (match(a, "--vg-hl-divergence-bps")){ auto v = need(a); if (!v) return false; f.vg_hl_divergence_bps = std::atof(v); }
+        else if (match(a, "--vg-hl-pull-hold-ns"))  { auto v = need(a); if (!v) return false; f.vg_hl_pull_hold_ns   = std::atoll(v); }
+        else if (match(a, "--vg-hl-basis-halflife-ns")){auto v = need(a); if (!v) return false; f.vg_hl_basis_halflife_ns = std::atoll(v); }
+        else if (match(a, "--vg-hl-basis-warmup-ns")){ auto v = need(a); if (!v) return false; f.vg_hl_basis_warmup_ns   = std::atoll(v); }
         // Native HL
         else if (match(a, "--native-asset-idxs")) { auto v = need(a); if (!v) return false; f.native_asset_idxs  = v; }
         else if (match(a, "--native-sz-decimals")){ auto v = need(a); if (!v) return false; f.native_sz_decimals = v; }
@@ -450,6 +604,15 @@ bool parse_flags(int argc, char** argv, int start, Flags& f) {
         else if (match(a, "--native-testnet"))    { f.native_testnet = true; }
         else if (match(a, "--native-no-trade"))   { f.native_no_trade = true; }
         else if (match(a, "--native-post-only"))  { f.native_post_only = true; }
+        else if (match(a, "--native-account-poll-ms")) { auto v = need(a); if (!v) return false; f.native_account_poll_ms = std::atoll(v); }
+        else if (match(a, "--native-account-drift-warn-usd")) { auto v = need(a); if (!v) return false; f.native_account_drift_warn_usd = std::atof(v); }
+        else if (match(a, "--native-submit-min-interval-ms")) { auto v = need(a); if (!v) return false; f.native_submit_min_interval_ms = std::atoll(v); }
+        else if (match(a, "--native-builder-address")) { auto v = need(a); if (!v) return false; f.native_builder_address = v; }
+        else if (match(a, "--native-builder-fee-bps10")) { auto v = need(a); if (!v) return false; f.native_builder_fee_bps10 = std::atoll(v); }
+        else if (match(a, "--risex-market-ids"))  { auto v = need(a); if (!v) return false; f.risex_market_ids  = v; }
+        else if (match(a, "--risex-priv-env"))    { auto v = need(a); if (!v) return false; f.risex_priv_env    = v; }
+        else if (match(a, "--risex-addr-env"))    { auto v = need(a); if (!v) return false; f.risex_addr_env    = v; }
+        else if (match(a, "--risex-account-env")) { auto v = need(a); if (!v) return false; f.risex_account_env = v; }
         else if (match(a, "--help") || match(a, "-h")) { usage(); std::exit(0); }
         else { std::fprintf(stderr, "unknown flag: %s\n", argv[i]); return false; }
     }
@@ -508,13 +671,23 @@ void apply_market_specs(P& poms, const Flags& f) {
     if (!f.starting_positions.empty()) {
         auto items = split_csv(f.starting_positions);
         for (const auto& it : items) {
-            // Format: "<market_idx>:<lots>", e.g. "0:500" = 500 lots on market 0.
-            const auto colon = it.find(':');
-            if (colon == std::string::npos) continue;
+            // Format: "<market_idx>:<lots>[:<entry_px>]". The optional entry
+            // price is supplied by the live boot-seed (run_hyperliquid_native)
+            // so POMS books the cost basis; sim seeds omit it (basis-free).
+            const auto c1 = it.find(':');
+            if (c1 == std::string::npos) continue;
             const std::uint32_t idx = static_cast<std::uint32_t>(
-                std::atoi(it.substr(0, colon).c_str()));
-            const long long qty = std::atoll(it.substr(colon + 1).c_str());
-            poms.set_starting_position(MarketId{idx}, Lots{qty});
+                std::atoi(it.substr(0, c1).c_str()));
+            const auto c2 = it.find(':', c1 + 1);
+            long long qty   = 0;
+            double    entry = 0.0;
+            if (c2 == std::string::npos) {
+                qty = std::atoll(it.substr(c1 + 1).c_str());
+            } else {
+                qty   = std::atoll(it.substr(c1 + 1, c2 - c1 - 1).c_str());
+                entry = std::atof(it.substr(c2 + 1).c_str());
+            }
+            poms.set_starting_position(MarketId{idx}, Lots{qty}, entry);
         }
     }
 }
@@ -611,6 +784,120 @@ int run_live_volgen(Venue& vn, const Flags& f, gb::AuditLog& audit) {
     sp.skip_dow_mask      = static_cast<std::uint8_t>(f.vg_skip_dow_mask);
     sp.winddown_hour_mask = static_cast<std::uint32_t>(f.vg_winddown_hour_mask);
     sp.hard_inventory_lots = f.vg_hard_inventory_lots;
+    sp.flatten_chunk_lots = f.vg_flatten_chunk_lots;
+    sp.live_overrides_poll_ns = f.vg_live_overrides_poll_ms * 1'000'000LL;
+    fill_per_market(sp.band_delta_ticks_per_market,    f.vg_band_per_market,         [](const char* s){ return std::atoll(s); });
+    fill_per_market(sp.grid_spacing_ticks_per_market,  f.vg_grid_spacing_per_market, [](const char* s){ return std::atoll(s); });
+    fill_per_market(sp.base_qty_lots_per_market,       f.vg_base_qty_per_market,     [](const char* s){ return std::atof(s); });
+    fill_per_market(sp.min_notional_usd_per_market,    f.vg_min_notional_per_market, [](const char* s){ return std::atof(s); });
+    sp.winddown_size_gain_mult = f.vg_winddown_size_gain_mult;
+    sp.winddown_participation_mult = f.vg_winddown_participation_mult;
+    sp.fill_cooldown_ns   = f.vg_fill_cooldown_ns;
+    sp.inv_skew           = f.vg_inv_skew;
+    sp.dir_pref           = f.vg_dir_pref;
+    sp.inv_size_gain      = f.vg_inv_size_gain;
+    sp.trend_pull_bps     = f.vg_trend_pull_bps;
+    sp.trend_one_sided_bps = f.vg_trend_one_sided_bps;
+    sp.hold_quotes        = f.vg_hold_quotes;
+    sp.requote_band_ticks = f.vg_requote_band_ticks;
+    sp.hard_exit_max_walks = f.vg_hard_exit_max_walks;
+    sp.ofi_blend          = f.vg_ofi_blend;
+    sp.ofi_pull           = f.vg_ofi_pull;
+    sp.pnl_size_enabled          = f.vg_pnl_size_enabled;
+    sp.pnl_size_gain             = f.vg_pnl_size_gain;
+    sp.pnl_size_fast_halflife_ns = f.vg_pnl_size_fast_hl_ns;
+    sp.pnl_size_slow_halflife_ns = f.vg_pnl_size_slow_hl_ns;
+    sp.pnl_size_ref_usd          = f.vg_pnl_size_ref_usd;
+    sp.pnl_size_mult_min         = f.vg_pnl_size_mult_min;
+    sp.pnl_size_mult_max         = f.vg_pnl_size_mult_max;
+    sp.band_regime_enabled       = f.vg_band_regime_enabled;
+    sp.band_hour_schedule_off    = f.vg_band_hour_schedule_off;
+    sp.band_vol_ref              = f.vg_band_vol_ref;
+    sp.band_vol_clamp_lo         = f.vg_band_vol_clamp_lo;
+    sp.band_vol_clamp_hi         = f.vg_band_vol_clamp_hi;
+    sp.band_regime_mult_min      = f.vg_band_regime_mult_min;
+    sp.band_regime_mult_max      = f.vg_band_regime_mult_max;
+    sp.disp_gate_enabled         = f.vg_disp_gate_enabled;
+    sp.disp_anchor_halflife_ns   = f.vg_disp_anchor_halflife_ns;
+    sp.disp_typ_halflife_ns      = f.vg_disp_typ_halflife_ns;
+    sp.disp_ratio_thresh         = f.vg_disp_ratio_thresh;
+    sp.disp_gain                 = f.vg_disp_gain;
+    sp.disp_mult_max             = f.vg_disp_mult_max;
+    sp.disp_recover_per_sec      = f.vg_disp_recover_per_sec;
+    sp.disp_persist_ns           = f.vg_disp_persist_ns;
+    sp.requote_vol_enabled       = f.vg_requote_vol_enabled;
+    sp.requote_period_min_ns     = f.vg_requote_period_min_ns;
+    sp.requote_period_max_ns     = f.vg_requote_period_max_ns;
+    sp.requote_vol_ref           = f.vg_requote_vol_ref;
+    sp.tp_taker_enabled          = f.vg_tp_taker_enabled;
+    sp.tp_take_profit_bps        = f.vg_tp_take_profit_bps;
+    sp.tp_min_inv_lots           = f.vg_tp_min_inv_lots;
+    sp.tp_chunk_lots             = f.vg_tp_chunk_lots;
+    sp.tp_cooldown_ns            = f.vg_tp_cooldown_ns;
+    sp.fade_enabled       = f.vg_fade_enabled;
+    sp.fade_override_tier = static_cast<int>(f.vg_fade_override_tier);
+    fill_per_market(sp.fade_tier_thresholds_usd, f.vg_fade_thresholds_csv,    [](const char* s){ return std::atof(s); });
+    fill_per_market(sp.fade_tier_size_mult,      f.vg_fade_size_mult_csv,     [](const char* s){ return std::atof(s); });
+    fill_per_market(sp.fade_tier_skew_mult,      f.vg_fade_skew_mult_csv,     [](const char* s){ return std::atof(s); });
+    fill_per_market(sp.fade_tier_band_add,       f.vg_fade_band_add_csv,      [](const char* s){ return std::atoll(s); });
+    fill_per_market(sp.fade_tier_cooldown_mult,  f.vg_fade_cooldown_mult_csv, [](const char* s){ return std::atof(s); });
+    strategies::VolumeGenerator strat(sp);
+    if (!f.vg_live_overrides_path.empty())
+        strat.set_live_overrides_path(f.vg_live_overrides_path);
+
+    auto poms = make_poms(vn, std::move(strat), audit,
+        risk::KillSwitch{f.kill_file},
+        risk::MaxPosition{Lots{f.max_position}},
+        risk::MaxOrdersPerSession{static_cast<std::size_t>(f.max_orders_session)},
+        risk::MaxOrderRate{static_cast<std::size_t>(f.max_order_rate)},
+        risk::MaxDailyLoss{f.max_daily_loss, f.kill_file},
+        build_inv_band(f)
+    );
+    apply_market_specs(poms, f);
+    poms.run();
+    write_summary(poms, f);
+    return 0;
+}
+
+// RISE-version of run_live_volgen: identical setup, swaps the strategy class.
+// VolumeGeneratorRise adds BookDiff-driven fv updates (book may move without
+// trades on RISEx). Original strategy is unchanged.
+template <class Venue>
+int run_live_volgen_rise(Venue& vn, const Flags& f, gb::AuditLog& audit) {
+    using namespace gb;
+    strategies::VolumeGeneratorRise::Params sp;
+    const std::size_t n_mkt = split_csv(f.markets).size();
+    sp.n_markets          = n_mkt ? n_mkt : 1;
+    sp.fv_halflife_ns     = f.vg_fv_halflife_ns;
+    sp.trend_halflife_ns  = f.vg_trend_halflife_ns;
+    sp.theta_fade         = f.vg_theta_fade;
+    sp.theta_trend        = f.vg_theta_trend;
+    sp.band_delta_ticks   = f.vg_band_delta_ticks;
+    sp.grid_spacing_ticks = f.vg_grid_spacing_ticks;
+    sp.grid_levels        = static_cast<std::size_t>(f.vg_grid_levels);
+    sp.base_qty_lots      = f.vg_base_qty_lots;
+    sp.participation_cap  = f.vg_participation_cap;
+    sp.flow_halflife_ns   = f.vg_flow_halflife_ns;
+    sp.sigma_warn_bps     = f.vg_sigma_warn_bps;
+    sp.sigma_max_bps      = f.vg_sigma_max_bps;
+    sp.dd_warn_frac       = f.vg_dd_warn_frac;
+    sp.dd_max_frac        = f.vg_dd_max_frac;
+    sp.max_inventory_lots = f.vg_max_inventory_lots;
+    sp.requote_period_ns  = f.vg_requote_period_ns;
+    sp.startup_grace_ns   = f.startup_grace_ns;
+    sp.min_trades_per_mkt = static_cast<std::size_t>(f.vg_min_trades_per_mkt);
+    sp.session_filter     = f.vg_session_filter;
+    sp.session_start_sec  = static_cast<int>(f.vg_session_start_hr * 3600);
+    sp.session_end_sec    = static_cast<int>(f.vg_session_end_hr * 3600);
+    sp.weekdays_only      = f.vg_weekdays_only;
+    sp.quote_hour_mask    = static_cast<std::uint32_t>(f.vg_quote_hour_mask);
+    sp.skip_dow_mask      = static_cast<std::uint8_t>(f.vg_skip_dow_mask);
+    sp.winddown_hour_mask = static_cast<std::uint32_t>(f.vg_winddown_hour_mask);
+    sp.hard_inventory_lots = f.vg_hard_inventory_lots;
+    // VolumeGeneratorRise has no per-market / flatten_chunk fields yet —
+    // those live on the plain VolumeGenerator. RISEx only ships the BTC market
+    // anyway, so the scalar fallback is fine until we port the changes.
+    // (dir_pref #A14 is VolumeGenerator-only — not ported to the Rise struct.)
     sp.winddown_size_gain_mult = f.vg_winddown_size_gain_mult;
     sp.winddown_participation_mult = f.vg_winddown_participation_mult;
     sp.fill_cooldown_ns   = f.vg_fill_cooldown_ns;
@@ -621,7 +908,28 @@ int run_live_volgen(Venue& vn, const Flags& f, gb::AuditLog& audit) {
     sp.hold_quotes        = f.vg_hold_quotes;
     sp.ofi_blend          = f.vg_ofi_blend;
     sp.ofi_pull           = f.vg_ofi_pull;
-    strategies::VolumeGenerator strat(sp);
+    sp.hl_pull_enabled       = f.vg_hl_pull_enabled;
+    sp.hl_divergence_bps     = f.vg_hl_divergence_bps;
+    sp.hl_pull_hold_ns       = f.vg_hl_pull_hold_ns;
+    // BTC tick on RISEx is $0.10 (default). Override only if you trade a
+    // non-BTC RISEx market with a different USD step.
+    sp.step_price_usd        = 0.1;
+    sp.hl_basis_halflife_ns  = f.vg_hl_basis_halflife_ns;
+    sp.hl_basis_warmup_ns    = f.vg_hl_basis_warmup_ns;
+    strategies::VolumeGeneratorRise strat(sp);
+
+    // Optional HL cross-venue price watch. When enabled, runs a background
+    // WS thread subscribing to HL's BBO for `f.vg_hl_coin` and exposes the
+    // latest mid as cents (×100) to the strategy for divergence detection.
+    std::unique_ptr<gb::venue::hlwatch::HlPriceWatch> hl_watch;
+    if (f.vg_hl_pull_enabled) {
+        gb::venue::hlwatch::HlPriceWatch::Config wc{};
+        wc.coin = f.vg_hl_coin.empty() ? std::string("BTC") : f.vg_hl_coin;
+        hl_watch = std::make_unique<gb::venue::hlwatch::HlPriceWatch>(std::move(wc));
+        hl_watch->start();
+        auto* w = hl_watch.get();
+        strat.set_hl_mid_source([w] { return w->mid_cents(); });
+    }
 
     auto poms = make_poms(vn, std::move(strat), audit,
         risk::KillSwitch{f.kill_file},
@@ -790,16 +1098,56 @@ int run_live_safety(Venue& vn, const Flags& f, gb::AuditLog& audit) {
         v.quote_hour_mask    = static_cast<std::uint32_t>(f.vg_quote_hour_mask);
         v.skip_dow_mask      = static_cast<std::uint8_t>(f.vg_skip_dow_mask);
         v.winddown_hour_mask = static_cast<std::uint32_t>(f.vg_winddown_hour_mask);
+        v.hard_inventory_lots = f.vg_hard_inventory_lots;
+        v.flatten_chunk_lots = f.vg_flatten_chunk_lots;
+        fill_per_market(v.band_delta_ticks_per_market,    f.vg_band_per_market,         [](const char* s){ return std::atoll(s); });
+        fill_per_market(v.grid_spacing_ticks_per_market,  f.vg_grid_spacing_per_market, [](const char* s){ return std::atoll(s); });
+        fill_per_market(v.base_qty_lots_per_market,       f.vg_base_qty_per_market,     [](const char* s){ return std::atof(s); });
+        fill_per_market(v.min_notional_usd_per_market,    f.vg_min_notional_per_market, [](const char* s){ return std::atof(s); });
         v.winddown_size_gain_mult = f.vg_winddown_size_gain_mult;
         v.winddown_participation_mult = f.vg_winddown_participation_mult;
         v.fill_cooldown_ns   = f.vg_fill_cooldown_ns;
         v.inv_skew           = f.vg_inv_skew;
+        v.dir_pref           = f.vg_dir_pref;
         v.inv_size_gain      = f.vg_inv_size_gain;
         v.trend_pull_bps     = f.vg_trend_pull_bps;
         v.trend_one_sided_bps = f.vg_trend_one_sided_bps;
         v.hold_quotes        = f.vg_hold_quotes;
+        v.requote_band_ticks = f.vg_requote_band_ticks;
+        v.hard_exit_max_walks = f.vg_hard_exit_max_walks;
         v.ofi_blend          = f.vg_ofi_blend;
         v.ofi_pull           = f.vg_ofi_pull;
+        v.pnl_size_enabled          = f.vg_pnl_size_enabled;
+        v.pnl_size_gain             = f.vg_pnl_size_gain;
+        v.pnl_size_fast_halflife_ns = f.vg_pnl_size_fast_hl_ns;
+        v.pnl_size_slow_halflife_ns = f.vg_pnl_size_slow_hl_ns;
+        v.pnl_size_ref_usd          = f.vg_pnl_size_ref_usd;
+        v.pnl_size_mult_min         = f.vg_pnl_size_mult_min;
+        v.pnl_size_mult_max         = f.vg_pnl_size_mult_max;
+        v.band_regime_enabled       = f.vg_band_regime_enabled;
+        v.band_hour_schedule_off    = f.vg_band_hour_schedule_off;
+        v.band_vol_ref              = f.vg_band_vol_ref;
+        v.band_vol_clamp_lo         = f.vg_band_vol_clamp_lo;
+        v.band_vol_clamp_hi         = f.vg_band_vol_clamp_hi;
+        v.band_regime_mult_min      = f.vg_band_regime_mult_min;
+        v.band_regime_mult_max      = f.vg_band_regime_mult_max;
+        v.disp_gate_enabled         = f.vg_disp_gate_enabled;
+        v.disp_anchor_halflife_ns   = f.vg_disp_anchor_halflife_ns;
+        v.disp_typ_halflife_ns      = f.vg_disp_typ_halflife_ns;
+        v.disp_ratio_thresh         = f.vg_disp_ratio_thresh;
+        v.disp_gain                 = f.vg_disp_gain;
+        v.disp_mult_max             = f.vg_disp_mult_max;
+        v.disp_recover_per_sec      = f.vg_disp_recover_per_sec;
+        v.disp_persist_ns           = f.vg_disp_persist_ns;
+        v.requote_vol_enabled       = f.vg_requote_vol_enabled;
+        v.requote_period_min_ns     = f.vg_requote_period_min_ns;
+        v.requote_period_max_ns     = f.vg_requote_period_max_ns;
+        v.requote_vol_ref           = f.vg_requote_vol_ref;
+        v.tp_taker_enabled          = f.vg_tp_taker_enabled;
+        v.tp_take_profit_bps        = f.vg_tp_take_profit_bps;
+        v.tp_min_inv_lots           = f.vg_tp_min_inv_lots;
+        v.tp_chunk_lots             = f.vg_tp_chunk_lots;
+        v.tp_cooldown_ns            = f.vg_tp_cooldown_ns;
         return v;
     }();
     sp.daily_mtm_stop_usd      = f.safety_daily_mtm_stop_usd;
@@ -854,6 +1202,7 @@ template <class Venue>
 int run_live(Venue& vn, const Flags& f, gb::AuditLog& audit) {
     if (f.strategy == "vwap_sale")             return run_live_vwap(vn, f, audit);
     if (f.strategy == "volume_generator")      return run_live_volgen(vn, f, audit);
+    if (f.strategy == "volume_generator_rise") return run_live_volgen_rise(vn, f, audit);
     if (f.strategy == "momentum_solo")         return run_live_momentum_solo(vn, f, audit);
     if (f.strategy == "safety")                return run_live_safety(vn, f, audit);
     if (f.strategy == "portfolio")             return run_live_portfolio(vn, f, audit);
@@ -1013,6 +1362,21 @@ int run_hyperliquid_native(const Flags& f) {
     cfg.no_trade     = f.native_no_trade;
     cfg.post_only    = f.native_post_only;
     cfg.heartbeat_ns = f.heartbeat_ms * 1'000'000LL;
+    cfg.account_poll_ns        = f.native_account_poll_ms * 1'000'000LL;
+    cfg.account_drift_warn_usd = f.native_account_drift_warn_usd;
+    cfg.submit_min_interval_ns = f.native_submit_min_interval_ms * 1'000'000LL;
+    // HL builder code (#A9): lowercase the address (the action hash is
+    // case-sensitive; HL's SDK lowercases it before signing).
+    {
+        std::string b = f.native_builder_address;
+        std::transform(b.begin(), b.end(), b.begin(),
+                       [](unsigned char c){ return static_cast<char>(std::tolower(c)); });
+        cfg.builder_address        = b;
+        cfg.builder_fee_tenths_bps = static_cast<int>(f.native_builder_fee_bps10);
+        if (!b.empty())
+            GB_LOG_INFO("venue", "HL builder code enabled: %s fee=%lld (tenths-bp)",
+                        b.c_str(), static_cast<long long>(f.native_builder_fee_bps10));
+    }
     if (!f.record_to.empty()) cfg.record_to = f.record_to;
     for (std::size_t i = 0; i < syms.size(); ++i) {
         venue::hlnative::HyperliquidNativeVenue::MarketSpec m;
@@ -1041,12 +1405,95 @@ int run_hyperliquid_native(const Flags& f) {
             while (!g_native_stop.load()) std::this_thread::sleep_for(200ms);
             vn.shutdown();
         });
-        const int rc = run_live(vn, f, audit);
+        // Boot-seed POMS from the live account so a restart ADOPTS the real
+        // exchange position instead of coming up flat (the recurring orphan).
+        // Only when no explicit --starting-positions was given on the CLI.
+        Flags f2 = f;
+        if (f2.starting_positions.empty()) {
+            const std::string seeded = vn.seed_positions_csv();
+            if (!seeded.empty()) {
+                f2.starting_positions = seeded;
+                GB_LOG_INFO("venue",
+                    "POMS boot-seed from live account: %s", seeded.c_str());
+            } else {
+                GB_LOG_INFO("venue",
+                    "POMS boot-seed: account flat or poll failed - starting at 0");
+            }
+        }
+        const int rc = run_live(vn, f2, audit);
         g_native_stop.store(true);
         if (watcher.joinable()) watcher.join();
         return rc;
     } catch (const std::exception& e) {
         std::fprintf(stderr, "hyperliquid_native failed to start: %s\n", e.what());
+        return 1;
+    }
+}
+
+int run_risex_native(const Flags& f) {
+    using namespace gb;
+
+    auto syms       = split_csv(f.markets);
+    auto ticks      = split_csv(f.ticks);
+    auto lots       = split_csv(f.lots);
+    auto mids       = split_csv(f.risex_market_ids);
+    if (syms.empty()
+        || syms.size() != ticks.size() || syms.size() != lots.size()
+        || syms.size() != mids.size()) {
+        std::fprintf(stderr,
+            "--venue risex_native requires --markets, --ticks, --lots, "
+            "--risex-market-ids to be non-empty and equal-length CSV.\n");
+        return 1;
+    }
+
+    const char* acc  = std::getenv(f.risex_account_env.c_str());
+    const char* priv = std::getenv(f.risex_priv_env.c_str());
+    const char* addr = std::getenv(f.risex_addr_env.c_str());
+    if (!acc || !*acc || !priv || !*priv || !addr || !*addr) {
+        std::fprintf(stderr,
+            "%s, %s, %s must be set for --venue risex_native\n",
+            f.risex_account_env.c_str(), f.risex_priv_env.c_str(),
+            f.risex_addr_env.c_str());
+        return 1;
+    }
+
+    AuditLog audit;
+    audit.open(f.audit_log);
+
+    venue::risex::RisexNativeVenue::Config cfg;
+    cfg.account_hex     = acc;
+    cfg.signer_priv_hex = priv;
+    cfg.signer_addr_hex = addr;
+    cfg.no_trade        = f.native_no_trade;
+    cfg.post_only       = f.native_post_only;
+    cfg.heartbeat_ns    = f.heartbeat_ms * 1'000'000LL;
+    if (!f.record_to.empty()) cfg.record_to = f.record_to;
+    for (std::size_t i = 0; i < syms.size(); ++i) {
+        venue::risex::RisexNativeVenue::MarketSpec m;
+        m.id         = MarketId{static_cast<std::uint32_t>(i)};
+        m.symbol     = syms[i];
+        m.market_id  = std::strtoull(mids[i].c_str(), nullptr, 10);
+        m.step_price = std::atof(ticks[i].c_str());
+        m.step_size  = std::atof(lots[i].c_str());
+        cfg.markets.push_back(std::move(m));
+    }
+
+    try {
+        venue::risex::RisexNativeVenue vn(std::move(cfg));
+        g_native_stop.store(false);
+        std::signal(SIGINT,  native_on_signal);
+        std::signal(SIGTERM, native_on_signal);
+        std::thread watcher([&vn] {
+            using namespace std::chrono_literals;
+            while (!g_native_stop.load()) std::this_thread::sleep_for(200ms);
+            vn.shutdown();
+        });
+        const int rc = run_live(vn, f, audit);
+        g_native_stop.store(true);
+        if (watcher.joinable()) watcher.join();
+        return rc;
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "risex_native failed to start: %s\n", e.what());
         return 1;
     }
 }
@@ -1113,6 +1560,7 @@ int main(int argc, char** argv) {
     if (f.strategy != "kyle_basket"           &&
         f.strategy != "vwap_sale"             &&
         f.strategy != "volume_generator"      &&
+        f.strategy != "volume_generator_rise" &&
         f.strategy != "momentum_solo"         &&
         f.strategy != "safety"                &&
         f.strategy != "portfolio"             &&
@@ -1122,6 +1570,7 @@ int main(int argc, char** argv) {
     }
     if (f.venue == "hyperliquid")        return run_hyperliquid(f);
     if (f.venue == "hyperliquid_native") return run_hyperliquid_native(f);
+    if (f.venue == "risex_native")       return run_risex_native(f);
     if (f.venue == "binance")            return run_binance(f);
     if (f.venue != "sim" && f.venue != "mock") {
         std::fprintf(stderr, "unknown venue: %s\n", f.venue.c_str());

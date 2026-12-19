@@ -13,6 +13,7 @@
 # after N consecutive empty windows.
 
 from __future__ import annotations
+from pathlib import Path
 import argparse, csv, json, os, socket, sys, time, urllib.error, urllib.request
 
 BIRDEYE_URL = "https://public-api.birdeye.so/defi/v3/token/txs"
@@ -57,7 +58,7 @@ def page(mint, lo, hi, offset, limit, key):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--mint", default=MINT)
-    ap.add_argument("--out", default="/Users/order66/Documents/GitHub/greenbank2/results/spacex_unified_solana.csv")
+    ap.add_argument("--out", default=str(Path(__file__).resolve().parents[2] / "results/spacex_unified_solana.csv"))
     ap.add_argument("--rps", type=float, default=1.0)
     ap.add_argument("--window-hours", type=float, default=6.0)
     ap.add_argument("--max-empty-windows", type=int, default=8)

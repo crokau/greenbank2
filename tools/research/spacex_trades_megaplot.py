@@ -23,7 +23,7 @@ import matplotlib.dates as mdates
 import numpy as np
 import pandas as pd
 
-ROOT    = Path("/Users/order66/Documents/GitHub/greenbank2")
+ROOT    = Path(__file__).resolve().parents[2]
 UNIFIED = ROOT / "results" / "spacex_unified_hl.csv"
 AUDIT   = ROOT / "results" / "spacex_xventue_mr" / "audit.jsonl"
 OUT     = ROOT / "results" / "spacex_xventue_mr" / "trades_megaplot.png"

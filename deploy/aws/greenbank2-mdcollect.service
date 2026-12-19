@@ -1,6 +1,5 @@
 [Unit]
 Description=greenbank2 HL market-data collector
-Documentation=https://github.com/lachlan/greenbank2
 After=network-online.target
 Wants=network-online.target
 

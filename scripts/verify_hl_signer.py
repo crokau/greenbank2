@@ -89,7 +89,7 @@ CXX_HELPER_SRC = R"""
 #include <cstdio>
 #include <iostream>
 #include <string>
-#include "../venue/hl_signer.hpp"
+#include "venue/hl_signer.hpp"
 using namespace gb::venue;
 
 int main() {

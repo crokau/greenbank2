@@ -71,15 +71,25 @@ emit_flatten(MarketId      mkt,
               const View&   view,
               E&            out,
               std::uint32_t cid,
-              double        slip_cap_bps = 100.0) noexcept {
+              double        slip_cap_bps = 100.0,
+              std::int64_t  max_chunk_lots = 0) noexcept {
     const auto f = flatten_intent(mkt, view);
     if (!f) return 0;
+    // Chunking: when max_chunk_lots > 0 and the flatten qty exceeds it, emit
+    // only that chunk now. Caller re-invokes on next tick to drain the rest.
+    // Rationale (2026-06-02 incident): a full-size flatten on an over-sized
+    // position can be rejected for insufficient free margin (the close itself
+    // briefly requires margin) or post-only/rate-limit cascades. Smaller
+    // chunks reduce the marginal margin requirement per submit and let the
+    // unwind make progress instead of stalling on a single rejected order.
+    Lots q = f->qty;
+    if (max_chunk_lots > 0 && q.v > max_chunk_lots) q.v = max_chunk_lots;
     OrderIntent oi;
     oi.ts            = ts;
     oi.mkt           = mkt;
     oi.type          = OrderType::Market;
     oi.side          = f->side;
-    oi.qty           = f->qty;
+    oi.qty           = q;
     oi.price         = Ticks{0};
     oi.slip_cap_bps  = slip_cap_bps;
     oi.reduce_only   = true;

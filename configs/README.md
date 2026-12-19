@@ -98,8 +98,7 @@ name in the audit log so it's easy to find later.
 
 ## Path resolution
 
-Relative paths in a config resolve from the repo root
-(`/Users/order66/Documents/GitHub/greenbank2/`). So
+Relative paths in a config resolve from the repo root. For example,
 `"../GreenBank/gateway/gateway.py"` lands at the v1 GreenBank tree.
 
 ## What "auto" means

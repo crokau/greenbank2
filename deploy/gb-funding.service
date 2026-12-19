@@ -7,9 +7,9 @@ Type=simple
 User=ubuntu
 WorkingDirectory=/home/ubuntu/greenbank2
 EnvironmentFile=/home/ubuntu/gb_hl.env
-# Address is the wallet running the bot (no key needed for read-only userFunding poll).
+# Set GB_HL_WALLET_ADDRESS in the EnvironmentFile for read-only funding queries.
 ExecStart=/usr/bin/python3 /home/ubuntu/greenbank2/scripts/hl_funding_track.py \
-  --address 0x32f40096Dd5f2B781b1c3624E26E82123d164054 \
+  --address ${GB_HL_WALLET_ADDRESS} \
   --state-dir /home/ubuntu/gb-state \
   --interval 300
 

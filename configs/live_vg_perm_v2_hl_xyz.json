@@ -1,0 +1,94 @@
+{
+  "description": "Paper example for xyz:SILVER, xyz:BRENTOIL, xyz:NVDA. Order submission disabled.",
+  "venue": "hyperliquid_native",
+  "strategy": "volume_generator",
+  "seed": 42,
+  "strategy_params": {
+    "n_markets": 3,
+    "fv_halflife_ns": 200000000,
+    "trend_halflife_ns": 30000000000,
+    "theta_fade": 0.0,
+    "theta_trend": 0.0,
+    "band_delta_ticks": 40,
+    "grid_spacing_ticks": 40,
+    "grid_levels": 3,
+    "base_qty_lots": 130,
+    "participation_cap": 0.1,
+    "flow_halflife_ns": 60000000000,
+    "max_inventory_lots": 900,
+    "hard_inventory_lots": 1350,
+    "flatten_chunk_lots": 100,
+    "hard_exit_max_walks": 6,
+    "requote_period_ns": 1000000000,
+    "startup_grace_ns": 30000000000,
+    "min_trades_per_mkt": 50,
+    "quote_hour_mask": 0,
+    "winddown_hour_mask": 0,
+    "fill_cooldown_ns": 180000000000,
+    "inv_skew": 0.0,
+    "inv_size_gain": 0.5,
+    "trend_pull_bps": 8,
+    "trend_one_sided_bps": 0,
+    "hold_quotes": true,
+    "requote_band_ticks": 5,
+    "ofi_blend": 0.3,
+    "ofi_pull": 0.5,
+    "band_delta_ticks_per_market": {
+      "xyz:SILVER": 40,
+      "xyz:BRENTOIL": 150,
+      "xyz:NVDA": 30
+    },
+    "grid_spacing_ticks_per_market": {
+      "xyz:SILVER": 40,
+      "xyz:BRENTOIL": 150,
+      "xyz:NVDA": 30
+    },
+    "min_notional_usd_per_market": {
+      "xyz:SILVER": 11,
+      "xyz:BRENTOIL": 11,
+      "xyz:NVDA": 11
+    }
+  },
+  "risk": {
+    "max_position": 900,
+    "max_orders_session": 1000000000,
+    "max_order_rate": 50,
+    "max_spread_ticks": 50,
+    "price_dev_bps": 200
+  },
+  "kill_file": "/tmp/greenbank.kill",
+  "audit_log": "auto",
+  "manifest": "auto",
+  "live_native": {
+    "post_only": true,
+    "heartbeat_ms": 1000,
+    "record_to": "auto",
+    "markets": [
+      {
+        "symbol": "xyz:SILVER",
+        "tick": 0.001,
+        "lot": 0.01,
+        "asset_idx": 110026,
+        "sz_decimals": 2,
+        "px_decimals": 3
+      },
+      {
+        "symbol": "xyz:BRENTOIL",
+        "tick": 0.001,
+        "lot": 0.01,
+        "asset_idx": 110049,
+        "sz_decimals": 2,
+        "px_decimals": 3
+      },
+      {
+        "symbol": "xyz:NVDA",
+        "tick": 0.01,
+        "lot": 0.001,
+        "asset_idx": 110002,
+        "sz_decimals": 3,
+        "px_decimals": 2
+      }
+    ],
+    "no_trade": true
+  }
+}

@@ -4,7 +4,9 @@
 #include "../core/log.hpp"
 
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
+#include <cstdio>
 #include <span>
 #include <thread>
 
@@ -45,6 +47,9 @@ HyperliquidNativeVenue::HyperliquidNativeVenue(Config cfg) : cfg_(std::move(cfg)
     oe_cfg.is_mainnet = cfg_.is_mainnet;
     oe_cfg.no_trade   = cfg_.no_trade;
     oe_cfg.post_only  = cfg_.post_only;
+    oe_cfg.submit_min_interval_ns = cfg_.submit_min_interval_ns;
+    oe_cfg.builder_address        = cfg_.builder_address;
+    oe_cfg.builder_fee_tenths_bps = cfg_.builder_fee_tenths_bps;
     for (const auto& m : cfg_.markets) {
         oe_cfg.markets.push_back(
             OeMarket{m.id, m.symbol, m.asset_idx, m.sz_decimals,
@@ -59,6 +64,28 @@ HyperliquidNativeVenue::HyperliquidNativeVenue(Config cfg) : cfg_(std::move(cfg)
 
 HyperliquidNativeVenue::~HyperliquidNativeVenue() {
     shutdown();
+}
+
+std::string HyperliquidNativeVenue::seed_positions_csv() {
+    if (!oe_) return {};
+    const auto snap = oe_->poll_account_state();
+    if (!snap.valid) return {};
+    std::string csv;
+    for (const auto& pos : snap.positions) {
+        if (pos.szi == 0.0) continue;
+        for (const auto& m : cfg_.markets) {
+            if (m.symbol != pos.coin || m.lot_size <= 0.0) continue;
+            const long long lots = std::llround(pos.szi / m.lot_size);
+            if (lots == 0) break;
+            char buf[80];
+            std::snprintf(buf, sizeof buf, "%s%u:%lld:%.6f",
+                          csv.empty() ? "" : ",",
+                          static_cast<unsigned>(m.id.v), lots, pos.entry_px);
+            csv += buf;
+            break;
+        }
+    }
+    return csv;
 }
 
 void HyperliquidNativeVenue::shutdown() noexcept {
@@ -106,6 +133,18 @@ void HyperliquidNativeVenue::submit(const Action& a) {
 void HyperliquidNativeVenue::run_dispatch() {
     last_hb_ns_ = now_ns();
     while (!shutting_down_) {
+        // Periodic account reconciliation. MUST run on every iteration (not
+        // only when the event queue is idle) because in live trading the
+        // MD stream is rarely idle for long enough — the 2026-06-03 run
+        // never hit the idle branch over 24h, so account state was never
+        // logged once. Cadence-gated by account_poll_ns; cheap when not due.
+        const std::int64_t now = now_ns();
+        if (cfg_.account_poll_ns > 0 && oe_ &&
+            now - last_acct_poll_ns_ >= cfg_.account_poll_ns) {
+            last_acct_poll_ns_ = now;
+            (void)oe_->poll_account_state();  // logs aggregated breakdown internally
+        }
+
         Event ev;
         bool got = false;
         {
@@ -115,7 +154,6 @@ void HyperliquidNativeVenue::run_dispatch() {
         if (got) { emit_now(ev); continue; }
 
         // No event right now — emit heartbeat Tick if due, otherwise short sleep.
-        const std::int64_t now = now_ns();
         if (now - last_hb_ns_ >= cfg_.heartbeat_ns) {
             last_hb_ns_ = now;
             Tick t{TsNs{now}};

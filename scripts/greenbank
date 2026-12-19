@@ -11,11 +11,8 @@ A config is a single JSON file under configs/. It declares the venue
 (sim/hyperliquid/binance), strategy params, risk caps, and venue-specific
 settings (gateway sockets for live, date range + Tardis exchange for sim).
 
-The launcher handles EVERYTHING:
-    - sim:   downloads + ingests Tardis days, concatenates per-symbol .gbn,
-             runs `gb run --venue sim` against the staging dir.
-    - live:  spawns one gateway.py per market, waits for sockets to bind,
-             runs `gb run --venue hyperliquid`, cleans up on exit.
+Use the synthetic demo for an offline run. A native venue configuration
+connects to the exchange even with order submission disabled.
 
 Halt at any time: touch /tmp/greenbank.kill
 """
@@ -66,7 +63,7 @@ def info(msg: str) -> None:
 # ---------------------------------------------------------------------------
 
 def load_config(name: str) -> dict:
-    # Accept either "live_basket_hl_strict" or "live_basket_hl_strict.json".
+    # Accept either "sim_basket_1day" or "sim_basket_1day.json".
     base = name[:-5] if name.endswith(".json") else name
     path = CONFIG_DIR / f"{base}.json"
     if not path.exists():
@@ -256,6 +253,126 @@ def gb_common_flags(cfg: dict, audit: str, manifest: str) -> list[str]:
         out += ["--pair-lean-force-bull-a"]
     if sp.get("pair_lean_force_bull_b"):
         out += ["--pair-lean-force-bull-b"]
+    # Strategy (volume_generator): scalar params + per-market CSVs + fade tiers.
+    # Per-market keys take a dict {symbol: value}; we reorder into a CSV that
+    # matches the order of live.markets / live_native.markets / sim.markets.
+    venue = cfg.get("venue", "")
+    if venue == "hyperliquid_native":
+        mlist = cfg.get("live_native", {}).get("markets", [])
+    elif venue in ("hyperliquid","binance"):
+        mlist = cfg.get("live", {}).get("markets", [])
+    elif venue == "sim":
+        mlist = cfg.get("sim", {}).get("markets", [])
+    else:
+        mlist = []
+    syms_in_order = [m["symbol"] for m in mlist]
+
+    for flag, key in [
+        ("--vg-fv-halflife-ns",     "fv_halflife_ns"),
+        ("--vg-trend-halflife-ns",  "trend_halflife_ns"),
+        ("--vg-theta-fade",         "theta_fade"),
+        ("--vg-theta-trend",        "theta_trend"),
+        ("--vg-band-delta-ticks",   "band_delta_ticks"),
+        ("--vg-grid-spacing-ticks", "grid_spacing_ticks"),
+        ("--vg-grid-levels",        "grid_levels"),
+        ("--vg-base-qty-lots",      "base_qty_lots"),
+        ("--vg-participation-cap",  "participation_cap"),
+        ("--vg-flow-halflife-ns",   "flow_halflife_ns"),
+        ("--vg-sigma-warn-bps",     "sigma_warn_bps"),
+        ("--vg-sigma-max-bps",      "sigma_max_bps"),
+        ("--vg-dd-warn-frac",       "dd_warn_frac"),
+        ("--vg-dd-max-frac",        "dd_max_frac"),
+        ("--vg-max-inventory-lots", "max_inventory_lots"),
+        ("--vg-hard-inventory-lots","hard_inventory_lots"),
+        ("--vg-flatten-chunk-lots", "flatten_chunk_lots"),
+        ("--vg-requote-period-ns",  "requote_period_ns"),
+        ("--vg-min-trades-per-mkt", "min_trades_per_mkt"),
+        ("--vg-quote-hour-mask",    "quote_hour_mask"),
+        ("--vg-skip-dow-mask",      "skip_dow_mask"),
+        ("--vg-winddown-hour-mask", "winddown_hour_mask"),
+        ("--vg-winddown-size-gain-mult",      "winddown_size_gain_mult"),
+        ("--vg-winddown-participation-mult",  "winddown_participation_mult"),
+        ("--vg-fill-cooldown-ns",   "fill_cooldown_ns"),
+        ("--vg-inv-skew",           "inv_skew"),
+        ("--vg-dir-pref",           "dir_pref"),
+        ("--vg-inv-size-gain",      "inv_size_gain"),
+        ("--vg-trend-pull-bps",     "trend_pull_bps"),
+        ("--vg-trend-one-sided-bps","trend_one_sided_bps"),
+        ("--vg-ofi-blend",          "ofi_blend"),
+        ("--vg-ofi-pull",           "ofi_pull"),
+        ("--vg-requote-band-ticks", "requote_band_ticks"),
+        ("--vg-hard-exit-max-walks","hard_exit_max_walks"),
+        ("--vg-pnl-size-gain",      "pnl_size_gain"),
+        ("--vg-pnl-size-fast-hl-ns","pnl_size_fast_halflife_ns"),
+        ("--vg-pnl-size-slow-hl-ns","pnl_size_slow_halflife_ns"),
+        ("--vg-pnl-size-ref-usd",   "pnl_size_ref_usd"),
+        ("--vg-pnl-size-mult-min",  "pnl_size_mult_min"),
+        ("--vg-pnl-size-mult-max",  "pnl_size_mult_max"),
+        ("--vg-band-vol-ref",       "band_vol_ref"),
+        ("--vg-band-vol-clamp-lo",  "band_vol_clamp_lo"),
+        ("--vg-band-vol-clamp-hi",  "band_vol_clamp_hi"),
+        ("--vg-band-regime-mult-min","band_regime_mult_min"),
+        ("--vg-band-regime-mult-max","band_regime_mult_max"),
+        ("--vg-disp-anchor-hl-ns",   "disp_anchor_halflife_ns"),
+        ("--vg-disp-typ-hl-ns",      "disp_typ_halflife_ns"),
+        ("--vg-disp-ratio-thresh",   "disp_ratio_thresh"),
+        ("--vg-disp-gain",           "disp_gain"),
+        ("--vg-disp-mult-max",       "disp_mult_max"),
+        ("--vg-disp-recover-per-sec","disp_recover_per_sec"),
+        ("--vg-disp-persist-ns",     "disp_persist_ns"),
+        ("--vg-requote-period-min-ns","requote_period_min_ns"),
+        ("--vg-requote-period-max-ns","requote_period_max_ns"),
+        ("--vg-requote-vol-ref",     "requote_vol_ref"),
+        ("--vg-tp-take-profit-bps",  "tp_take_profit_bps"),
+        ("--vg-tp-min-inv-lots",     "tp_min_inv_lots"),
+        ("--vg-tp-chunk-lots",       "tp_chunk_lots"),
+        ("--vg-tp-cooldown-ns",      "tp_cooldown_ns"),
+        ("--startup-grace-ns",      "startup_grace_ns"),
+        ("--vg-live-overrides",     "live_overrides_path"),
+        ("--vg-live-overrides-poll-ms", "live_overrides_poll_ms"),
+        ("--vg-fade-override-tier", "fade_override_tier"),
+    ]:
+        if key in sp:
+            out += [flag, str(sp[key])]
+    for flag, key in [
+        ("--vg-hold-quotes",  "hold_quotes"),
+        ("--vg-session-filter","session_filter"),
+        ("--vg-weekdays-only","weekdays_only"),
+        ("--vg-fade",         "fade_enabled"),
+        ("--vg-pnl-size",     "pnl_size_enabled"),
+        ("--vg-band-regime",  "band_regime_enabled"),
+        ("--vg-band-hour-schedule-off", "band_hour_schedule_off"),
+        ("--vg-disp-gate",    "disp_gate_enabled"),
+        ("--vg-requote-vol",  "requote_vol_enabled"),
+        ("--vg-tp-taker",     "tp_taker_enabled"),
+    ]:
+        if sp.get(key):
+            out += [flag]
+    # Per-market CSVs (dict {symbol: value} → CSV in mlist order).
+    def _per_mkt_csv(d):
+        if not isinstance(d, dict): return None
+        if not syms_in_order: return None
+        return ",".join(str(d.get(s, "")) for s in syms_in_order)
+    for flag, key in [
+        ("--vg-band-per-market",           "band_delta_ticks_per_market"),
+        ("--vg-grid-spacing-per-market",   "grid_spacing_ticks_per_market"),
+        ("--vg-base-qty-per-market",       "base_qty_lots_per_market"),
+        ("--vg-min-notional-per-market",   "min_notional_usd_per_market"),
+    ]:
+        if key in sp:
+            csv_val = _per_mkt_csv(sp[key])
+            if csv_val: out += [flag, csv_val]
+    # Fade tier knobs (lists of 3 numbers).
+    for flag, key in [
+        ("--vg-fade-thresholds-usd", "fade_tier_thresholds_usd"),
+        ("--vg-fade-size-mult",      "fade_tier_size_mult"),
+        ("--vg-fade-skew-mult",      "fade_tier_skew_mult"),
+        ("--vg-fade-band-add",       "fade_tier_band_add"),
+        ("--vg-fade-cooldown-mult",  "fade_tier_cooldown_mult"),
+    ]:
+        if key in sp and isinstance(sp[key], list):
+            out += [flag, ",".join(str(x) for x in sp[key])]
+
     # Risk
     for flag, key in [
         ("--max-position",        "max_position"),
@@ -271,6 +388,11 @@ def gb_common_flags(cfg: dict, audit: str, manifest: str) -> list[str]:
     ]:
         if key in rk:
             out += [flag, str(rk[key])]
+    # Daily MTM hard-stop (USD, positive number): when the session's mark-to-
+    # market loss exceeds this, the strategy halts + flattens. Sized to the live
+    # account (e.g. ~12% of capital). 0/absent = disabled.
+    if rk.get("daily_mtm_stop_usd"):
+        out += ["--safety-daily-mtm-stop-usd", str(float(rk["daily_mtm_stop_usd"]))]
 
     # Starting balances. Users specify positions in BASE units (e.g. 0.5 BTC,
     # 10 ETH). The launcher converts to LOTS using each market's lot_size, so
@@ -592,8 +714,7 @@ def ensure_sim_data(cfg: dict, dry_run: bool = False) -> Path:
     exch = sim["tardis_exchange"]
     raw  = resolve_path(sim.get("raw_dir",    "data/raw"))
     can  = resolve_path(sim.get("data_dir",   "data/canonical"))
-    dl   = resolve_path(sim.get("download_script",
-                                  "../GreenBank/scripts/download_tardis.sh"))
+    dl = resolve_path(sim["download_script"]) if sim.get("download_script") else None
     days = daterange(sim["date_start"], sim["date_end"])
     markets = sim["markets"]
     # Optional: skip downloading + ingesting L2 incremental_book_L2 entirely
@@ -638,13 +759,16 @@ def ensure_sim_data(cfg: dict, dry_run: bool = False) -> Path:
         for sym, chan, d, p in missing:
             info(f"would download: {p}")
     elif missing:
-        if not dl.exists():
+        if dl is None:
+            die(f"Missing market data, starting with {missing[0][3]}. "
+                "Supply the input files or configure sim.download_script.")
+        if not dl.is_file():
             die(f"download script not found: {dl}  "
                 f"(set sim.download_script in the config)")
         # Only download for symbols where at least one file is actually missing,
         # not the full configured market list — otherwise the download script
         # iterates the full date range for every symbol and re-fetches anything
-        # the user/agent has cleaned up to free disk.
+        # previously removed to free disk space.
         missing_syms = sorted({m_sym for m_sym, _, _, _ in missing})
         markets_override = ",".join(f"{exch}|{s}" for s in missing_syms)
         info(f"downloading {len(missing)} missing files via {dl.name} "
@@ -654,18 +778,8 @@ def ensure_sim_data(cfg: dict, dry_run: bool = False) -> Path:
         env["MARKETS_OVERRIDE"]    = markets_override
         env["DATA_TYPES_OVERRIDE"] = " ".join(tardis_channels)
         env["OUTPUT_DIR"]          = str(raw)
-        # Pull the API key from GreenBank's .env if not already in env.
-        if "GB_TARDIS_API_KEY" not in env:
-            gb_env = REPO_ROOT.parent / "GreenBank" / ".env"
-            if gb_env.exists():
-                for line in gb_env.read_text().splitlines():
-                    if line.startswith("GB_TARDIS_API_KEY"):
-                        # crude parse: KEY=value or KEY='value'
-                        v = line.split("=", 1)[1].strip().strip("'\"")
-                        env["GB_TARDIS_API_KEY"] = v
-                        break
-        if "GB_TARDIS_API_KEY" not in env:
-            die("GB_TARDIS_API_KEY not set and not found in ../GreenBank/.env")
+        if not env.get("GB_TARDIS_API_KEY"):
+            die("Set GB_TARDIS_API_KEY in the environment to download data.")
         subprocess.run([str(dl), sim["date_start"], sim["date_end"]],
                         check=True, env=env)
 
@@ -1026,8 +1140,20 @@ def run_live_native(cfg: dict) -> int:
         "--native-addr-env",     addr_env,
         "--heartbeat-ms",        str(ln.get("heartbeat_ms", 1000)),
     ]
-    if ln.get("testnet"):  cmd.append("--native-testnet")
-    if record:             cmd += ["--record-to", record]
+    if ln.get("testnet"):           cmd.append("--native-testnet")
+    if record:                      cmd += ["--record-to", record]
+    if ln.get("post_only"):         cmd.append("--native-post-only")
+    if ln.get("no_trade"):          cmd.append("--native-no-trade")
+    if ln.get("account_poll_ms"):
+        cmd += ["--native-account-poll-ms", str(int(ln["account_poll_ms"]))]
+    if ln.get("account_drift_warn_usd"):
+        cmd += ["--native-account-drift-warn-usd", str(float(ln["account_drift_warn_usd"]))]
+    if ln.get("submit_min_interval_ms"):
+        cmd += ["--native-submit-min-interval-ms", str(int(ln["submit_min_interval_ms"]))]
+    # HL builder code (#A9). builder_fee_bps10 is in tenths of a bp (25 = 2.5 bps).
+    if ln.get("builder_address"):
+        cmd += ["--native-builder-address", str(ln["builder_address"])]
+        cmd += ["--native-builder-fee-bps10", str(int(ln.get("builder_fee_bps10", 0)))]
 
     info("starting gb (native HL — no gateway sidecar)")
     info(f"  audit:  {audit}")

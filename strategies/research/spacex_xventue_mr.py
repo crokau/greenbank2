@@ -29,6 +29,7 @@
 #   results/spacex_strategy/summary.md      — stats + Sharpe + DD + per-signal
 
 from __future__ import annotations
+from pathlib import Path
 import argparse, json, math, os, sys
 from dataclasses import dataclass, field, asdict
 from datetime import datetime
@@ -38,8 +39,8 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
-UNIFIED = '/Users/order66/Documents/GitHub/greenbank2/results/spacex_unified.csv'
-OUTDIR  = '/Users/order66/Documents/GitHub/greenbank2/results/spacex_strategy'
+UNIFIED = str(Path(__file__).resolve().parents[2] / "results/spacex_unified.csv")
+OUTDIR  = str(Path(__file__).resolve().parents[2] / "results/spacex_strategy")
 
 
 # ────────────────────────── data loading ──────────────────────────

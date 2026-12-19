@@ -44,6 +44,8 @@
 #include <string>
 #include <unordered_map>
 
+#include "../core/util/tid_dedup.hpp"
+
 #include "../core/log.hpp"
 #include "third_party/mini_json.hpp"
 
@@ -96,6 +98,12 @@ public:
     struct SideMirror { std::map<std::int64_t, std::int64_t> levels; };  // ticks → lots
     std::unordered_map<std::string, std::pair<SideMirror, SideMirror>> books_;
     std::unordered_map<std::string, bool>                              primed_;
+
+    // Bounded LRU dedup of trade ids. On WS reconnect HL replays buffered
+    // trades; without this guard the .gbn ends up with ~100 dup tids per
+    // market per day (2026-06-04 capture) which pollutes sim replay with
+    // phantom fills.
+    util::TidDedup tid_dedup_{};
 };
 
 MdClient::MdClient(Config cfg) : cfg_(std::move(cfg)) {}
@@ -113,7 +121,9 @@ void MdClient::stop() noexcept {
 }
 
 void MdClient::thread_main() {
-    int backoff_ms = 500;
+    int  backoff_ms       = 500;
+    int  reconnect_count  = 0;
+    auto t_disconnect     = std::chrono::steady_clock::now();
     while (!stop_) {
         if (!ws_.connect(cfg_.host, cfg_.port, cfg_.path)) {
             GB_LOG_WARN("venue",
@@ -124,8 +134,26 @@ void MdClient::thread_main() {
             backoff_ms = std::min(backoff_ms * 2, 30'000);
             continue;
         }
-        GB_LOG_INFO("venue", "hl_native_md connected to %s%s",
-                     cfg_.host.c_str(), cfg_.path.c_str());
+        if (reconnect_count > 0) {
+            // Reconnect marker — emit a single, greppable WARN line that
+            // post-mortem analysis can use to filter affected windows in
+            // the recorder .gbn. The 2026-06-04 incident had 339 s of
+            // recv_ts drift around a silent reconnect with no signal in
+            // any log; this fixes that observability gap. TidDedup in
+            // dispatch_frame already drops the replayed trades, but the
+            // book stream can still re-snapshot — analyzers may want to
+            // ignore book activity for ~30 s after a reconnect.
+            using namespace std::chrono;
+            const auto gap_ms = duration_cast<milliseconds>(
+                steady_clock::now() - t_disconnect).count();
+            GB_LOG_WARN("venue",
+                "hl_native_md WS RECONNECT #%d after %lld ms downtime to %s%s",
+                reconnect_count, static_cast<long long>(gap_ms),
+                cfg_.host.c_str(), cfg_.path.c_str());
+        } else {
+            GB_LOG_INFO("venue", "hl_native_md connected to %s%s",
+                         cfg_.host.c_str(), cfg_.path.c_str());
+        }
         backoff_ms = 500;
         subscribe_all();
         std::string buf;
@@ -136,8 +164,10 @@ void MdClient::thread_main() {
                               e.what(), std::min<int>(120, (int)buf.size()), buf.data());
             }
         }
-        GB_LOG_WARN("venue", "hl_native_md disconnected: %s",
+        GB_LOG_WARN("venue", "hl_native_md WS DISCONNECT: %s",
                      ws_.last_error().c_str());
+        t_disconnect    = std::chrono::steady_clock::now();
+        reconnect_count += 1;
     }
 }
 
@@ -173,11 +203,18 @@ void MdClient::dispatch_frame(const std::string& json) {
 
     if (ch == "trades") {
         if (!data.is_array()) return;
+        if (!impl_) impl_ = std::make_unique<Impl>();
         for (std::size_t i = 0; i < data.size(); ++i) {
             const auto& t = data[i];
             const std::string coin = t["coin"].is_string() ? t["coin"].as_string() : "";
             const MdMarket* m = coin_to_mkt(coin);
             if (!m) continue;
+            const std::uint64_t tid = static_cast<std::uint64_t>(parse_i(t["tid"], 0));
+            // Dedup by tid: on WS reconnect HL replays buffered trades.
+            // Without this guard the .gbn ends up with ~100 dup tids per
+            // market per day (2026-06-04 capture), which pollutes sim
+            // replay with phantom fills.
+            if (!impl_->tid_dedup_.note(tid)) continue;
             const std::int64_t ex_ts_ns = parse_i(t["time"], 0) * 1'000'000;
             Trade ev;
             ev.recv_ts     = TsNs{now_ns()};
@@ -187,7 +224,7 @@ void MdClient::dispatch_frame(const std::string& json) {
             ev.qty         = Lots{to_lots(parse_d(t["sz"]), m->lot_size)};
             ev.aggressor   = (t["side"].is_string() && t["side"].as_string() == "B")
                               ? Side::Ask : Side::Bid;  // HL "B"=buy taker→ate ask
-            ev.id          = static_cast<std::uint64_t>(parse_i(t["tid"], 0));
+            ev.id          = tid;
             emit(Event{ev});
         }
         return;

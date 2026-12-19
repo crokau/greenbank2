@@ -2,7 +2,7 @@
 # Bootstrap a fresh Ubuntu EC2 instance into a working greenbank2 box.
 #
 # Usage (from the laptop):
-#   ssh -i ~/.ssh/trader1.pem ubuntu@<host>
+#   ssh greenbank-aws
 #   bash ~/greenbank2/deploy/aws/bootstrap.sh
 #
 # Assumes ~/greenbank2 has already been rsync'd (code only — no data, no
@@ -69,6 +69,6 @@ tmux new-session -d -s ui_refresh \
 
 echo ""
 echo "==> done."
-echo "    UI:    ssh -L 8080:localhost:80 ubuntu@<host>   →   http://localhost:8080/"
+echo "    UI:    ssh -L 8080:localhost:80 greenbank-aws   →   http://localhost:8080/"
 echo "    Run:   cd ~/greenbank2 && python3 scripts/greenbank run <config>"
 echo "           bash tools/report/build_after_run.sh <config>   # build report"

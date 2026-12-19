@@ -163,8 +163,8 @@ def build_and_cache(canonical_dir: str | Path, cache_dir: str | Path, asset: str
 if __name__ == "__main__":
     import argparse
     p = argparse.ArgumentParser()
-    p.add_argument("--canonical", default="/Users/order66/Documents/GitHub/greenbank2/data/canonical")
-    p.add_argument("--cache", default="/Users/order66/Documents/GitHub/greenbank2/tools/trade_labeler/cache")
+    p.add_argument("--canonical", default=str(Path(__file__).resolve().parents[2] / "data/canonical"))
+    p.add_argument("--cache", default=str(Path(__file__).resolve().parents[2] / "tools/trade_labeler/cache"))
     p.add_argument("--asset", required=True)
     p.add_argument("--min-move", type=float, default=1.5)
     p.add_argument("--min-pnl", type=float, default=1.5)

@@ -382,8 +382,8 @@ static double oracle_swing(const std::vector<Tick>& s, double min_swing) {
 // ───────── main ─────────
 
 int main(int argc, char** argv) {
-    fs::path mirror = "/Users/order66/Documents/GitHub/greenbank2/data/raw/hl_node_fills";
-    fs::path out_dir = "/Users/order66/Documents/GitHub/greenbank2/results/spacex_oracle";
+    fs::path mirror = "data/raw/hl_node_fills";
+    fs::path out_dir = "results/spacex_oracle";
     std::string mode = "within";
     int threads = std::max(2u, std::thread::hardware_concurrency());
     int last_days = 0;          // 0 = no filter

@@ -22,6 +22,7 @@
 #include <string>
 #include <string_view>
 
+#include "../../core/util/tid_dedup.hpp"
 #include "../../venue/canonical.hpp"
 #include "gz_reader.hpp"
 #include "tardis_csv.hpp"
@@ -149,15 +150,22 @@ void ingest_trades(const Args& a) {
     gb::tools::ingest::GzLineReader gz(a.input.c_str());
     CanonicalWriter w(a.output, gb::venue::canon::SCHEMA_TRADE,
                        sizeof(gb::venue::canon::TradeRec), a.q, a.market);
+    // Tardis CSVs occasionally contain duplicated rows (same tid) at the
+    // edges of their daily files; the 2026-06-04 capture exposed the same
+    // failure mode in live recordings (~100 dup tids per market per day on
+    // WS reconnect). Filter both at the canonical-write boundary so all
+    // downstream sim consumers see a clean tid stream.
+    gb::util::TidDedup dedup;
 
     std::string_view line;
     bool first = true;
-    std::uint64_t in = 0, out = 0, bad = 0;
+    std::uint64_t in = 0, out = 0, bad = 0, dup = 0;
     while (gz.next_line(line)) {
         if (first) { first = false; continue; }   // header
         ++in;
         try {
             auto raw = gb::tools::ingest::tardis::parse_trade(line);
+            if (!dedup.note(raw.id)) { ++dup; continue; }
             gb::venue::canon::TradeRec r{};
             r.exchange_ts_ns = raw.ts_us      * US_TO_NS;
             r.recv_ts_ns     = raw.recv_ts_us * US_TO_NS;
@@ -174,10 +182,12 @@ void ingest_trades(const Args& a) {
         }
     }
     w.close();
-    std::fprintf(stderr, "trades: %llu in -> %llu out (%llu bad)\n",
+    std::fprintf(stderr,
+                 "trades: %llu in -> %llu out (%llu bad, %llu dup)\n",
                  static_cast<unsigned long long>(in),
                  static_cast<unsigned long long>(out),
-                 static_cast<unsigned long long>(bad));
+                 static_cast<unsigned long long>(bad),
+                 static_cast<unsigned long long>(dup));
 }
 
 void ingest_book(const Args& a) {

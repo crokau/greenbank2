@@ -14,7 +14,7 @@ loader = importlib.machinery.SourceFileLoader("greenbank_launcher", str(src))
 spec = importlib.util.spec_from_loader("greenbank_launcher", loader)
 gb = importlib.util.module_from_spec(spec); loader.exec_module(gb)
 
-ROOT = Path("/Users/order66/Documents/GitHub/greenbank2")
+ROOT = Path(__file__).resolve().parents[2]
 DAYS = ["2026-05-17", "2026-05-18", "2026-05-19"]
 SPREAD_TICKS = 2          # matches config's average_book_spread_ticks=2
 MIN_INTERVAL_MS = 1000    # matches config's average_book_period_ms=1000

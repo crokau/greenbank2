@@ -1,134 +1,55 @@
-# greenbank2
+# Greenbank2
 
-> Quantitative trading core. One binary, one strategy interface, one POMS.
-> Backtest and live trading run the **same** C++ code; only the Venue is
-> swapped. Strategy authors don't know if they're sim or live.
+Greenbank2 is a C++20 trading engine for testing a strategy against historical data and running it against exchange feeds. The strategy sees the same event types in both modes. A venue adapter supplies the data and handles orders.
 
-## Build
+## Run the offline demo
 
-```bash
-cmake -S . -B build/default
+The demo feeds a synthetic order book and trades into a VWAP strategy. It starts with 50 lots, submits ten sell orders and ends with zero inventory. It requires no account, credentials or market data.
+
+Build with CMake 3.24 or newer, a C++20 compiler, OpenSSL, libsecp256k1, libcurl, zlib, LZ4 and simdjson. On macOS with Homebrew, install the dependencies with `brew install cmake openssl@3 pkgconf secp256k1 curl zlib lz4 simdjson`.
+
+```sh
+cmake -S . -B build/default -DCMAKE_BUILD_TYPE=Release
 cmake --build build/default --parallel
-./build/default/gb2_tests             # 1093 passed, 0 failed
+ctest --test-dir build/default --output-on-failure
+./build/default/gb_demo_vwap --log debug
 ```
 
-## Run
+The demo writes the order audit to `/tmp/gb_demo_vwap.audit`. The tests use local Unix sockets for mock gateways. If CMake cannot find Homebrew OpenSSL, add `-DOPENSSL_ROOT_DIR="$(brew --prefix openssl@3)"` to the configure command.
 
-All runs are config-driven. A config is a JSON file under `configs/`;
-the `greenbank` launcher loads it and handles everything (data prep for
-sim, gateway spawning for live, flag assembly for `gb`):
+## Trace an order
 
-```bash
-scripts/greenbank list                          # available configs
-scripts/greenbank validate live_basket_hl_strict
-scripts/greenbank run      sim_basket_30day     # backtest 30 days of Tardis
-scripts/greenbank run      live_basket_hl_dryrun  # real HL feed, fake fills
-scripts/greenbank run      live_basket_hl_strict  # PROD: real money
-scripts/greenbank prep     sim_basket_30day --dry-run   # show data prep plan
+1. The [venue](venue/mock_venue.hpp) delivers an event. Market data carries both exchange and receive timestamps so the simulator can model what was observable at decision time.
+2. The [position and order manager](poms/poms.hpp) updates the book and inventory, then passes the [strategy](strategies/vwap_sale.hpp) a read-only view of the state.
+3. The strategy emits an order intent. The manager evaluates [risk checks](poms/risk.hpp) before forwarding it. C++20 [concepts](core/concepts.hpp) define the interfaces for venues, strategies and checks.
+4. Acknowledgements and fills return as separate events. The manager applies fills to inventory and cash. Price changes also revalue open positions between fills.
+
+## Check the simulator
+
+[SimVenue](venue/sim_venue.cpp) can match new orders against historical data or replay recorded acknowledgements and fills. Matching estimates what might have happened. Replay reproduces recorded execution for debugging.
+
+| Test | What it checks |
+| --- | --- |
+| [Determinism](tests/test_replay_determinism.cpp) | Repeated simulations with the same inputs and seed produce identical audit logs. |
+| [Order lifecycle](tests/test_replay_lifecycle.cpp) | Recorded acknowledgements and fills survive a write and replay round trip. |
+| [Position valuation](tests/test_poms_mtm_mark.cpp) | A position gains or loses value as the book moves, even with no new fills. |
+| [Trade deduplication](tests/test_tid_dedup.cpp) | Repeated trade IDs are filtered within a bounded history. |
+
+## Configuration and data
+
+Use Python 3 to inspect the included profiles. These commands only list or validate configuration files.
+
+```sh
+python3 scripts/greenbank list
+python3 scripts/greenbank validate sim_basket_1day
 ```
 
-Three example configs ship in `configs/`:
+Historical runs require local market data. The launcher accepts existing canonical `.gbn` recordings or uses [gb_ingest](tools/ingest/main.cpp) to convert Tardis CSV files. To inspect the expected input paths, run `python3 scripts/greenbank prep sim_basket_1day --dry-run`. New recordings and run output are ignored by Git. Historical simulation reports remain in `runs/`.
 
-| Config | Venue | Purpose |
-|---|---|---|
-| `sim_basket_30day` | sim | 30-day Tardis backtest of the basket strategy |
-| `live_basket_hl_dryrun` | hyperliquid | real HL feed, gateway synthesises fills (no orders sent) |
-| `live_basket_hl_strict` | hyperliquid | production, strict caps ($25 daily loss, $1500 notional) |
+**Exchange connections.** Native Hyperliquid examples set `no_trade` to `true`. They still need a network connection and credentials. Legacy basket examples use the gateway in dry-run mode. The engine and the example systemd unit in `deploy/gb.service` can submit real orders when run with credentials. Use the offline demo above to evaluate the code. The experimental RISEx adapter has [reference settings](configs/reference/) in a separate format that the Python launcher does not load.
 
-Clone a config to define a new run — `cp sim_basket_30day.json sim_basket_q1.json`,
-edit `date_end`, run. Config schema documented in [configs/README.md](configs/README.md).
+## Research tools
 
-### Direct `gb` use (no config)
-
-The launcher invokes `gb` under the hood; you can also call it directly
-if you want full flag control:
-
-```bash
-./build/default/gb run --venue sim --strategy kyle_basket \
-    --source data/canonical/some_run_dir \
-    --audit-log /tmp/sim.audit --max-position 80
-```
-
-### Push-button VWAP demo (no network, no data)
-
-The fastest way to watch the pipeline run end-to-end:
-
-```bash
-./build/default/gb_demo_vwap                 # default: info+
-./build/default/gb_demo_vwap --log debug     # see every submit + ack
-./build/default/gb_demo_vwap --log trace     # also dump MD trades
-./build/default/gb_demo_vwap --log strategy=debug,risk=warn
-```
-
-Drives the `vwap_sale` strategy through a synthetic in-process feed: SELL 50
-lots over 10 slices (60s apart). Watch warm-up gate, slice firing, fills,
-inventory drain from 50 → 0, and the InventoryBand safety net all in stderr.
-
-### Logging
-
-All binaries (`gb`, `gb_demo_vwap`) respect the same logger:
-
-| Level   | What you see                                          |
-|---------|-------------------------------------------------------|
-| `off`   | nothing                                               |
-| `error` | fatal-only                                            |
-| `warn`  | + risk-check rejects, venue disconnects               |
-| `info`  | + fills, strategy decisions, warm-up transitions      |
-| `debug` | + every order submit, every ack                       |
-| `trace` | + every market-data Trade event (very noisy)          |
-
-Spec syntax (CLI `--log` or `GB_LOG` env):
-
-```bash
-gb run --venue sim ... --log info
-gb run --venue sim ... --log "strategy=debug,risk=info,md=off"
-GB_LOG=debug gb run ...
-```
-
-Per-category override beats the global level. Categories: `strategy`,
-`order`, `poms`, `risk`, `venue`, `md`, `signal`.
-
-### Kill switch
-
-```bash
-touch /tmp/greenbank.kill         # blocks every new submit (any mode)
-rm    /tmp/greenbank.kill
-```
-
-## Architectural pitch
-
-See `DESIGN.md`. TL;DR:
-
-- **Strategy** is a header. One method: `on_event(Event, ActionEmitter&)`.
-- **Venue** is the polymorphic boundary. `SimVenue` reads `.gbn` files,
-  `HyperliquidVenue` talks to the Python gateway sidecar, `MockVenue` is
-  for tests.
-- **POMS** wires them: `Poms<Venue, Strategy, RiskChecks...>`. Concepts +
-  templates; zero virtual calls in the hot path.
-
-## Adding a strategy
-
-See `strategies/README.md`. ~30 lines for a basic one.
-
-## Backtest = live, byte-for-byte
-
-`SimVenue` has two modes, picked by `SourceKind`:
-
-* `Simulate` — feeds historical MD through the in-process matcher.
-  Ack + Fill are counterfactual (what *would* have happened if we'd
-  submitted these orders against this tape). Use for strategy R&D.
-* `Replay`   — feeds historical MD **plus** the recorded `lifecycle.gbn`.
-  Ack + Fill are emitted as-is; strategy submits are discarded. Use for
-  the live↔sim audit diff and post-hoc debugging.
-
-`Replay` mode is what makes "perfect replay" a contract rather than an
-aspiration: the strategy sees EXACTLY the fills, fees, and ack states it
-saw live. The parity is enforced by `test_replay_lifecycle.cpp` — any
-record→read asymmetry trips the test immediately.
-
-## Migration
-
-v1 binaries (`gb_run_live`, `gb_run_basket`, etc.) keep working until v2
-reaches feature parity. Migration table in `DESIGN.md`. Do not delete
-v1 code until v2 has handled a live session end-to-end and the compare
-script reports < 5% PnL divergence between the two on the same recording.
+- [Trade analysis](tools/round_trip_report.py) pairs opening and closing fills using FIFO. [Run comparison](tools/compare_runs.py) compares two backtest audits.
+- [Trader discovery](tools/discovery/trader_scan.py) reads a local LZ4 archive of Hyperliquid fills. The analysis scripts use the `lz4` command, pandas and NumPy.
+- [Market data collection](tools/birdeye/collect.py) reads a Birdeye key from the environment. The [research scripts](tools/research/) align token trades with exchange candles and check for look-ahead in the resulting dataset.

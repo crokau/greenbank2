@@ -54,6 +54,12 @@ add_library(gb2_venue STATIC
     venue/hl_native_md.cpp
     venue/hl_native_oe.cpp
     venue/hl_native_venue.cpp
+    venue/risex_signer.cpp
+    venue/risex_native_md.cpp
+    venue/risex_native_oe.cpp
+    venue/risex_native_user.cpp
+    venue/risex_native_venue.cpp
+    venue/hl_price_watch.cpp
 )
 target_sources(gb2_venue PUBLIC
     FILE_SET headers TYPE HEADERS
@@ -73,6 +79,12 @@ target_sources(gb2_venue PUBLIC
         venue/hl_native_md.hpp
         venue/hl_native_oe.hpp
         venue/hl_native_venue.hpp
+        venue/risex_signer.hpp
+        venue/risex_native_md.hpp
+        venue/risex_native_oe.hpp
+        venue/risex_native_user.hpp
+        venue/risex_native_venue.hpp
+        venue/hl_price_watch.hpp
         venue/third_party/keccak256.hpp
         venue/third_party/mini_json.hpp
 )
@@ -107,6 +119,15 @@ target_link_libraries(gb_demo_vwap PRIVATE gb2_core gb2_venue)
 add_executable(gb_spacex_mr apps/spacex_mr_run.cpp)
 target_link_libraries(gb_spacex_mr PRIVATE gb2_core gb2_venue)
 
+# RISEx MD smoke test: hit live testnet WS, prove the path works.
+add_executable(risex_md_smoke tools/risex_md_smoke/main.cpp)
+target_link_libraries(risex_md_smoke PRIVATE gb2_core gb2_venue)
+
+# RISEx historical-trades harvester: public /v1/markets/id/N/trade-history
+# → canonical .gbn (same schema as live MdClient writes via Recorder).
+add_executable(risex_harvest tools/risex_harvest/main.cpp)
+target_link_libraries(risex_harvest PRIVATE gb2_core gb2_venue)
+
 # Research tool: tick-level cross-venue mean-reversion oracle for vntl ↔ xyz.
 # Reads raw HL fills mirror (data/raw/hl_node_fills/), computes oracle PnL +
 # z-score sweep backtest. Not part of the live-trading pipeline.
@@ -129,6 +150,7 @@ add_executable(gb2_tests
     tests/test_signal_realized_vol.cpp
     tests/test_signal_large_trade_momentum.cpp
     tests/test_poms_risk.cpp
+    tests/test_poms_mtm_mark.cpp
     tests/test_strategy_kyle_basket.cpp
     tests/test_strategy_pair_dispersion_fade.cpp
     tests/test_sim_venue.cpp
@@ -141,8 +163,12 @@ add_executable(gb2_tests
     tests/test_two_clock_parity.cpp
     tests/test_strategy_vwap_sale.cpp
     tests/test_hl_signer.cpp
+    tests/test_hl_native_oe.cpp
+    tests/test_risex_signer.cpp
+    tests/test_risex_signer_bench.cpp
     tests/test_log.cpp
     tests/test_portfolio.cpp
+    tests/test_tid_dedup.cpp
 )
 target_link_libraries(gb2_tests PRIVATE gb2_core gb2_venue ${SECP256K1_LIB})
 add_test(NAME gb2_unit COMMAND gb2_tests)

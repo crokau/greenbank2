@@ -16,7 +16,7 @@ Data lives only in the cloud; the laptop is the source-of-truth for code.
 |---|---|
 | Type | r7i.2xlarge — 8 vCPU Sapphire Rapids, 61 GB RAM, 2.9 TB gp3 EBS |
 | User | `ubuntu` |
-| Key | `~/.ssh/trader1.pem` |
+| SSH alias | `greenbank-aws` in your local SSH config |
 | Path | `~/greenbank2/` |
 
 Known bottleneck: EBS gp3 sustained read ~140 MB/s. The matcher is single-threaded
@@ -25,33 +25,25 @@ with local NVMe.
 
 ## Sync
 
+Run from the repository root.
+
 ```bash
 rsync -az --delete \
-  -e "ssh -i ~/.ssh/trader1.pem" \
   --exclude=data --exclude=build --exclude=results --exclude=.venv \
+  --exclude='.env*' --exclude='*.env' --exclude='*.pem' --exclude='*.key' \
   --exclude=.git --exclude='*.csv' --exclude='*.png' \
-  ~/Documents/GitHub/greenbank2/ \
-  ubuntu@<host>:~/greenbank2/
+  ./ \
+  greenbank-aws:~/greenbank2/
 ```
 
-Also sync the `.env` once:
-
-```bash
-rsync -az -e "ssh -i ~/.ssh/trader1.pem" \
-  ~/Documents/GitHub/GreenBank/.env \
-  ubuntu@<host>:~/GreenBank/.env
-
-rsync -az -e "ssh -i ~/.ssh/trader1.pem" \
-  ~/Documents/GitHub/GreenBank/scripts/ \
-  ubuntu@<host>:~/GreenBank/scripts/
-```
+Keep credentials outside the checkout. Provision any required environment files directly on the host.
 
 ## Bootstrap a fresh instance
 
 After rsyncing the code:
 
 ```bash
-ssh -i ~/.ssh/trader1.pem ubuntu@<host>
+ssh greenbank-aws
 bash ~/greenbank2/deploy/aws/bootstrap.sh
 ```
 
@@ -63,7 +55,7 @@ runs index every 15s.
 ## View the UI
 
 ```bash
-ssh -i ~/.ssh/trader1.pem -L 8080:localhost:80 ubuntu@<host>
+ssh -L 8080:localhost:80 greenbank-aws
 # leave that terminal open
 open http://localhost:8080/
 ```
@@ -71,7 +63,7 @@ open http://localhost:8080/
 ## Run a backtest + auto-build its report
 
 ```bash
-ssh -i ~/.ssh/trader1.pem ubuntu@<host>
+ssh greenbank-aws
 cd ~/greenbank2
 python3 scripts/greenbank run sim_serious_DASH_ZEC
 bash tools/report/build_after_run.sh sim_serious_DASH_ZEC
@@ -87,7 +79,7 @@ on AWS network. Before stopping the instance: nothing to preserve except
 the per-run report bundles (small — a few MB each). Pull them down with:
 
 ```bash
-rsync -az -e "ssh -i ~/.ssh/trader1.pem" \
-  ubuntu@<host>:~/greenbank2/runs/ \
-  ~/Documents/GitHub/greenbank2/runs/
+rsync -az \
+  greenbank-aws:~/greenbank2/runs/ \
+  ./runs/
 ```

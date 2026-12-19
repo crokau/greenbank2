@@ -18,6 +18,7 @@
 # analysis section.
 
 from __future__ import annotations
+from pathlib import Path
 import os, sys, json
 from datetime import datetime, timezone
 import numpy as np
@@ -27,7 +28,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 
-RESULTS = '/Users/order66/Documents/GitHub/greenbank2/results'
+RESULTS = str(Path(__file__).resolve().parents[2] / "results")
 HL_CSV   = f'{RESULTS}/spacex_unified_hl.csv'
 SOL_CSV  = f'{RESULTS}/spacex_unified_solana.csv'
 OUT_CSV  = f'{RESULTS}/spacex_unified.csv'

@@ -481,6 +481,11 @@ public:
                 ++trade_events_;
                 if (ev.mkt.v < per_mkt_trades_.size())
                     ++per_mkt_trades_[ev.mkt.v];
+                // Re-mark on every price-moving event so peak/trough/drawdown
+                // capture intra-fill moves exactly (not just at the 1 Hz Tick
+                // or at fills). recompute_mtm early-outs per flat market, so
+                // this is near-free when holding no inventory. (Finding #1.)
+                recompute_mtm();
                 break;
             }
             case 1: {  // BookDiff
@@ -493,6 +498,7 @@ public:
                     ++book_events_;
                     if (ev.mkt.v < per_mkt_books_.size())
                         ++per_mkt_books_[ev.mkt.v];
+                    recompute_mtm();   // mark on price move (Finding #1)
                 }
                 break;
             }
@@ -506,6 +512,7 @@ public:
                     ++book_events_;
                     if (ev.mkt.v < per_mkt_books_.size())
                         ++per_mkt_books_[ev.mkt.v];
+                    recompute_mtm();   // mark on price move (Finding #1)
                 }
                 break;
             }
@@ -524,7 +531,19 @@ public:
             case 6: break;                      // Liquidation
             case 7: handle_fill(*std::get_if<Fill>(&e)); break;
             case 8: handle_ack(*std::get_if<Ack>(&e)); break;
-            case 9: heartbeat_if_due(ts); break;  // Tick
+            case 9:                               // Tick
+                // Re-mark inventory to the latest mid on the venue's 1 Hz
+                // heartbeat. Without this, mtm_ (and therefore peak/trough,
+                // max-drawdown, the daily equity series, view.mtm() read by
+                // strategy dd-gates, and the MaxDailyLoss risk check) only
+                // refreshed on fills/funding — a position bleeding via price
+                // moves between fills was invisible until the next fill. The
+                // Tick clock fires on a deterministic cadence regardless of
+                // fill density, so this is the single cheapest place to keep
+                // the mark current. (Finding #1.)
+                recompute_mtm();
+                heartbeat_if_due(ts);
+                break;
         }
 
         // Build the view AFTER state has been updated.
@@ -596,9 +615,21 @@ public:
         mtm_peak_     = cash_usd;
         mtm_trough_   = cash_usd;
     }
-    void set_starting_position(MarketId m, Lots qty) noexcept {
+    void set_starting_position(MarketId m, Lots qty, double entry_px = 0.0) noexcept {
         if (m.v >= kMaxMarkets) return;
         inv_[m.v] = qty.v;
+        // Live boot-seed: when reconciling against a real exchange position we
+        // also book its cost basis into cash, so mtm reflects only the
+        // unrealized PnL (mark vs entry) — not the full position notional as
+        // phantom free profit (which would mis-drive the daily-mtm stop and the
+        // pnl-size sizing). Spot-style: a long spends cash, a short receives it.
+        // entry_px<=0 → inventory-only (preserves the sim --starting-positions
+        // path, which seeds positions without a basis).
+        if (entry_px > 0.0) {
+            const double lot = lot_per_market_[m.v] > 0.0
+                ? lot_per_market_[m.v] : lot_size_default_;
+            cash_ -= static_cast<double>(qty.v) * entry_px * lot;
+        }
     }
 
 private:

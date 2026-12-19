@@ -20,8 +20,8 @@ from datetime import datetime
 from collections import defaultdict
 from pathlib import Path
 
-INPUT = '/Users/order66/Documents/GitHub/greenbank2/results/spacex_unified_hl.csv'
-OUTDIR = Path('/Users/order66/Documents/GitHub/greenbank2/data/raw')
+INPUT = str(Path(__file__).resolve().parents[2] / "results/spacex_unified_hl.csv")
+OUTDIR = Path(__file__).resolve().parents[2] / "data/raw"
 
 
 def parse_local_iso_to_us(s):

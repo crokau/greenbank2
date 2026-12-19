@@ -1,0 +1,87 @@
+{
+  "description": "Simulation for BRENTOIL, SILVER from 2026-05-22 to 2026-05-28.",
+  "venue": "sim",
+  "strategy": "volume_generator",
+  "seed": 42,
+  "strategy_params": {
+    "n_markets": 2,
+    "fv_halflife_ns": 500000000,
+    "trend_halflife_ns": 30000000000,
+    "theta_fade": 0.0,
+    "theta_trend": 0.0,
+    "band_delta_ticks": 15,
+    "grid_spacing_ticks": 15,
+    "grid_levels": 3,
+    "base_qty_lots": 130,
+    "participation_cap": 0.1,
+    "flow_halflife_ns": 60000000000,
+    "max_inventory_lots": 900,
+    "hard_inventory_lots": 1350,
+    "flatten_chunk_lots": 100,
+    "hard_exit_max_walks": 0,
+    "requote_period_ns": 1000000000,
+    "startup_grace_ns": 30000000000,
+    "min_trades_per_mkt": 50,
+    "quote_hour_mask": 4193280,
+    "winddown_hour_mask": 0,
+    "fill_cooldown_ns": 90000000000,
+    "inv_skew": 0.0,
+    "inv_size_gain": 0.5,
+    "trend_pull_bps": 8,
+    "trend_one_sided_bps": 0,
+    "hold_quotes": true,
+    "requote_band_ticks": 0,
+    "ofi_blend": 0.3,
+    "ofi_pull": 0.5
+  },
+  "risk": {
+    "max_position": 900,
+    "max_daily_loss": 1000000000.0,
+    "max_notional_today": 10000000000.0,
+    "max_orders_session": 1000000000,
+    "max_order_rate": 50,
+    "max_spread_ticks": 50,
+    "price_dev_bps": 200
+  },
+  "starting_balance": {
+    "cash_usd": 100000
+  },
+  "kill_file": "/tmp/greenbank.kill",
+  "audit_log": "/tmp/sim_proven_7d_baseline.audit",
+  "manifest": "/tmp/sim_proven_7d_baseline.params.json",
+  "summary": "data/results/sim_proven_7d_baseline_summary.json",
+  "sim": {
+    "tardis_exchange": "hyperliquid-hip3",
+    "date_start": "2026-05-22",
+    "date_end": "2026-05-28",
+    "raw_dir": "data/raw",
+    "data_dir": "data/canonical/rb_lastweek",
+    "direct_canonical": true,
+    "synthesize_book_from_trades": false,
+    "funding": {
+      "rate_8h_default": 0.0
+    },
+    "latency": {
+      "md_ns": 100000000,
+      "place_ns": 1500000000,
+      "cancel_ns": 1500000000,
+      "fill_ns": 100000000
+    },
+    "markets": [
+      {
+        "symbol": "BRENTOIL",
+        "tick": 0.001,
+        "lot": 0.01,
+        "maker_bps": 1.0,
+        "taker_bps": 3.5
+      },
+      {
+        "symbol": "SILVER",
+        "tick": 0.001,
+        "lot": 0.01,
+        "maker_bps": 1.0,
+        "taker_bps": 3.5
+      }
+    ]
+  }
+}
